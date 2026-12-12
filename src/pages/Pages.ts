@@ -4,6 +4,9 @@ import { AccountsPage } from "./accounts/AccountsPage.ts"
 import { BudgetPage } from "./budget/BudgetPage.ts"
 import { DashboardPage } from "./dashboard/DashboardPage.ts"
 import { WealthPage } from "./wealth/WealthPage.ts"
+import { MorePage } from "./more/MorePage.ts"
+import { GeneralSettings } from "./settings/GeneralSettings.ts"
+import { SettingsLayout } from "./settings/SettingsLayout.ts"
 import { ForecastPage } from "./forecast/ForecastPage.ts"
 import { InsightsPage } from "./insights/InsightsPage.ts"
 import { RegisterPage } from "./register/RegisterPage.ts"
@@ -23,8 +26,8 @@ export const Pages = <M>(h: Html.H<M>, route: AppRoute) =>
     Insights: ({ search }) => InsightsPage(h, { key: "insights", props: search }),
     Schedules: () => SchedulesPage(h, { key: "schedules" }),
     Wealth: ({ search }) => WealthPage(h, { key: "wealth", props: search }),
-    More: () => h.p("More"),
-    Settings: () => h.p("Settings"),
+    More: () => MorePage(h),
+    Settings: () => SettingsLayout(h, "Settings", GeneralSettings(h, { key: "settings" })),
     SettingsCategories: () => h.p("Settings"),
     SettingsRules: () => h.p("Settings"),
     SettingsPayees: () => h.p("Settings"),
