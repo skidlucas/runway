@@ -12,7 +12,7 @@ import { DateInput } from "./dates.ts"
 import { Lock, Pencil, Trash2 } from "./icons.ts"
 import { Confirm, Dialog, Overlay, Select } from "./overlays.ts"
 import type { MenuEntry } from "./overlays.ts"
-import { toast } from "./toast.ts"
+import { toast, toastThen } from "./toast.ts"
 import { Button, Field, Input, Switch } from "./ui.ts"
 
 type H<M> = Html.H<M>
@@ -107,6 +107,7 @@ const CreateMessage = UiSchema.TaggedEnum({
   ChangedOverlay: { overlay: Overlay },
   Submitted: {},
   Created: { id: Schema.String },
+  Announced: { id: Schema.String },
   Cancelled: {},
 })
 
@@ -147,7 +148,8 @@ export const CreateAccountDialog = Html.component({
         }).pipe(act((id) => CreateMessage.Created({ id }))),
       )
     },
-    Created: ($, { id }) => $.run(toast("Compte créé")).emit({ _tag: "Created", id }),
+    Created: ($, { id }) => $.run(toastThen("Compte créé", CreateMessage.Announced({ id }))),
+    Announced: ($, { id }) => $.emit({ _tag: "Created", id }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),
   },
   view: (h, m) => {
@@ -391,7 +393,7 @@ export const ReconcileDialog = Html.component({
 
 // --- Delete --------------------------------------------------------------------------
 
-const DeleteMessage = UiSchema.TaggedEnum({ Confirmed: {}, Removed: {}, Cancelled: {} })
+const DeleteMessage = UiSchema.TaggedEnum({ Confirmed: {}, Removed: {}, Announced: {}, Cancelled: {} })
 
 const DeleteAccountDialog = Html.component({
   name: "DeleteAccountDialog",
@@ -403,7 +405,8 @@ const DeleteAccountDialog = Html.component({
   init: () => null,
   update: {
     Confirmed: ($) => $.run(DeleteAccount.make({ id: $.props.account.id }).pipe(act(() => DeleteMessage.Removed()))),
-    Removed: ($) => $.run(toast("Compte supprimé")).emit({ _tag: "Removed" }),
+    Removed: ($) => $.run(toastThen("Compte supprimé", DeleteMessage.Announced())),
+    Announced: ($) => $.emit({ _tag: "Removed" }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),
   },
   view: (h) => {

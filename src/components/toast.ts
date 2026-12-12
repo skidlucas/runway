@@ -160,7 +160,10 @@ export class Toasts extends Context.Service<
             push()
             const unsubscribe = store.subscribe(push)
             // Toasts sit above dialogs: on a phone they would cover a dialog's own buttons.
-            const watch = new MutationObserver(() => store.setDialogOpen(document.querySelector(MODAL) !== null))
+            // A closed dialog keeps its popup in the page, inside a hidden wrapper: only a displayed one counts.
+            const watch = new MutationObserver(() =>
+              store.setDialogOpen([...document.querySelectorAll<HTMLElement>(MODAL)].some((dialog) => dialog.checkVisibility())),
+            )
             watch.observe(document.body, { childList: true, subtree: true, attributeFilter: ["aria-modal"] })
             return () => {
               unsubscribe()
@@ -188,6 +191,12 @@ export class ShowToast extends Command.Service<ShowToast>()("components/ShowToas
 }
 
 export const toast = (message: string, tone?: Toast["tone"]) => ShowToast.make(tone ? { message, tone } : { message })
+
+/**
+ * Shows a toast, then sends `next`. For a toast followed by a page change: a toast run alongside the
+ * navigation is dropped when the change of page removes the component that ran it.
+ */
+export const toastThen = <M>(message: string, next: M) => toast(message).pipe(Command.as(next))
 
 /** A toast whose "Annuler" button restores the deleted operations `undoId` names. */
 export const undoToast = (message: string, undoId: string) => ShowToast.make({ message, undoId, duration: 8000 })
