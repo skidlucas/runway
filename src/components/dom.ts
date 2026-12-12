@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect"
-import { Command, Component, type Renderer } from "effect/ui"
+import { Command, Component, Mount, type Renderer } from "effect/ui"
 import { HtmlCommand } from "effect/ui/html"
 
 const ScrollToId = Command.make("components/ScrollToId", { args: { id: Schema.String } }, ({ id }) =>
@@ -20,3 +20,8 @@ export const focusRef = <N extends HTMLElement>(ref: Renderer.Ref<N>) => HtmlCom
 /** Focuses a field once drawn, with its text selected so typing replaces it. */
 export const focusSelected = <N extends HTMLInputElement | HTMLTextAreaElement>(ref: Renderer.Ref<N>) =>
   HtmlCommand.select(ref, () => Component.noop)
+
+/** Scrolls its element to the middle of its scrolling box once, when it appears. */
+export const CenterOnMount = Mount.make("components/CenterOnMount", {}, (node: HTMLElement) =>
+  Effect.sync(() => node.scrollIntoView({ block: "center" })).pipe(Effect.andThen(Effect.never)),
+)

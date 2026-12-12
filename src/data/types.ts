@@ -27,3 +27,7 @@ export type Payee = Out<"GetPayees">[number]
 export type Upcoming = Out<"GetUpcoming">
 export type Dashboard = Out<"GetDashboards">[number]
 export type CashFlow = Out<"GetCashFlow">
+export type WealthOverview = Out<"GetWealth">
+export type WealthItem = WealthOverview["items"][number]
+export type CoinHistory = Out<"GetCoinHistory">
+export type RefreshResult = Out<"RefreshValuations">

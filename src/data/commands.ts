@@ -418,6 +418,58 @@ export class SearchCoins extends UiRpc.CommandService<SearchCoins>()("data/Searc
 export class SearchSymbols extends UiRpc.CommandService<SearchSymbols>()("data/SearchSymbols", { ...rpc, tag: "SearchSymbols", mode: "switch" }) {}
 export class SearchCommunes extends UiRpc.CommandService<SearchCommunes>()("data/SearchCommunes", { ...rpc, tag: "SearchCommunes", mode: "switch" }) {}
 
+export const RemoteHit = Schema.Struct({ id: Schema.String, title: Schema.String, hint: Schema.String, label: Schema.String })
+export type RemoteHit = typeof RemoteHit.Type
+export const RemoteKind = Schema.Literals(["commune", "coin", "symbol"])
+export type RemoteKind = typeof RemoteKind.Type
+
+const REMOTE_DEBOUNCE = "300 millis"
+
+const failureMessage = (error: unknown) =>
+  typeof error === "object" && error !== null && "message" in error && typeof error.message === "string" ? error.message : "La recherche a échoué."
+const REMOTE_FRESH_MS = 5 * 60_000
+
+/**
+ * A search in an outside catalog (communes, coins, listed securities) as the user types. It waits
+ * for a pause in typing, and a later keystroke cancels it. Answers stay reused for 5 minutes, so
+ * retyping a search does not call the provider again.
+ */
+export class RemoteSearch extends Command.Service<RemoteSearch>()("data/RemoteSearch", {
+  args: { kind: RemoteKind, query: Schema.String },
+  success: Schema.Array(RemoteHit),
+  error: Schema.String,
+  mode: "switch",
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* Api
+      const cache = new Map<string, { readonly at: number; readonly hits: ReadonlyArray<RemoteHit> }>()
+      const search = (kind: RemoteKind, query: string): Effect.Effect<ReadonlyArray<RemoteHit>, unknown> => {
+        switch (kind) {
+          case "commune":
+            return api.SearchCommunes({ query }).pipe(Effect.map((hits) => hits.map((c) => ({ id: c.code, title: c.name, hint: c.postcode ?? c.code, label: c.name }))))
+          case "coin":
+            return api.SearchCoins({ query }).pipe(Effect.map((hits) => hits.map((c) => ({ id: c.id, title: c.name, hint: c.symbol, label: `${c.name} (${c.symbol})` }))))
+          case "symbol":
+            return api
+              .SearchSymbols({ query })
+              .pipe(Effect.map((hits) => hits.map((s) => ({ id: s.symbol, title: s.name, hint: `${s.symbol} · ${s.exchange}`, label: `${s.name} (${s.symbol})` }))))
+        }
+      }
+      return ({ kind, query }) => {
+        const key = `${kind}:${query}`
+        const cached = cache.get(key)
+        if (cached && Date.now() - cached.at < REMOTE_FRESH_MS) return Effect.succeed(cached.hits)
+        return Effect.sleep(REMOTE_DEBOUNCE).pipe(
+          Effect.andThen(search(kind, query)),
+          Effect.tap((hits) => Effect.sync(() => cache.set(key, { at: Date.now(), hits }))),
+          Effect.mapError(failureMessage),
+        )
+      }
+    }),
+  )
+}
+
 // --- Data --------------------------------------------------------------------------
 
 export class SeedDemo extends UiRpc.CommandService<SeedDemo>()("data/SeedDemo", { ...rpc, tag: "SeedDemo", invalidates: () => writes("everything") }) {}
@@ -447,8 +499,8 @@ export class ExportTransactions extends UiRpc.CommandService<ExportTransactions>
 /** Every server write, over one client. */
 /** Refetches what shows these kinds of data, after a change the app learnt of some other way. */
 export class RefreshData extends Command.Service<RefreshData>()("data/RefreshData", {
-  args: { kinds: Schema.Array(Schema.String) },
-  invalidates: ({ kinds }) => writes(...(kinds as ReadonlyArray<Written>)),
+  args: { kinds: Schema.Array(dto<Written>()) },
+  invalidates: ({ kinds }) => writes(...kinds),
 }) {
   static readonly layer = this.toLayer(() => Effect.void)
 }
@@ -463,6 +515,7 @@ const UndoDeletion = UndoToast.toLayer(
 
 export const CommandsLive = Layer.mergeAll(
   RefreshData.layer,
+  RemoteSearch.layer,
   UndoDeletion,
   CreateAccount.layer,
   UpdateAccount.layer,

@@ -3,6 +3,7 @@ import { AppRoute } from "#routes"
 import { AccountsPage } from "./accounts/AccountsPage.ts"
 import { BudgetPage } from "./budget/BudgetPage.ts"
 import { DashboardPage } from "./dashboard/DashboardPage.ts"
+import { WealthPage } from "./wealth/WealthPage.ts"
 import { ForecastPage } from "./forecast/ForecastPage.ts"
 import { InsightsPage } from "./insights/InsightsPage.ts"
 import { RegisterPage } from "./register/RegisterPage.ts"
@@ -21,7 +22,7 @@ export const Pages = <M>(h: Html.H<M>, route: AppRoute) =>
     Forecast: ({ search }) => ForecastPage(h, { key: "forecast", props: search }),
     Insights: ({ search }) => InsightsPage(h, { key: "insights", props: search }),
     Schedules: () => SchedulesPage(h, { key: "schedules" }),
-    Wealth: () => h.p("Wealth"),
+    Wealth: ({ search }) => WealthPage(h, { key: "wealth", props: search }),
     More: () => h.p("More"),
     Settings: () => h.p("Settings"),
     SettingsCategories: () => h.p("Settings"),

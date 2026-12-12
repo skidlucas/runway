@@ -343,10 +343,12 @@ export const Money = <M>(
     readonly decimals?: 0 | 2
     /** Color positives green (income) and leave negatives neutral. */
     readonly colored?: boolean
+    /** Tells apart sibling amounts, which are keyed by their value so a change replays the fade. */
+    readonly key?: string
   } = {},
 ) =>
   h.span
-    .key(String(value))
+    .key(options.key === undefined ? String(value) : `${options.key}:${value}`)
     .class("num value-fade whitespace-nowrap", options.colored && value > 0 && "text-positive", options.class)
     .children(formatMoney(value, { sign: options.sign ?? "auto", decimals: options.decimals ?? 2 }))
 
