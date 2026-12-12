@@ -1,0 +1,240 @@
+{
+  "label": "after",
+  "at": "2026-12-12T19:58:57.640Z",
+  "runs": 7,
+  "build": {
+    "clientJs": {
+      "files": 13,
+      "raw": 1193294,
+      "gzip": 391314
+    },
+    "clientCss": {
+      "files": 1,
+      "raw": 47031,
+      "gzip": 9918
+    },
+    "worker": {
+      "files": 26,
+      "raw": 4848962,
+      "gzip": 1170832
+    }
+  },
+  "ssr": {
+    "/budget": {
+      "ms": 38,
+      "htmlBytes": 72164,
+      "htmlGzip": 9765
+    },
+    "/accounts": {
+      "ms": 15.1,
+      "htmlBytes": 21142,
+      "htmlGzip": 4772
+    },
+    "/register": {
+      "ms": 36.8,
+      "htmlBytes": 438160,
+      "htmlGzip": 25921
+    },
+    "/dashboard": {
+      "ms": 22.5,
+      "htmlBytes": 33884,
+      "htmlGzip": 7166
+    },
+    "/forecast": {
+      "ms": 16.4,
+      "htmlBytes": 26860,
+      "htmlGzip": 6077
+    },
+    "/schedules": {
+      "ms": 15.9,
+      "htmlBytes": 34596,
+      "htmlGzip": 6401
+    },
+    "/insights": {
+      "ms": 26.7,
+      "htmlBytes": 47660,
+      "htmlGzip": 9330
+    },
+    "/wealth": {
+      "ms": 15.7,
+      "htmlBytes": 29959,
+      "htmlGzip": 6694
+    },
+    "/settings/categories": {
+      "ms": 13.8,
+      "htmlBytes": 91388,
+      "htmlGzip": 8196
+    }
+  },
+  "load": {
+    "/budget": {
+      "ttfb": 26.3,
+      "domContentLoaded": 191.3,
+      "load": 191.6,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 9,
+      "hydrated": 210
+    },
+    "/accounts": {
+      "ttfb": 12.3,
+      "domContentLoaded": 161.2,
+      "load": 161.4,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 8,
+      "hydrated": 179
+    },
+    "/register": {
+      "ttfb": 34.4,
+      "domContentLoaded": 245.4,
+      "load": 245.5,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 8,
+      "hydrated": 285
+    },
+    "/dashboard": {
+      "ttfb": 25.3,
+      "domContentLoaded": 183.9,
+      "load": 184.1,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 8,
+      "hydrated": 209
+    },
+    "/forecast": {
+      "ttfb": 18.3,
+      "domContentLoaded": 174.7,
+      "load": 174.8,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 7,
+      "hydrated": 198
+    },
+    "/schedules": {
+      "ttfb": 18.9,
+      "domContentLoaded": 178.7,
+      "load": 179,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 8,
+      "hydrated": 198
+    },
+    "/insights": {
+      "ttfb": 28.6,
+      "domContentLoaded": 186.2,
+      "load": 186.4,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 7,
+      "hydrated": 213
+    },
+    "/wealth": {
+      "ttfb": 16.8,
+      "domContentLoaded": 171.6,
+      "load": 171.6,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 9,
+      "hydrated": 188
+    },
+    "/settings/categories": {
+      "ttfb": 15.5,
+      "domContentLoaded": 175.9,
+      "load": 176,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 8,
+      "hydrated": 195
+    }
+  },
+  "loadSlowCpu": {
+    "/budget": {
+      "ttfb": 26.8,
+      "domContentLoaded": 583.6,
+      "load": 584.8,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 8,
+      "hydrated": 676
+    },
+    "/accounts": {
+      "ttfb": 12.4,
+      "domContentLoaded": 511.7,
+      "load": 513.6,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 7,
+      "hydrated": 588
+    },
+    "/register": {
+      "ttfb": 35.2,
+      "domContentLoaded": 764.4,
+      "load": 765.9,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 8,
+      "hydrated": 981
+    },
+    "/dashboard": {
+      "ttfb": 24.1,
+      "domContentLoaded": 556.6,
+      "load": 557.7,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 8,
+      "hydrated": 666
+    },
+    "/forecast": {
+      "ttfb": 20.5,
+      "domContentLoaded": 551.3,
+      "load": 551.8,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 7,
+      "hydrated": 667
+    },
+    "/schedules": {
+      "ttfb": 19.6,
+      "domContentLoaded": 559.8,
+      "load": 560.9,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 7,
+      "hydrated": 674
+    },
+    "/insights": {
+      "ttfb": 30.3,
+      "domContentLoaded": 554.9,
+      "load": 555.8,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 7,
+      "hydrated": 675
+    },
+    "/wealth": {
+      "ttfb": 17.6,
+      "domContentLoaded": 547.1,
+      "load": 550.9,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 8,
+      "hydrated": 658
+    },
+    "/settings/categories": {
+      "ttfb": 15.7,
+      "domContentLoaded": 567,
+      "load": 568.1,
+      "jsTransferred": 353461,
+      "jsRequests": 1,
+      "requests": 7,
+      "hydrated": 664
+    }
+  },
+  "interactions": {
+    "budgetEdit": 7.9,
+    "registerOpen": 43.9,
+    "entryDialog": 14.7
+  }
+}
