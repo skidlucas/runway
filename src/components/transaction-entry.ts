@@ -15,7 +15,7 @@ import { DateInput } from "./dates.ts"
 import { Camera, Delete } from "./icons.ts"
 import { Dialog, Overlay, Sheet } from "./overlays.ts"
 import { AccountSelect, CategoryPicker, dataOf, PayeePicker, PayeeValue } from "./pickers.ts"
-import { toast } from "./toast.ts"
+import { toast, toastThen } from "./toast.ts"
 import { ClearedMark, payeeInputOf, recordedMessage } from "./transactions.ts"
 import { Button, ChipButton, DropZone, Field, Icon, Input, Segmented, Spinner, Switch, touchHitArea } from "./ui.ts"
 
@@ -40,6 +40,7 @@ const Message = UiSchema.TaggedEnum({
   Read: { reading: dto<ReceiptDraft>() },
   Submitted: {},
   Created: { message: Schema.String },
+  Closing: {},
   Cancelled: {},
 })
 type Message = typeof Message.Type
@@ -200,7 +201,8 @@ export const TransactionEntry = Html.component({
       )
     },
     FailedSaving: ($) => $.evolve({ saving: false }),
-    Created: ($, { message }) => $.run(toast(message)).emit({ _tag: "Closed" }),
+    Created: ($, { message }) => $.run(toastThen(message, Message.Closing())),
+    Closing: ($) => $.emit({ _tag: "Closed" }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),
   },
   view: (h, m) => {

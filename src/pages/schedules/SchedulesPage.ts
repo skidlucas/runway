@@ -15,9 +15,13 @@ import type { ScheduleItem, ScheduleSuggestion } from "#data/types"
 import { formatDayShort, formatMonthLong, monthOf } from "#domain/dates"
 import { formatMoney } from "#domain/money"
 import { describeRecurrence, periodDays } from "#domain/recurrence"
+import { dto } from "#domain/rpc"
 
 const Dialog = Schema.NullOr(
-  Schema.Union([Schema.Struct({ kind: Schema.Literal("edit"), id: Schema.String }), Schema.Struct({ kind: Schema.Literal("create"), initial: ScheduleInitial })]),
+  Schema.Union([
+    // Carries the schedule: deleting it from the dialog refreshes the list without it before the dialog closes.
+    Schema.Struct({ kind: Schema.Literal("edit"), schedule: dto<ScheduleItem>() }), Schema.Struct({ kind: Schema.Literal("create"), initial: ScheduleInitial }),
+  ]),
 )
 
 const Message = UiSchema.TaggedEnum({
@@ -78,7 +82,7 @@ export const SchedulesPage = Html.component({
     const suggestions = dataOf(h.queries.suggestions) ?? []
     const schedules = dataOf(h.queries.schedules) ?? []
     const dialog = m.dialog
-    const editing = dialog?.kind === "edit" ? (schedules.find((s) => s.id === dialog.id) ?? null) : null
+    const editing = dialog?.kind === "edit" ? (schedules.find((s) => s.id === dialog.schedule.id) ?? dialog.schedule) : null
     return h.div.class("contents").children(
       PageHeader(h, {
         title: "Échéances",
@@ -185,7 +189,7 @@ const body = (
 }
 
 const scheduleActions = (s: ScheduleItem, busy: boolean): ReadonlyArray<MenuEntry<Message>> => [
-  { label: "Modifier…", icon: Pencil, msg: Message.OpenedDialog({ dialog: { kind: "edit", id: s.id } }) },
+  { label: "Modifier…", icon: Pencil, msg: Message.OpenedDialog({ dialog: { kind: "edit", schedule: s } }) },
   ...(s.active
     ? [
         { label: "Enregistrer", icon: Check, msg: Message.Posted({ id: s.id }), disabled: busy },
@@ -211,7 +215,7 @@ const scheduleRow = (h: H, s: ScheduleItem, busy: Busy, trigger: RowTrigger) => 
         h.button
           .attr("type", "button")
           .class("flex min-w-0 flex-col text-left")
-          .on("click", Message.OpenedDialog({ dialog: { kind: "edit", id: s.id } }))
+          .on("click", Message.OpenedDialog({ dialog: { kind: "edit", schedule: s } }))
           .children(
             h.span.class("truncate font-medium").attr("title", name).children(name),
             h.span

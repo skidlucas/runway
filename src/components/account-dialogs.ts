@@ -225,6 +225,7 @@ const EditMessage = UiSchema.TaggedEnum({
   ChangedOverlay: { overlay: Overlay },
   Submitted: {},
   Saved: {},
+  Closing: {},
   Cancelled: {},
 })
 
@@ -268,7 +269,8 @@ export const EditAccountDialog = Html.component({
         }).pipe(act(() => EditMessage.Saved())),
       )
     },
-    Saved: ($) => $.run(toast("Compte modifié")).emit({ _tag: "Closed" }),
+    Saved: ($) => $.run(toastThen("Compte modifié", EditMessage.Closing())),
+    Closing: ($) => $.emit({ _tag: "Closed" }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),
   },
   view: (h, m) =>
@@ -326,6 +328,7 @@ const ReconcileMessage = UiSchema.TaggedEnum({
   TypedStatement: { statement: Schema.String },
   Submitted: {},
   Reconciled: { adjustment: Schema.Number },
+  Closing: {},
   Cancelled: {},
 })
 
@@ -349,7 +352,8 @@ export const ReconcileDialog = Html.component({
       )
     },
     Reconciled: ($, { adjustment }) =>
-      $.run(toast(adjustment === 0 ? "Compte rapproché" : `Compte rapproché · ajustement de ${formatMoney(adjustment)}`)).emit({ _tag: "Closed" }),
+      $.run(toastThen(adjustment === 0 ? "Compte rapproché" : `Compte rapproché · ajustement de ${formatMoney(adjustment)}`, ReconcileMessage.Closing())),
+    Closing: ($) => $.emit({ _tag: "Closed" }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),
   },
   view: (h, m) => {

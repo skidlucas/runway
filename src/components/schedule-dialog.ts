@@ -12,7 +12,7 @@ import { AppContext } from "./app-context.ts"
 import { DateInput } from "./dates.ts"
 import { Confirm, Dialog, Overlay, Select } from "./overlays.ts"
 import { AccountSelect, CategoryPicker, dataOf, PayeePicker, PayeeValue } from "./pickers.ts"
-import { toast } from "./toast.ts"
+import { toastThen } from "./toast.ts"
 import { payeeInputOf } from "./transactions.ts"
 import { Button, Field, Input, Segmented, Switch } from "./ui.ts"
 
@@ -80,6 +80,7 @@ const Message = UiSchema.TaggedEnum({
   AskedDelete: { asking: Schema.Boolean },
   ConfirmedDelete: {},
   Done: { message: Schema.String },
+  Closing: {},
   Cancelled: {},
 })
 
@@ -176,7 +177,8 @@ export const ScheduleDialog = Html.component({
       if (!schedule) return $.model
       return $.evolve({ asking: false }).run(DeleteSchedule.make({ id: schedule.id }).pipe(act(() => Message.Done({ message: "Échéance supprimée" }))))
     },
-    Done: ($, { message }) => $.run(toast(message)).emit({ _tag: "Closed" }),
+    Done: ($, { message }) => $.run(toastThen(message, Message.Closing())),
+    Closing: ($) => $.emit({ _tag: "Closed" }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),
   },
   view: (h, m) => {

@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { Dialog } from "#components/overlays"
 import { CategoryPicker, dataOf } from "#components/pickers"
-import { toast } from "#components/toast"
+import { toastThen } from "#components/toast"
 import { Button, cx, Field, Input, Money } from "#components/ui"
 import { act, MoveBudget } from "#data/commands"
 import { GetBudgetMonth } from "#data/queries"
@@ -16,6 +16,7 @@ const MoveMessage = UiSchema.TaggedEnum({
   Picked: { other: Schema.NullOr(MoveTarget) },
   Submitted: {},
   Moved: {},
+  Closing: {},
   Cancelled: {},
 })
 
@@ -47,7 +48,8 @@ export const MoveMoneyDialog = Html.component({
         ),
       )
     },
-    Moved: ($) => $.run(toast("Budget mis à jour")).emit({ _tag: "Closed" }),
+    Moved: ($) => $.run(toastThen("Budget mis à jour", MoveMessage.Closing())),
+    Closing: ($) => $.emit({ _tag: "Closed" }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),
   },
   view: (h, m) => {

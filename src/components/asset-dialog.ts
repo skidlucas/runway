@@ -30,7 +30,7 @@ import { DataCredit } from "./data-credit.ts"
 import { DateInput } from "./dates.ts"
 import { Dialog, Overlay, Select } from "./overlays.ts"
 import { RemotePicker } from "./remote-picker.ts"
-import { toast } from "./toast.ts"
+import { toastThen } from "./toast.ts"
 import { Button, Field, Input, Segmented, Textarea } from "./ui.ts"
 
 type SourceKind = ValuationSource["kind"]
@@ -230,6 +230,7 @@ const Message = UiSchema.TaggedEnum({
   Stored: { id: Schema.String },
   Done: { id: Schema.String },
   Failed: {},
+  Announced: { id: Schema.String },
   Cancelled: {},
 })
 type Message = typeof Message.Type
@@ -287,9 +288,10 @@ export const AssetDialog = Html.component({
       const stored = $.evolve({ created: $.props.item ? null : id })
       if ("input" in parsed && parsed.estimate !== null)
         return stored.run(AddAssetValuation.make({ assetId: id, date: $.reads.app.today, amount: parsed.estimate }).pipe(settle(() => Message.Done({ id }))))
-      return stored.evolve({ saving: false }).run(toast($.props.item ? "Bien mis à jour" : "Bien ajouté")).emit({ _tag: "Saved", id }).emit({ _tag: "Closed" })
+      return stored.evolve({ saving: false }).run(toastThen($.props.item ? "Bien mis à jour" : "Bien ajouté", Message.Announced({ id })))
     },
-    Done: ($, { id }) => $.evolve({ saving: false }).run(toast($.props.item ? "Bien mis à jour" : "Bien ajouté")).emit({ _tag: "Saved", id }).emit({ _tag: "Closed" }),
+    Done: ($, { id }) => $.evolve({ saving: false }).run(toastThen($.props.item ? "Bien mis à jour" : "Bien ajouté", Message.Announced({ id }))),
+    Announced: ($, { id }) => $.emit({ _tag: "Saved", id }).emit({ _tag: "Closed" }),
     Failed: ($) => $.evolve({ saving: false }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),
   },

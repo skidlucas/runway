@@ -80,6 +80,11 @@ type TxResult = AsyncResult.AsyncResult<{ readonly items: ReadonlyArray<TxRow>; 
 
 const rowsOf = (result: TxResult) => dataOf(result)?.items ?? []
 
+const deleteRows = (ids: ReadonlyArray<string>, rows: ReadonlyArray<TxRow>) =>
+  DeleteTransactions.make({ ids, hide: deletedRowIds(ids, rows) }).pipe(
+    act(({ undoId }) => RegisterMessage.DeletedDone({ undoId, count: ids.length }), { awaitRefresh: false }),
+  )
+
 const childrenOf = (result: TxResult): Readonly<Record<string, ReadonlyArray<TxRow>>> =>
   Object.assign({}, ...(dataOf(result)?.pages ?? []).map((page) => page.children))
 
@@ -205,12 +210,8 @@ export const RegisterPage = Html.component({
         }).pipe(act(() => RegisterMessage.Toasted({ message: "Opération dupliquée" }))),
       )
     },
-    Deleted: ($, { ids }) =>
-      $.evolve({ swipe: null }).run(
-        DeleteTransactions.make({ ids, hide: deletedRowIds(ids, rowsOf($.queries.txs)) }).pipe(
-          act(({ undoId }) => RegisterMessage.DeletedDone({ undoId, count: ids.length }), { awaitRefresh: false }),
-        ),
-      ),
+    Deleted: ($, { ids }) => $.evolve({ swipe: null }).run(deleteRows(ids, rowsOf($.queries.txs))),
+    DeletedFromEditor: ($, { id }) => $.evolve({ dialog: null }).run(deleteRows([id], rowsOf($.queries.txs))),
     DeletedDone: ($, { undoId, count: n }) => $.evolve({ selected: [] }).run(undoToast(deletedMessage(n), undoId)),
 
     BulkCategory: ($, { categoryId }) => {
@@ -552,7 +553,7 @@ const dialogView = (
       return TransactionEditor(h, {
         key: `edit:${tx.id}`,
         props: { tx, splits: childrenOf(data.result)[tx.id] ?? null, today: data.today },
-        onEmit: closed,
+        onEmit: (event) => (event._tag === "Deleting" ? RegisterMessage.DeletedFromEditor({ id: tx.id }) : closed()),
       })
     case "rule":
       return RuleFromTransactionDialog(h, {

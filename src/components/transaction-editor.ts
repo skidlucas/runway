@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { act, CreateRule, DeleteTransactions, UpdateTransaction } from "#data/commands"
+import { act, CreateRule, UpdateTransaction } from "#data/commands"
 import { GetAccounts, GetCategories } from "#data/queries"
 import type { CategoryGroup, TxRow } from "#data/types"
 import { amountInput, formatMoney, parseAmount } from "#domain/money"
@@ -11,8 +11,8 @@ import { DateInput } from "./dates.ts"
 import { Plus, Trash2 } from "./icons.ts"
 import { Dialog, Overlay, Select } from "./overlays.ts"
 import { AccountSelect, CategoryPicker, dataOf, PayeePicker, PayeeValue } from "./pickers.ts"
-import { toast, undoToast } from "./toast.ts"
-import { deletedRowIds, payeeInputOf, payeeValueOf, recordedMessage } from "./transactions.ts"
+import { toast, toastThen } from "./toast.ts"
+import { payeeInputOf, payeeValueOf, recordedMessage } from "./transactions.ts"
 import { Button, Checkbox, Field, IconButton, Input, Switch } from "./ui.ts"
 
 const Row = dto<TxRow>()
@@ -44,8 +44,8 @@ const EditorMessage = UiSchema.TaggedEnum({
   ChangedOverlay: { overlay: Overlay },
   Submitted: {},
   Saved: { message: Schema.String },
-  Deleted: { undoId: Schema.String },
   ClickedDelete: {},
+  Closing: {},
   Cancelled: {},
 })
 
@@ -71,7 +71,9 @@ export const TransactionEditor = Html.component({
     overlay: Overlay,
   }),
   message: EditorMessage,
-  events: UiSchema.TaggedEnum({ Closed: {} }),
+  // `Deleting` asks the page to delete: the deleted row leaves the list, which unmounts the editor
+  // before its own command could show the undo toast.
+  events: UiSchema.TaggedEnum({ Closed: {}, Deleting: {} }),
   queries: {
     accounts: { query: GetAccounts, args: () => ({}) },
     categories: { query: GetCategories, args: () => ({}) },
@@ -186,14 +188,9 @@ export const TransactionEditor = Html.component({
         ),
       )
     },
-    Saved: ($, { message }) => $.run(toast(message)).emit({ _tag: "Closed" }),
-    ClickedDelete: ($) =>
-      $.run(
-        DeleteTransactions.make({ ids: [$.props.tx.id], hide: deletedRowIds([$.props.tx.id], [$.props.tx]) }).pipe(
-          act(({ undoId }) => EditorMessage.Deleted({ undoId }), { awaitRefresh: false }),
-        ),
-      ),
-    Deleted: ($, { undoId }) => $.run(undoToast(deletedMessage(1), undoId)).emit({ _tag: "Closed" }),
+    Saved: ($, { message }) => $.run(toastThen(message, EditorMessage.Closing())),
+    Closing: ($) => $.emit({ _tag: "Closed" }),
+    ClickedDelete: ($) => $.emit({ _tag: "Deleting" }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),
   },
   view: (h, m) => {
@@ -312,7 +309,7 @@ export const TransactionEditor = Html.component({
           : null,
       ],
       footer: [
-        Button(h, { variant: "danger", icon: Trash2, loading: h.isRunning(DeleteTransactions) }).on("click", EditorMessage.ClickedDelete()).children("Supprimer"),
+        Button(h, { variant: "danger", icon: Trash2 }).on("click", EditorMessage.ClickedDelete()).children("Supprimer"),
         h.div.class("flex gap-2").children(
           Button(h).on("click", EditorMessage.Cancelled()).children("Annuler"),
           Button(h, { variant: "primary", disabled: total === null || !splitsValid, loading: h.isRunning(UpdateTransaction) })
@@ -338,6 +335,7 @@ const RuleMessage = UiSchema.TaggedEnum({
   ChangedOverlay: { overlay: Overlay },
   Submitted: {},
   Created: { applied: Schema.Number },
+  Closing: {},
   Cancelled: {},
 })
 
@@ -390,7 +388,8 @@ export const RuleFromTransactionDialog = Html.component({
       )
     },
     Created: ($, { applied }) =>
-      $.run(toast(applied ? `Règle créée · ${count(applied, "opération")} ${plural(applied, "catégorisée")}` : "Règle créée")).emit({ _tag: "Closed" }),
+      $.run(toastThen(applied ? `Règle créée · ${count(applied, "opération")} ${plural(applied, "catégorisée")}` : "Règle créée", RuleMessage.Closing())),
+    Closing: ($) => $.emit({ _tag: "Closed" }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),
   },
   view: (h, m) => {

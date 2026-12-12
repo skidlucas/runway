@@ -57,6 +57,7 @@ export const RegisterMessage = UiSchema.TaggedEnum({
   ToggledCleared: { id: Schema.String },
   Duplicated: { id: Schema.String },
   Deleted: { ids: Schema.Array(Schema.String) },
+  DeletedFromEditor: { id: Schema.String },
   DeletedDone: { undoId: Schema.String, count: Schema.Number },
   // Selection
   BulkCategory: { categoryId: Schema.NullOr(Schema.String) },
