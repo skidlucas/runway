@@ -7,7 +7,7 @@ import { AsyncResult } from "effect/reactivity"
 import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppContext } from "#components/app-context"
-import { chartMount } from "#components/chart"
+import { chartHost, chartMount } from "#components/chart"
 import { MonthStepper } from "#components/dates"
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
@@ -263,7 +263,7 @@ const desktopView = <M>(h: Html.H<M>, f: Forecast) => {
           ),
       ),
     h.div.class("px-5 pt-3.5").children(
-      h.div.class("relative w-full").style({ height: "200px" }).onMount(DailyChart({ days: f.days })),
+      chartHost(h, DailyChart({ days: f.days }), { height: 200 }),
       h.div
         .class("num mt-1.5 flex justify-between text-[11px] text-faint")
         .children(

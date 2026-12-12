@@ -4,6 +4,7 @@ import { renderChartSvg } from "@tanstack/charts/svg"
 import { createSvgChartRenderer } from "@tanstack/charts/svg/renderer"
 import { Effect, Queue, Stream } from "effect"
 import { type Command, Mount } from "effect/ui"
+import type { Html } from "effect/ui/html"
 
 // biome-ignore lint/suspicious/noExplicitAny: a definition's datum type is its own, the host takes any.
 type HostOptions = ChartRendererHostOptions<any, any, any>
@@ -19,7 +20,7 @@ let nextChartId = 0
  *
  * The args carry plain data (they are compared and logged as such); `build` turns them into the chart
  * definition with its callbacks. `select` reports a clicked point: the mount streams what it is given.
- * Give the host element a height and no children: the chart draws into a surface of its own inside it.
+ * Draw its host with `chartHost`, which gives it the height and the class the chart theme needs.
  */
 export const chartMount = <const Name extends string, const In extends Command.ArgsInput, A = never>(
   name: Name,
@@ -33,7 +34,6 @@ export const chartMount = <const Name extends string, const In extends Command.A
         surface.className = "ts-chart-surface"
         surface.style.width = "100%"
         surface.style.height = "100%"
-        node.classList.add("ts-chart-host")
         node.appendChild(surface)
         const idPrefix = `ts-chart-${++nextChartId}`
         const select = (selected: A) => void Queue.offerUnsafe(queue, selected)
@@ -57,3 +57,10 @@ export const chartMount = <const Name extends string, const In extends Command.A
       }),
     ),
   )
+
+/**
+ * The element a chart mount draws on. The view owns its class, so `ts-chart-host` (which themes the
+ * tooltip) is set here rather than by the mount: a re-render would drop a class the mount added.
+ */
+export const chartHost = <M, R>(h: Html.H<M>, mount: Mount.Issued<NoInfer<M>, R, HTMLDivElement, never>, options: { readonly height: number; readonly class?: string | false | undefined }) =>
+  h.div.class("ts-chart-host relative w-full", options.class).style({ height: `${options.height}px` }).onMount(mount)

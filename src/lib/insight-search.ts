@@ -5,10 +5,10 @@ import type { InsightViewConfig } from "#server/db/schema"
 // just named copies of these search params.
 
 export type InsightSearch = {
-  measure?: "income"
-  target?: string
-  months?: InsightMonths
-  rolling?: InsightRolling
+  measure?: "income" | undefined
+  target?: string | undefined
+  months?: InsightMonths | undefined
+  rolling?: InsightRolling | undefined
 }
 
 const DEFAULT_QUERY: InsightViewConfig = { measure: "expenses", target: { kind: "all" }, months: 12, rolling: 6 }
