@@ -3,6 +3,7 @@ import { Command, Component, Router, Subscription, UiSchema } from "effect/ui"
 import { Html, HtmlSubscription } from "effect/ui/html"
 import { AppContext } from "#components/app-context"
 import { AppUi, AppUiCommands, EntryDefaults } from "#components/app-ui"
+import { TransactionEntry } from "#components/transaction-entry"
 import { CommandPalette } from "#components/command-palette"
 import { Fab, Sidebar, TabBar } from "#components/shell"
 import { shortcutBlocked } from "#components/keys"
@@ -137,6 +138,7 @@ const AppNoDeps = Html.component({
                 TabBar(h, model.route),
                 Fab(h, AppMessage.RequestedEntry({ defaults: {} })),
                 model.palette ? CommandPalette(h, { key: "palette", onEmit: () => AppMessage.ClosedPalette() }) : null,
+                model.entry ? TransactionEntry(h, { key: "entry", props: model.entry, onEmit: () => AppMessage.ClosedEntry() }) : null,
               ],
           Toaster(h, { key: "toaster" }),
         ),

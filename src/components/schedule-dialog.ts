@@ -273,13 +273,13 @@ export const ScheduleDialog = Html.component({
           }),
           Field(h, {
             label: once ? "Date" : schedule ? "Prochaine date" : "Première date",
-            children: DateInput(h, { key: "start", props: { value: m.startDate || h.reads.app.today }, onEmit: ({ day }) => Message.PickedStart({ date: day }) }),
+            children: DateInput(h, { key: "start", props: { value: m.startDate || h.reads.app.today }, onEmit: { Changed: ({ day }) => Message.PickedStart({ date: day }), Entered: () => undefined } }),
           }),
           once
             ? null
             : Field(h, {
                 label: "Fin (optionnel)",
-                children: DateInput(h, { key: "end", props: { value: m.endDate, optional: true }, onEmit: ({ day }) => Message.PickedEnd({ date: day }) }),
+                children: DateInput(h, { key: "end", props: { value: m.endDate, optional: true }, onEmit: { Changed: ({ day }) => Message.PickedEnd({ date: day }), Entered: () => undefined } }),
               }),
           switchRow("Saisie automatique", "Crée l'opération le jour J", m.autoPost, (on) => Message.ToggledAutoPost({ on })),
           once

@@ -148,11 +148,12 @@ export const Calendar = Html.component({
 
 // --- Date input ----------------------------------------------------------------------
 
-export const DateInputEvents = UiSchema.TaggedEnum({ Changed: { day: Schema.String } })
+/** `Entered` follows Enter, after the `Changed` it may cause: a form can submit on it with the committed day. */
+export const DateInputEvents = UiSchema.TaggedEnum({ Changed: { day: Schema.String }, Entered: {} })
 
 const DateInputMessage = UiSchema.TaggedEnum({
   Typed: { text: Schema.String },
-  Committed: {},
+  Committed: { entered: Schema.Boolean },
   Stepped: { delta: Schema.Number },
   ChangedCalendar: { open: Schema.Boolean },
   PickedDay: { day: Schema.String },
@@ -198,10 +199,12 @@ export const DateInput = Html.component({
         return FULL_DATE.test(message.text.trim()) ? accept(parseDayInput(message.text, today)).reduce((n, e) => n.emit(e), next) : next
       }
       case "Committed": {
-        if (optional && !$.model.text.trim()) return value ? $.emit(DateInputEvents.Changed({ day: "" })) : $.model
+        const entered = message.entered ? [DateInputEvents.Entered()] : []
+        if (optional && !$.model.text.trim())
+          return [...(value ? [DateInputEvents.Changed({ day: "" })] : []), ...entered].reduce((n, e) => n.emit(e), $.evolve({}))
         const day = parseDayInput($.model.text, value || today)
         const kept = day && inRange(day, min, max) ? day : value
-        return accept(day).reduce((n, e) => n.emit(e), $.evolve({ text: kept ? formatDayInput(kept) : "" }))
+        return [...accept(day), ...entered].reduce((n, e) => n.emit(e), $.evolve({ text: kept ? formatDayInput(kept) : "" }))
       }
       case "Stepped":
         return value ? accept(addDays(value, message.delta)).reduce((n, e) => n.emit(e), $.evolve({})) : $.model
@@ -225,9 +228,9 @@ export const DateInput = Html.component({
         })
         .value(model.text)
         .on("input", ({ value }) => DateInputMessage.Typed({ text: value }))
-        .on("blur", DateInputMessage.Committed())
+        .on("blur", DateInputMessage.Committed({ entered: false }))
         .on("keydown", ({ key }) => {
-          if (key === "Enter") return DateInputMessage.Committed()
+          if (key === "Enter") return DateInputMessage.Committed({ entered: true })
           if ((key === "ArrowUp" || key === "ArrowDown") && props.value) return DateInputMessage.Stepped({ delta: key === "ArrowUp" ? 1 : -1 })
           return undefined
         }, { preventDefault: true }),

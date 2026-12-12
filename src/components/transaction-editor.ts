@@ -222,7 +222,7 @@ export const TransactionEditor = Html.component({
           }),
           Field(h, {
             label: "Date",
-            children: DateInput(h, { key: "date", props: { value: m.date }, onEmit: ({ day }) => EditorMessage.PickedDate({ date: day }) }),
+            children: DateInput(h, { key: "date", props: { value: m.date }, onEmit: { Changed: ({ day }) => EditorMessage.PickedDate({ date: day }), Entered: () => undefined } }),
           }),
           Field(h, {
             label: "Bénéficiaire",

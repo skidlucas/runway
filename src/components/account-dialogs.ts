@@ -190,7 +190,7 @@ export const CreateAccountDialog = Html.component({
             }),
             Field(h, {
               label: "Au",
-              children: DateInput(h, { key: "date", props: { value: m.date }, onEmit: ({ day }) => CreateMessage.PickedDate({ date: day }) }),
+              children: DateInput(h, { key: "date", props: { value: m.date }, onEmit: { Changed: ({ day }) => CreateMessage.PickedDate({ date: day }), Entered: () => undefined } }),
             }),
           ),
           SwitchRow(h, {
