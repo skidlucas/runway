@@ -2,6 +2,7 @@ import type { Html } from "effect/ui/html"
 import { AppRoute } from "#routes"
 import { AccountsPage } from "./accounts/AccountsPage.ts"
 import { BudgetPage } from "./budget/BudgetPage.ts"
+import { RegisterPage } from "./register/RegisterPage.ts"
 
 /** The page of a route, inside the app's shell. */
 export const Pages = <M>(h: Html.H<M>, route: AppRoute) =>
@@ -10,7 +11,8 @@ export const Pages = <M>(h: Html.H<M>, route: AppRoute) =>
     Index: () => null,
     Accounts: ({ search }) => AccountsPage(h, { key: "accounts", props: { creating: search.new === true } }),
     Budget: ({ search }) => BudgetPage(h, { key: "budget", props: search.month === undefined ? {} : { month: search.month } }),
-    Register: () => h.p("Register"),
+    Register: ({ params, search }) =>
+      RegisterPage(h, { key: `register:${params.accountId}`, props: { accountId: params.accountId, ...search } }),
     Dashboard: () => h.p("Dashboard"),
     Forecast: () => h.p("Forecast"),
     Insights: () => h.p("Insights"),

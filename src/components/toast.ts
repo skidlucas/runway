@@ -176,12 +176,21 @@ export class Toasts extends Context.Service<
 
 /** Shows a toast from an `update`: `$.run(toast("Compte créé"))`. */
 export class ShowToast extends Command.Service<ShowToast>()("components/ShowToast", {
-  args: { message: Schema.String, tone: Schema.optional(Schema.Literals(["default", "error"])) },
+  args: {
+    message: Schema.String,
+    tone: Schema.optional(Schema.Literals(["default", "error"])),
+    undoId: Schema.optional(Schema.String),
+    duration: Schema.optional(Schema.Number),
+  },
 }) {
-  static readonly layer = this.toLayer(Toasts.useSync((toasts) => ({ message, tone }) => toasts.show(message, tone ? { tone } : {})))
+  static readonly layer = this.toLayer(Toasts.useSync((toasts) => ({ message, tone, undoId, duration }) =>
+      toasts.show(message, { ...(tone ? { tone } : {}), ...(undoId ? { undoId } : {}), ...(duration ? { duration } : {}) })))
 }
 
 export const toast = (message: string, tone?: Toast["tone"]) => ShowToast.make(tone ? { message, tone } : { message })
+
+/** A toast whose "Annuler" button restores the deleted operations `undoId` names. */
+export const undoToast = (message: string, undoId: string) => ShowToast.make({ message, undoId, duration: 8000 })
 
 /** Reports a failed Command from an `update`, unless it signed the user out. */
 export class ShowFailure extends Command.Service<ShowFailure>()("components/ShowFailure", {
