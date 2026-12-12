@@ -16,9 +16,9 @@ export type ForecastDto = Forecast & {
 
 export type ForecastScope = {
   /** The current month by default, or one of the next MAX_FORECAST_MONTHS. */
-  readonly month?: Month
+  readonly month?: Month | undefined
   /** Limits the forecast to one account instead of the accounts flagged "in forecast". */
-  readonly accountId?: string
+  readonly accountId?: string | undefined
 }
 
 export type UpcomingDto = { today: Day; until: Day; items: UpcomingItem[] }
@@ -73,7 +73,7 @@ export class ForecastService extends Context.Service<
   {
     month(scope?: ForecastScope): Effect.Effect<ForecastDto, DbError | Invalid | NotFound>
     /** Money expected in or out of the scoped accounts from today to `days` days later. */
-    upcoming(args: { accountId?: string; days: number }): Effect.Effect<UpcomingDto, DbError | Invalid>
+    upcoming(args: { accountId?: string | undefined; days: number }): Effect.Effect<UpcomingDto, DbError | Invalid>
   }
 >()("runway/server/services/Forecast") {
   static readonly layer = Layer.effect(
@@ -158,7 +158,7 @@ export class ForecastService extends Context.Service<
         } satisfies ForecastDto
       })
 
-      const upcoming = Effect.fn("Forecast.upcoming")(function* (args: { accountId?: string; days: number }) {
+      const upcoming = Effect.fn("Forecast.upcoming")(function* (args: { accountId?: string | undefined; days: number }) {
         if (!Number.isInteger(args.days) || args.days < 0 || args.days > 366) {
           return yield* new Invalid({ message: "Période invalide" })
         }

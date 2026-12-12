@@ -40,7 +40,7 @@ test("the forecast opens on the first budget account, in the order set on the ac
   const tabs = page.getByRole("tablist", { name: "Compte" })
   const [first, second] = await tabs.getByRole("tab").allTextContents()
   expect(second).not.toBe("Tous")
-  await expect(tabs.getByRole("tab", { name: first })).toHaveAttribute("aria-selected", "true")
+  await expect(tabs.getByRole("tab", { name: first! })).toHaveAttribute("aria-selected", "true")
 
   await open(page, "/accounts")
   const rows = page.getByRole("region", { name: "Budget", exact: true }).getByTestId("account-row")
@@ -48,7 +48,7 @@ test("the forecast opens on the first budget account, in the order set on the ac
   await row(second!).getByRole("button", { name: "Monter" }).click()
   await expect(rows.first()).toContainText(second!)
   await open(page, "/forecast")
-  await expect(tabs.getByRole("tab", { name: second })).toHaveAttribute("aria-selected", "true")
+  await expect(tabs.getByRole("tab", { name: second! })).toHaveAttribute("aria-selected", "true")
 
   await open(page, "/accounts")
   await row(second!).getByRole("button", { name: "Descendre" }).click()

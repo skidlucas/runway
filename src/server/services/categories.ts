@@ -36,11 +36,11 @@ export class Categories extends Context.Service<
   Categories,
   {
     readonly tree: Effect.Effect<CategoryGroupDto[], DbError>
-    createGroup(input: { name: string; isIncome?: boolean }): Effect.Effect<CategoryGroupDto, DbError | Invalid>
-    updateGroup(id: string, patch: { name?: string; hidden?: boolean }): Effect.Effect<void, DbError | Invalid>
+    createGroup(input: { name: string; isIncome?: boolean | undefined }): Effect.Effect<CategoryGroupDto, DbError | Invalid>
+    updateGroup(id: string, patch: { name?: string | undefined; hidden?: boolean | undefined }): Effect.Effect<void, DbError | Invalid>
     deleteGroup(id: string, reassignTo: string | null): Effect.Effect<void, DbError | Invalid | NotFound>
     create(input: { groupId: string; name: string }): Effect.Effect<CategoryDto, DbError | Invalid | NotFound>
-    update(id: string, patch: { name?: string; hidden?: boolean; groupId?: string }): Effect.Effect<void, DbError | Invalid | NotFound>
+    update(id: string, patch: { name?: string | undefined; hidden?: boolean | undefined; groupId?: string | undefined }): Effect.Effect<void, DbError | Invalid | NotFound>
     /** Deletes a category, moving its transactions and budgets to `reassignTo` (or leaving them uncategorized). */
     remove(id: string, reassignTo: string | null): Effect.Effect<void, DbError | Invalid | NotFound>
     /** Persists a full ordering: groups in order, each with its categories in order. */
@@ -92,7 +92,7 @@ export class Categories extends Context.Service<
         return trimmed === "" ? Effect.fail(new Invalid({ message: "Le nom est obligatoire" })) : Effect.succeed(trimmed)
       }
 
-      const createGroup = Effect.fn("Categories.createGroup")(function* (input: { name: string; isIncome?: boolean }) {
+      const createGroup = Effect.fn("Categories.createGroup")(function* (input: { name: string; isIncome?: boolean | undefined }) {
         const name = yield* requireName(input.name)
         const sortOrder = yield* nextGroupOrder
         const row = { id: newId(), name, isIncome: input.isIncome ?? false, hidden: false, sortOrder }
@@ -102,7 +102,7 @@ export class Categories extends Context.Service<
 
       const updateGroup = Effect.fn("Categories.updateGroup")(function* (
         id: string,
-        patch: { name?: string; hidden?: boolean },
+        patch: { name?: string | undefined; hidden?: boolean | undefined },
       ) {
         const values: Partial<typeof categoryGroups.$inferInsert> = {}
         if (patch.name !== undefined) values.name = yield* requireName(patch.name)
@@ -143,7 +143,7 @@ export class Categories extends Context.Service<
 
       const update = Effect.fn("Categories.update")(function* (
         id: string,
-        patch: { name?: string; hidden?: boolean; groupId?: string },
+        patch: { name?: string | undefined; hidden?: boolean | undefined; groupId?: string | undefined },
       ) {
         yield* findCategory(id)
         const values: Partial<typeof categories.$inferInsert> = {}

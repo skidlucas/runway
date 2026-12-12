@@ -77,7 +77,7 @@ export type MarketDataOptions = {
    * A free CoinGecko "Demo" key. Without one, CoinGecko limits requests by IP address, and a
    * Worker shares its IP addresses with many others: the limit is often reached before our first call.
    */
-  coinGeckoKey?: string
+  coinGeckoKey?: string | undefined
 }
 
 export const makeLiveMarketData = (fetchFn: typeof fetch, options: MarketDataOptions = {}): MarketData["Service"] => {

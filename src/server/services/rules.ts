@@ -13,8 +13,8 @@ export type RuleInput = {
   conditionsOp: RuleConditionsOp
   conditions: ReadonlyArray<RuleCondition>
   actions: ReadonlyArray<RuleAction>
-  enabled?: boolean
-  origin?: RuleDto["origin"]
+  enabled?: boolean | undefined
+  origin?: RuleDto["origin"] | undefined
 }
 
 export type RuleSuggestion = {

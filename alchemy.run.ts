@@ -1,5 +1,5 @@
 import * as Alchemy from "alchemy"
-import * as Cloudflare from "alchemy/Cloudflare"
+import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as RemovalPolicy from "alchemy/RemovalPolicy"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
@@ -65,7 +65,7 @@ export class Website extends Cloudflare.Website.Vite<Website>()(
     const domain = prod ? yield* prodDomain : undefined
     return {
       name: prod ? "runway" : `runway-${stage}`,
-      domain,
+      ...(domain === undefined ? {} : { domain }),
       workersDev: domain === undefined,
       // Runs the Worker next to D1: pages chain several queries, each paying the distance to the database.
       placement: { mode: "smart" },

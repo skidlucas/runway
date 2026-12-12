@@ -64,8 +64,8 @@ type DedupeFields = {
   date: string
   amount: number
   payee: string | null
-  importedId?: string | null
-  importedPayee?: string | null
+  importedId?: string | null | undefined
+  importedPayee?: string | null | undefined
 }
 
 const dedupeKey = (k: DedupeFields) => `${k.account}|${k.date}|${k.amount}|${k.payee ?? ""}`

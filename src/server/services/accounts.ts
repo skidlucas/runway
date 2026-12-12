@@ -36,7 +36,7 @@ export type AccountInput = {
   kind: AccountKind
   offBudget: boolean
   startingBalance: number
-  startingDate?: string
+  startingDate?: string | undefined
 }
 
 export class Accounts extends Context.Service<
@@ -46,7 +46,7 @@ export class Accounts extends Context.Service<
     create(input: AccountInput): Effect.Effect<string, DbError | Invalid | NotFound>
     update(
       id: string,
-      patch: { name?: string; kind?: AccountKind; offBudget?: boolean; inForecast?: boolean; inNetWorth?: boolean },
+      patch: { name?: string | undefined; kind?: AccountKind | undefined; offBudget?: boolean | undefined; inForecast?: boolean | undefined; inNetWorth?: boolean | undefined },
     ): Effect.Effect<void, DbError | Invalid | NotFound>
     setClosed(id: string, closed: boolean): Effect.Effect<void, DbError | NotFound>
     /** Deletes an account and its transactions. Transfers to it become plain transactions on the other side. */
@@ -162,7 +162,7 @@ export class Accounts extends Context.Service<
 
       const update = Effect.fn("Accounts.update")(function* (
         id: string,
-        patch: { name?: string; kind?: AccountKind; offBudget?: boolean; inForecast?: boolean; inNetWorth?: boolean },
+        patch: { name?: string | undefined; kind?: AccountKind | undefined; offBudget?: boolean | undefined; inForecast?: boolean | undefined; inNetWorth?: boolean | undefined },
       ) {
         const before = yield* find(id)
         const values: Partial<typeof accounts.$inferInsert> = {}

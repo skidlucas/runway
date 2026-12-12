@@ -45,15 +45,15 @@ export type ScheduleDto = {
 }
 
 export type ScheduleInput = {
-  name?: string | null
+  name?: string | null | undefined
   payee: TxPayeeInput
   accountId: string
   categoryId: string | null
   amount: number
-  notes?: string | null
+  notes?: string | null | undefined
   recurrence: Recurrence
   startDate: string
-  endDate?: string | null
+  endDate?: string | null | undefined
   autoPost: boolean
 }
 
