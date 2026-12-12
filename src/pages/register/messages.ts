@@ -8,12 +8,12 @@ import { PayeeValue } from "#components/pickers"
 /** The dialog the register shows over its list, if any. Operations are named by id. */
 export const RegisterDialog = Schema.NullOr(
   Schema.Union([
-    Schema.Struct({ kind: Schema.Literals(["edit", "rule", "schedule"]), id: Schema.String }),
+    Schema.Struct({ kind: Schema.Literals(["edit", "schedule"]), id: Schema.String }),
     Schema.Struct({
       kind: Schema.Literal("ruleDraft"),
       payeeName: Schema.NullOr(Schema.String),
       importedPayee: Schema.NullOr(Schema.String),
-      categoryId: Schema.String,
+      categoryId: Schema.NullOr(Schema.String),
     }),
     Schema.Struct({ kind: Schema.Literal("skip"), scheduleId: Schema.String, name: Schema.String }),
     Schema.Struct({ kind: Schema.Literal("account"), state: AccountDialogState }),

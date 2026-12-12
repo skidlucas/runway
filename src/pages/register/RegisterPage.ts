@@ -555,12 +555,6 @@ const dialogView = (
         props: { tx, splits: childrenOf(data.result)[tx.id] ?? null, today: data.today },
         onEmit: (event) => (event._tag === "Deleting" ? RegisterMessage.DeletedFromEditor({ id: tx.id }) : closed()),
       })
-    case "rule":
-      return RuleFromTransactionDialog(h, {
-        key: `rule:${tx.id}`,
-        props: { payeeName: tx.payeeName, importedPayee: tx.importedPayee, categoryId: tx.categoryId },
-        onEmit: closed,
-      })
     case "schedule":
       return ScheduleDialog(h, {
         key: `schedule:${tx.id}`,

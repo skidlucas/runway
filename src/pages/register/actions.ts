@@ -6,12 +6,16 @@ import type { Suggestion } from "./messages.ts"
 
 /** The actions on an operation, in its menu and its context menu, on a computer and on a phone. */
 export const rowActions = (tx: TxRow): ReadonlyArray<MenuEntry<RegisterMessage>> => {
-  const open = (kind: "edit" | "rule" | "schedule") => RegisterMessage.OpenedDialog({ dialog: { kind, id: tx.id } })
+  const open = (kind: "edit" | "schedule") => RegisterMessage.OpenedDialog({ dialog: { kind, id: tx.id } })
+  // The rule's dialog keeps a copy of the operation: making the rule can recategorize it out of the list.
+  const rule = RegisterMessage.OpenedDialog({
+    dialog: { kind: "ruleDraft", payeeName: tx.payeeName, importedPayee: tx.importedPayee, categoryId: tx.categoryId },
+  })
   return [
     { label: "Modifier…", icon: Pencil, msg: open("edit") },
     { label: "Ventiler…", icon: Split, msg: open("edit"), disabled: !!tx.transferAccountId },
     { label: "Dupliquer", icon: Copy, msg: RegisterMessage.Duplicated({ id: tx.id }) },
-    { label: "Toujours catégoriser ainsi…", icon: Wand2, msg: open("rule"), disabled: !tx.payeeName },
+    { label: "Toujours catégoriser ainsi…", icon: Wand2, msg: rule, disabled: !tx.payeeName },
     { label: "Rendre récurrente…", icon: CalendarClock, msg: open("schedule") },
     { label: tx.cleared ? "Dépointer" : "Pointer", icon: CheckCheck, msg: RegisterMessage.ToggledCleared({ id: tx.id }), disabled: tx.reconciled },
     { separator: true },
