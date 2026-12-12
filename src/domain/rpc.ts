@@ -14,11 +14,43 @@ export const OpaqueDefect = Schema.String.pipe(
 )
 
 /**
+ * What `JSON.stringify` would send: no undefined fields, null in place of an undefined array item
+ * or result. The RPC's JSON codec rejects any undefined instead, so a call returning nothing would
+ * fail after its write. A value without undefined comes back as is, with no copy.
+ */
+const withoutUndefined = (value: unknown): unknown => {
+  if (value === undefined) return null
+  if (Array.isArray(value)) {
+    let copy: Array<unknown> | undefined
+    for (let i = 0; i < value.length; i++) {
+      const next = withoutUndefined(value[i])
+      if (next !== value[i]) (copy ??= value.slice())[i] = next
+    }
+    return copy ?? value
+  }
+  if (value === null || typeof value !== "object") return value
+  let copy: Record<string, unknown> | undefined
+  for (const [key, item] of Object.entries(value)) {
+    if (item === undefined) {
+      copy ??= { ...value }
+      delete copy[key]
+      continue
+    }
+    const next = withoutUndefined(item)
+    if (next !== item) (copy ??= { ...value })[key] = next
+  }
+  return copy ?? value
+}
+
+/**
  * The success of an RPC, typed by the server's own DTO and sent as plain JSON. Nothing is
  * validated at runtime: the server and the browser ship from one build, as with the server
  * functions this replaced.
  */
-export const dto = <A>(): Schema.Codec<A, unknown> => Schema.Unknown as unknown as Schema.Codec<A, unknown>
+export const dto = <A>(): Schema.Codec<A, unknown> =>
+  Schema.Unknown.pipe(
+    Schema.decodeTo(Schema.Unknown, SchemaTransformation.transform<unknown, unknown>({ decode: (value) => value, encode: withoutUndefined })),
+  ) as unknown as Schema.Codec<A, unknown>
 
 type Returned<F> = F extends (...args: never) => Effect.Effect<infer A, infer _E, infer _R>
   ? A
