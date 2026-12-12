@@ -9,7 +9,8 @@ import type { TxPage, TxRow } from "#server/services/transactions"
 import { Toasts, UndoToast } from "#components/toast"
 import type { Written } from "#domain/written"
 import { Api } from "./Api.ts"
-import { GetAccounts, GetBudgetMonth, GetCategories, GetDashboards, GetScheduledRows, ListTransactions } from "./queries.ts"
+import type { RuleAction, RuleCondition, RuleConditionsOp } from "#domain/rules"
+import { GetAccounts, GetBudgetMonth, GetCategories, GetDashboards, GetRules, GetScheduledRows, ListTransactions } from "./queries.ts"
 
 const rpc = { group: AppRpcs, client: Api } as const
 
@@ -346,7 +347,49 @@ export class ReorderRules extends UiRpc.CommandService<ReorderRules>()("data/Reo
   tag: "ReorderRules",
   mode: "queue",
   invalidates: () => writes("rules"),
+  // Shown at once, so that a second click moves from the new position rather than the old one.
+  optimistic: ({ ids }) => {
+    const rank = new Map(ids.map((id, i) => [id, i] as const))
+    return [GetRules.patch({}, (rules) => rules.toSorted((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0)))]
+  },
 }) {}
+
+/** A rule as the editor saves it: a "rename to" action may name a payee that does not exist yet. */
+export type RuleDraft = {
+  readonly conditionsOp: RuleConditionsOp
+  readonly conditions: ReadonlyArray<RuleCondition>
+  readonly actions: ReadonlyArray<RuleAction | { readonly type: "new_payee"; readonly name: string }>
+}
+
+/**
+ * Saves the rule editor's draft: creates the payees it names first, then the rule (`id` null, and
+ * then applied to the uncategorized operations if `applyNow`) or its update. Answers how many
+ * operations the new rule categorized.
+ */
+export class SaveRule extends Command.Service<SaveRule>()("data/SaveRule", {
+  args: { id: Schema.NullOr(Schema.String), enabled: Schema.Boolean, draft: dto<RuleDraft>(), applyNow: Schema.Boolean },
+  success: Schema.Number,
+  error: Schema.String,
+  invalidates: () => writes("rules", "transactions", "payees"),
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* Api
+      return ({ id, enabled, draft, applyNow }) =>
+        Effect.gen(function* () {
+          const actions = yield* Effect.forEach(draft.actions, (a) =>
+            a.type === "new_payee" ? api.ResolvePayee({ name: a.name }).pipe(Effect.map((payeeId): RuleAction => ({ type: "set_payee", payeeId }))) : Effect.succeed(a),
+          )
+          const rule = { conditionsOp: draft.conditionsOp, conditions: draft.conditions, actions }
+          if (id !== null) {
+            yield* api.UpdateRule({ id, rule: { ...rule, enabled } })
+            return 0
+          }
+          return (yield* api.CreateRule({ rule, applyNow })).applied
+        }).pipe(Effect.mapError(() => "La règle n'a pas été enregistrée"))
+    }),
+  )
+}
 export class ApplyRule extends UiRpc.CommandService<ApplyRule>()("data/ApplyRule", {
   ...rpc,
   tag: "ApplyRule",
@@ -560,6 +603,7 @@ export const CommandsLive = Layer.mergeAll(
   DeleteRule.layer,
   ReorderRules.layer,
   ApplyRule.layer,
+  SaveRule.layer,
   SaveView.layer,
   DeleteView.layer,
   GetAiAnalysis.layer,

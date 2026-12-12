@@ -31,3 +31,5 @@ export type WealthOverview = Out<"GetWealth">
 export type WealthItem = WealthOverview["items"][number]
 export type CoinHistory = Out<"GetCoinHistory">
 export type RefreshResult = Out<"RefreshValuations">
+export type RuleItem = Out<"GetRules">[number]
+export type RuleSuggestionItem = Out<"GetRuleSuggestions">[number]
