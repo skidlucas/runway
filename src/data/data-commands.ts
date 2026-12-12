@@ -125,20 +125,18 @@ const importEvents = (
   run: (call: Call, onProgress: (progress: ImportProgress) => void) => Promise<string>,
 ) =>
   Stream.callback<ImportEvent, string>((queue) => {
-    let followed = true
     const done = Effect.runPromiseExit(withCalls(toasts, (call) => run(call, (progress) => Queue.offerUnsafe(queue, { _tag: "Progressed", progress }))))
-    void done.then((exit) => {
-      if (followed) return
+    const reportDetached = (exit: Exit.Exit<string, string>) => {
       const toast = Exit.isSuccess(exit) ? toasts.show(exit.value) : Effect.void
       Effect.runFork(toast.pipe(Effect.andThen(ui.request({ _tag: "ReloadData" }))))
-    })
+    }
     return Effect.promise(() => done).pipe(
       Effect.map((exit) => {
         if (Exit.isFailure(exit)) return Queue.failCauseUnsafe(queue, exit.cause)
         Queue.offerUnsafe(queue, { _tag: "Finished", message: exit.value })
         Queue.endUnsafe(queue)
       }),
-      Effect.onInterrupt(() => Effect.sync(() => (followed = false))),
+      Effect.onInterrupt(() => Effect.sync(() => void done.then(reportDetached))),
     )
   })
 
