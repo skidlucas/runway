@@ -5,11 +5,15 @@ import { Command } from "effect/ui"
 export const EntryDefaults = Schema.Struct({ accountId: Schema.optional(Schema.String), categoryId: Schema.optional(Schema.String) })
 export type EntryDefaults = typeof EntryDefaults.Type
 
-export type AppUiRequest = { readonly _tag: "OpenPalette" } | { readonly _tag: "OpenEntry"; readonly defaults: EntryDefaults }
+export type AppUiRequest =
+  | { readonly _tag: "OpenPalette" }
+  | { readonly _tag: "OpenEntry"; readonly defaults: EntryDefaults }
+  | { readonly _tag: "ReloadData" }
 
 /**
  * Requests to the app's shell from anywhere in a page: the shell owns the command palette and the
- * new operation dialog, which every page can open.
+ * new operation dialog, which every page can open, and outlives the pages, so it can reload their
+ * data after work that ended once its page was gone.
  */
 export class AppUi extends Context.Service<
   AppUi,

@@ -27,6 +27,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   ClosedEntry: {},
   SyncedSchedules: { changed: Schema.Number },
   ChangedSystemTheme: {},
+  ReloadedData: {},
 })
 
 export const AppProps = Schema.Struct({
@@ -79,6 +80,7 @@ const AppNoDeps = Html.component({
     RequestedEntry: ($, { defaults }) => $.evolve({ entry: defaults, palette: false }),
     ClosedEntry: ($) => $.evolve({ entry: null }),
     ChangedSystemTheme: ($) => $.run(followSystemTheme()),
+    ReloadedData: ($) => $.run(RefreshData.make({ kinds: ["everything"] }).pipe(Command.asNoop)),
   },
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
@@ -89,7 +91,13 @@ const AppNoDeps = Html.component({
     Subscription.make(
       "app-ui",
       Stream.unwrap(AppUi.useSync((ui) => ui.requests)).pipe(
-        Stream.map((request) => (request._tag === "OpenPalette" ? AppMessage.ToggledPalette() : AppMessage.RequestedEntry({ defaults: request.defaults }))),
+        Stream.map((request) =>
+          request._tag === "OpenPalette"
+            ? AppMessage.ToggledPalette()
+            : request._tag === "ReloadData"
+              ? AppMessage.ReloadedData()
+              : AppMessage.RequestedEntry({ defaults: request.defaults }),
+        ),
       ),
     ),
     model.route._tag !== "Login" &&

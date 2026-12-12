@@ -1,5 +1,6 @@
-import { Cause, Effect, Queue, Schema, Stream } from "effect"
+import { Effect, Exit, Queue, Schema, Stream } from "effect"
 import { Command } from "effect/ui"
+import { AppUi } from "#components/app-ui"
 import { Toasts } from "#components/toast"
 import { dto } from "#domain/rpc"
 import { count, plural } from "#domain/text"
@@ -111,19 +112,35 @@ export class CountBundleDuplicates extends Command.Service<CountBundleDuplicates
   )
 }
 
-/** Turns an import that reports its progress through a callback into a stream of `ImportEvent`. */
-const importEvents = (toasts: Toasts["Service"], run: (call: Call, onProgress: (progress: ImportProgress) => void) => Promise<string>) =>
-  Stream.callback<ImportEvent, string>((queue) =>
-    withCalls(toasts, (call) => run(call, (progress) => Queue.offerUnsafe(queue, { _tag: "Progressed", progress }))).pipe(
-      Effect.match({
-        onSuccess: (message) => {
-          Queue.offerUnsafe(queue, { _tag: "Finished", message })
-          Queue.endUnsafe(queue)
-        },
-        onFailure: (error) => Queue.failCauseUnsafe(queue, Cause.fail(error)),
+/**
+ * Turns an import that reports its progress through a callback into a stream of `ImportEvent`.
+ * The import runs apart from the dialog that follows it: if the dialog goes away, on a change of
+ * page, the import goes on, since stopping halfway would leave part of the file imported (or,
+ * after a wipe, most of the data missing). It then toasts its result and reloads the pages' data
+ * itself.
+ */
+const importEvents = (
+  toasts: Toasts["Service"],
+  ui: AppUi["Service"],
+  run: (call: Call, onProgress: (progress: ImportProgress) => void) => Promise<string>,
+) =>
+  Stream.callback<ImportEvent, string>((queue) => {
+    let followed = true
+    const done = Effect.runPromiseExit(withCalls(toasts, (call) => run(call, (progress) => Queue.offerUnsafe(queue, { _tag: "Progressed", progress }))))
+    void done.then((exit) => {
+      if (followed) return
+      const toast = Exit.isSuccess(exit) ? toasts.show(exit.value) : Effect.void
+      Effect.runFork(toast.pipe(Effect.andThen(ui.request({ _tag: "ReloadData" }))))
+    })
+    return Effect.promise(() => done).pipe(
+      Effect.map((exit) => {
+        if (Exit.isFailure(exit)) return Queue.failCauseUnsafe(queue, exit.cause)
+        Queue.offerUnsafe(queue, { _tag: "Finished", message: exit.value })
+        Queue.endUnsafe(queue)
       }),
-    ),
-  )
+      Effect.onInterrupt(() => Effect.sync(() => (followed = false))),
+    )
+  })
 
 /**
  * Imports an Actual export or a Runway backup: its structure, its operations chunk by chunk, then
@@ -141,8 +158,9 @@ export class RunBundleImport extends Command.Service<RunBundleImport>()("data/Ru
     Effect.gen(function* () {
       const api = yield* Api
       const toasts = yield* Toasts
+      const ui = yield* AppUi
       return ({ bundle, include, replace }) =>
-        importEvents(toasts, async (call, onProgress) => {
+        importEvents(toasts, ui, async (call, onProgress) => {
           const { runBundleImport } = await import("#lib/import-client")
           if (replace) await call(api.WipeAllData({ confirm: "SUPPRIMER" }))
           const filtered: ImportBundle = {
@@ -174,8 +192,9 @@ export class RunBankImport extends Command.Service<RunBankImport>()("data/RunBan
     Effect.gen(function* () {
       const api = yield* Api
       const toasts = yield* Toasts
+      const ui = yield* AppUi
       return ({ parsed, accountId, applyRules }) =>
-        importEvents(toasts, async (call, onProgress) => {
+        importEvents(toasts, ui, async (call, onProgress) => {
           const { runBankImport } = await import("#lib/import-client")
           const result = await runBankImport(parsed, { accountId, applyRules, today: localToday() }, importApi(api, call).importTransactions, onProgress)
           return importedMessage(result.inserted, result.duplicates, result.skipped, result.upcoming)
