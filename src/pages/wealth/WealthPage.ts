@@ -77,6 +77,7 @@ const ROWS = "assets"
 
 const Message = UiSchema.TaggedEnum({
   ChangedOverlay: { overlay: Overlay },
+  ChangedRowMenu: { overlay: Overlay },
   Selected: { id: Schema.String },
   ClosedSheet: {},
   PickedType: { type: Schema.NullOr(Schema.Literals(ASSET_TYPES)) },
@@ -123,8 +124,10 @@ export const WealthPage = Html.component({
 }).make({
   init: () => ({ selectedId: null, dialog: null, overlay: null, deleting: null, loan: null, filter: "all", autoRefreshed: false }),
   update: {
-    ChangedOverlay: ($, { overlay }) => {
-      // A right click on a row also selects it, as the detail then shows what the menu acts on.
+    ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
+    // On desktop, a right click on a row also selects it, as the detail then shows what the menu acts on.
+    // Not on mobile, where the selected row is the one open in a sheet.
+    ChangedRowMenu: ($, { overlay }) => {
       const row = overlay?.id.startsWith(`${ROWS}:`) ? overlay.id.slice(ROWS.length + 1) : null
       return $.evolve(row ? { overlay, selectedId: row } : { overlay })
     },
@@ -271,11 +274,17 @@ type Ctx = {
 
 type Model = { readonly selectedId: string | null; readonly filter: Filter; readonly overlay: Overlay }
 
-const rowMenu = (h: H, ctx: Ctx, items: ReadonlyArray<WealthItem>, rows: (trigger: RowTrigger) => View.Input<Message>) =>
+const rowMenu = (
+  h: H,
+  ctx: Ctx,
+  items: ReadonlyArray<WealthItem>,
+  onOverlay: (overlay: Overlay) => Message,
+  rows: (trigger: RowTrigger) => View.Input<Message>,
+) =>
   ContextMenu(h, {
     id: ROWS,
     overlay: ctx.overlay,
-    onOverlay: (overlay) => Message.ChangedOverlay({ overlay }),
+    onOverlay,
     itemsFor: (id) => {
       const item = items.find((i) => i.id === id)
       return item ? ctx.actionsFor(item) : []
@@ -313,7 +322,7 @@ const desktopWealth = (
           })
         : null,
       type ? typeSummary(h, type, shown, data.closed.filter((c) => c.type === type), data.months) : summary(h, data),
-      rowMenu(h, ctx, [...shown, ...excluded], (trigger) =>
+      rowMenu(h, ctx, [...shown, ...excluded], (overlay) => Message.ChangedRowMenu({ overlay }), (trigger) =>
         h.div.class("contents").children(
           shown.length === 0
             ? excluded.length > 0
@@ -681,7 +690,7 @@ const mobileWealth = (h: H, data: WealthOverview, items: ReadonlyArray<WealthIte
           .children(f.label),
       ),
     ),
-    rowMenu(h, ctx, [...shown, ...excluded], (trigger) =>
+    rowMenu(h, ctx, [...shown, ...excluded], (overlay) => Message.ChangedOverlay({ overlay }), (trigger) =>
       h.div.class("contents").children(
         mobileRows(h, shown, ctx.today, trigger, "mt-2.5"),
         excluded.length > 0
