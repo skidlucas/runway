@@ -9,7 +9,7 @@ import type { TxPage, TxRow } from "#server/services/transactions"
 import { Toasts, UndoToast } from "#components/toast"
 import type { Written } from "#domain/written"
 import { Api } from "./Api.ts"
-import { GetAccounts, GetBudgetMonth, GetCategories, GetScheduledRows, ListTransactions } from "./queries.ts"
+import { GetAccounts, GetBudgetMonth, GetCategories, GetDashboards, GetScheduledRows, ListTransactions } from "./queries.ts"
 
 const rpc = { group: AppRpcs, client: Api } as const
 
@@ -377,8 +377,15 @@ export class CreateDashboard extends UiRpc.CommandService<CreateDashboard>()("da
 export class SaveDashboard extends UiRpc.CommandService<SaveDashboard>()("data/SaveDashboard", {
   ...rpc,
   tag: "SaveDashboard",
+  // Each save sends the whole widget list: they reach the server in the order they were made.
   mode: "queue",
   invalidates: () => writes("dashboards"),
+  // Moving or resizing a widget shows at once, without waiting for the server.
+  optimistic: ({ id, name, widgets }) => [
+    GetDashboards.patch({}, (list) =>
+      list.map((d) => (d.id === id ? { ...d, ...(name === undefined ? {} : { name }), ...(widgets === undefined ? {} : { widgets: [...widgets] }) } : d)),
+    ),
+  ],
 }) {}
 export class DeleteDashboard extends UiRpc.CommandService<DeleteDashboard>()("data/DeleteDashboard", {
   ...rpc,

@@ -24,3 +24,6 @@ export type InsightBar = InsightView["bars"][number]
 export type Findings = Out<"GetFindings">
 export type SavedView = Out<"GetSavedViews">[number]
 export type Payee = Out<"GetPayees">[number]
+export type Upcoming = Out<"GetUpcoming">
+export type Dashboard = Out<"GetDashboards">[number]
+export type CashFlow = Out<"GetCashFlow">
