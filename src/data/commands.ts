@@ -9,6 +9,7 @@ import type { TxPage, TxRow } from "#server/services/transactions"
 import { Toasts, UndoToast } from "#components/toast"
 import type { Written } from "#domain/written"
 import { Api } from "./Api.ts"
+import { DataCommands } from "./data-commands.ts"
 import type { RuleAction, RuleCondition, RuleConditionsOp } from "#domain/rules"
 import { GetAccounts, GetBudgetMonth, GetCategories, GetDashboards, GetRules, GetScheduledRows, ListTransactions } from "./queries.ts"
 
@@ -519,28 +520,7 @@ export class RemoteSearch extends Command.Service<RemoteSearch>()("data/RemoteSe
 // --- Data --------------------------------------------------------------------------
 
 export class SeedDemo extends UiRpc.CommandService<SeedDemo>()("data/SeedDemo", { ...rpc, tag: "SeedDemo", invalidates: () => writes("everything") }) {}
-export class ImportStructure extends UiRpc.CommandService<ImportStructure>()("data/ImportStructure", {
-  ...rpc,
-  tag: "ImportStructure",
-  mode: "queue",
-  invalidates: () => writes("everything"),
-}) {}
-export class ImportExtras extends UiRpc.CommandService<ImportExtras>()("data/ImportExtras", {
-  ...rpc,
-  tag: "ImportExtras",
-  mode: "queue",
-  invalidates: () => writes("everything"),
-}) {}
-export class ImportTransactions extends UiRpc.CommandService<ImportTransactions>()("data/ImportTransactions", {
-  ...rpc,
-  tag: "ImportTransactions",
-  mode: "queue",
-  invalidates: () => writes("everything"),
-}) {}
-export class CountDuplicates extends UiRpc.CommandService<CountDuplicates>()("data/CountDuplicates", { ...rpc, tag: "CountDuplicates", mode: "switch" }) {}
 export class WipeAllData extends UiRpc.CommandService<WipeAllData>()("data/WipeAllData", { ...rpc, tag: "WipeAllData", invalidates: () => writes("everything") }) {}
-export class ExportMeta extends UiRpc.CommandService<ExportMeta>()("data/ExportMeta", { ...rpc, tag: "ExportMeta" }) {}
-export class ExportTransactions extends UiRpc.CommandService<ExportTransactions>()("data/ExportTransactions", { ...rpc, tag: "ExportTransactions" }) {}
 
 /** Every server write, over one client. */
 /** Refetches what shows these kinds of data, after a change the app learnt of some other way. */
@@ -622,11 +602,6 @@ export const CommandsLive = Layer.mergeAll(
   SearchSymbols.layer,
   SearchCommunes.layer,
   SeedDemo.layer,
-  ImportStructure.layer,
-  ImportExtras.layer,
-  ImportTransactions.layer,
-  CountDuplicates.layer,
   WipeAllData.layer,
-  ExportMeta.layer,
-  ExportTransactions.layer,
+  ...DataCommands,
 ).pipe(Layer.provide(Api.layer))

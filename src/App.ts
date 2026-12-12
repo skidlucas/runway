@@ -11,20 +11,10 @@ import { followSystemTheme } from "#components/theme"
 import { ToastCommands, Toaster, Toasts } from "#components/toast"
 import { CommandsLive, RefreshData, SyncSchedules } from "#data/commands"
 import { QueriesLive } from "#data/queries"
-import { DEFAULT_TIME_ZONE, todayIn } from "#domain/dates"
+import { browserTimeZone, localToday } from "#lib/local-time"
 import { Pages } from "#pages/Pages"
 import { LoginPage } from "#pages/login/LoginPage"
 import { AppRoute } from "#routes"
-
-const browserTimeZone = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || DEFAULT_TIME_ZONE
-  } catch {
-    return DEFAULT_TIME_ZONE
-  }
-}
-
-const localToday = () => todayIn(browserTimeZone())
 
 export const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },

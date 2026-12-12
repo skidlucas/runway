@@ -196,6 +196,7 @@ export const DropZone = <M>(
       h.input
         .attrs({ type: "file", accept: options.accept, ...(options.inputTestId ? { "data-testid": options.inputTestId } : {}) })
         .class("hidden")
+        .value("")
         .on("change", ({ files }) => (files[0] ? options.onFile(files[0]) : undefined)),
     )
 

@@ -7,8 +7,8 @@ type Client = RpcClient.FromGroup<typeof AppRpcs, RpcClientError.RpcClientError>
 
 const client = RpcClient.make(AppRpcs).pipe(Effect.provide(RpcClient.layerProtocolHttp({ url: "/rpc" })))
 
-// Searches show their failure in their own list instead; the daily schedule sync retries quietly.
-const REPORTED_INLINE = new Set<string | symbol>(["SearchCoins", "SearchSymbols", "SearchCommunes", "SyncSchedules"])
+// Searches show their failure in their own list instead, and so does the duplicates count of an import; the daily schedule sync retries quietly.
+const REPORTED_INLINE = new Set<string | symbol>(["SearchCoins", "SearchSymbols", "SearchCommunes", "SyncSchedules", "CountDuplicates"])
 
 const reporting = (api: Client, report: (error: unknown) => Effect.Effect<void>, skip: ReadonlySet<string | symbol> = new Set()) =>
   new Proxy(api, {
