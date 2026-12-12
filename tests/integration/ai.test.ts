@@ -235,7 +235,7 @@ describe("Facts given to the analysis", () => {
   let h: Harness
   const model = fakeLanguageModel(() => ({ headline: "Mois calme.", points: [] }))
   beforeAll(async () => {
-    h = await createHarness({ ai: { provider: "openai", model: "fake", languageModel: model.layer, decisionModel: null } })
+    h = await createHarness({ now: NOW, ai: { provider: "openai", model: "fake", languageModel: model.layer, decisionModel: null } })
   })
   afterAll(() => h?.dispose())
 

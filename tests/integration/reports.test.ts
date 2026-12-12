@@ -112,14 +112,15 @@ describe("Default dashboard", () => {
   it("applies both of two saves of the default dashboard made at the same time", async () => {
     const fresh = await createHarness({ now: NOW })
     try {
-      const one = [{ id: "a", kind: "upcoming" as const, size: 1 as const, days: 7 }]
-      const two = [...one, { id: "b", kind: "spending_comparison" as const, size: 1 as const }]
+      const widgets = [{ id: "a", kind: "upcoming" as const, size: 1 as const, days: 7 }]
+      // Each save changes a different field: whichever lands last, both changes must be kept.
+      // Two saves of the same field would have no defined winner.
       await fresh.run(
-        Effect.all([Dashboards.use((d) => d.save(MAIN_DASHBOARD_ID, { widgets: one })), Dashboards.use((d) => d.save(MAIN_DASHBOARD_ID, { widgets: two }))], {
+        Effect.all([Dashboards.use((d) => d.save(MAIN_DASHBOARD_ID, { name: "Mon tableau" })), Dashboards.use((d) => d.save(MAIN_DASHBOARD_ID, { widgets }))], {
           concurrency: "unbounded",
         }),
       )
-      expect((await fresh.run(Dashboards.use((d) => d.list)))[0]?.widgets).toEqual(two)
+      expect((await fresh.run(Dashboards.use((d) => d.list)))[0]).toMatchObject({ name: "Mon tableau", widgets })
     } finally {
       await fresh.dispose()
     }
