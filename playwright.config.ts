@@ -16,6 +16,10 @@ export default defineConfig({
     locale: "fr-FR",
     timezoneId: "Europe/Paris",
     trace: "retain-on-failure",
+    // A click on a popup option that is still sliding in is retried with a forced scroll into view.
+    // The popup sits in a fixed layer, so that scroll moves the page behind the dialog instead,
+    // which a real click never does. Without the animation the first attempt succeeds.
+    reducedMotion: "reduce",
   },
   projects: [
     { name: "setup", testMatch: /auth\.setup\.ts/ },
