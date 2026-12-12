@@ -266,6 +266,18 @@ const dialogView = (h: H, budget: BudgetMonthDto, month: string, dialog: BudgetD
         ? NewCategoryDialog(h, { key: `new-category:${group.id}`, props: { groupId: group.id, groupName: group.name }, onEmit: closed })
         : RenameGroupDialog(h, { key: `rename-group:${group.id}`, props: { id: group.id, name: group.name }, onEmit: closed })
     }
+    case "delete":
+      return DeleteCategoriesDialog(h, {
+        key: `delete:${dialog.categoryId}`,
+        props: {
+          kind: "category",
+          id: dialog.categoryId,
+          title: `Supprimer « ${dialog.name} »`,
+          description: "Choisis où transférer ses opérations et son budget, ou laisse-les sans catégorie.",
+          exclude: [dialog.categoryId],
+        },
+        onEmit: closed,
+      })
   }
   const group = budget.groups.find((g) => g.categories.some((c) => c.id === dialog.categoryId))
   const category = group?.categories.find((c) => c.id === dialog.categoryId)
@@ -281,18 +293,6 @@ const dialogView = (h: H, budget: BudgetMonthDto, month: string, dialog: BudgetD
       return EditCategoryDialog(h, {
         key: `edit:${category.id}`,
         props: { id: category.id, name: category.name, groupId: group.id, isIncome: group.isIncome },
-        onEmit: closed,
-      })
-    case "delete":
-      return DeleteCategoriesDialog(h, {
-        key: `delete:${category.id}`,
-        props: {
-          kind: "category",
-          id: category.id,
-          title: `Supprimer « ${category.name} »`,
-          description: "Choisis où transférer ses opérations et son budget, ou laisse-les sans catégorie.",
-          exclude: [category.id],
-        },
         onEmit: closed,
       })
     case "mobileEdit":

@@ -14,7 +14,7 @@ import {
 import { GetCategories } from "#data/queries"
 import { Confirm, Dialog, Overlay, Select } from "./overlays.ts"
 import { CategoryPicker, dataOf } from "./pickers.ts"
-import { toast } from "./toast.ts"
+import { toastThen } from "./toast.ts"
 import { Button, Field, Input } from "./ui.ts"
 
 type H<M> = Html.H<M>
@@ -23,7 +23,7 @@ const Closed = UiSchema.TaggedEnum({ Closed: {} })
 
 // --- Name dialogs --------------------------------------------------------------------
 
-const NameMessage = UiSchema.TaggedEnum({ Typed: { name: Schema.String }, Submitted: {}, Saved: {}, Cancelled: {} })
+const NameMessage = UiSchema.TaggedEnum({ Typed: { name: Schema.String }, Submitted: {}, Saved: {}, Announced: {}, Cancelled: {} })
 type NameMessage = typeof NameMessage.Type
 
 const nameDialog = (
@@ -67,7 +67,8 @@ export const NewGroupDialog = Html.component({
   update: {
     Typed: ($, { name }) => $.evolve({ name }),
     Submitted: ($) => ($.model.name.trim() === "" ? $.model : $.run(CreateCategoryGroup.make({ name: $.model.name }).pipe(act(() => NameMessage.Saved())))),
-    Saved: ($) => $.run(toast("Groupe créé")).emit(Closed.Closed()),
+    Saved: ($) => $.run(toastThen("Groupe créé", NameMessage.Announced())),
+    Announced: ($) => $.emit(Closed.Closed()),
     Cancelled: ($) => $.emit(Closed.Closed()),
   },
   view: (h, m) => nameDialog(h, { title: "Nouveau groupe", action: "Créer", name: m.name, pending: h.isRunning(CreateCategoryGroup) }),
@@ -86,6 +87,7 @@ export const RenameGroupDialog = Html.component({
     Submitted: ($) =>
       $.model.name.trim() === "" ? $.model : $.run(UpdateCategoryGroup.make({ id: $.props.id, name: $.model.name }).pipe(act(() => NameMessage.Saved()))),
     Saved: ($) => $.emit(Closed.Closed()),
+    Announced: ($) => $.emit(Closed.Closed()),
     Cancelled: ($) => $.emit(Closed.Closed()),
   },
   view: (h, m) => nameDialog(h, { title: "Renommer le groupe", action: "Enregistrer", name: m.name, pending: h.isRunning(UpdateCategoryGroup) }),
@@ -103,7 +105,8 @@ export const NewCategoryDialog = Html.component({
     Typed: ($, { name }) => $.evolve({ name }),
     Submitted: ($) =>
       $.model.name.trim() === "" ? $.model : $.run(CreateCategory.make({ groupId: $.props.groupId, name: $.model.name }).pipe(act(() => NameMessage.Saved()))),
-    Saved: ($) => $.run(toast("Catégorie créée")).emit(Closed.Closed()),
+    Saved: ($) => $.run(toastThen("Catégorie créée", NameMessage.Announced())),
+    Announced: ($) => $.emit(Closed.Closed()),
     Cancelled: ($) => $.emit(Closed.Closed()),
   },
   view: (h, m) =>
@@ -197,6 +200,7 @@ const DeleteMessage = UiSchema.TaggedEnum({
   PickedTarget: { target: Schema.NullOr(Schema.String) },
   Confirmed: {},
   Deleted: {},
+  Announced: {},
   Cancelled: {},
 })
 
@@ -222,7 +226,8 @@ export const DeleteCategoriesDialog = Html.component({
       const done = act(() => DeleteMessage.Deleted())
       return $.run($.props.kind === "group" ? DeleteCategoryGroup.make(args).pipe(done) : DeleteCategory.make(args).pipe(done))
     },
-    Deleted: ($) => $.run(toast("Supprimé")).emit(Closed.Closed()),
+    Deleted: ($) => $.run(toastThen("Supprimé", DeleteMessage.Announced())),
+    Announced: ($) => $.emit(Closed.Closed()),
     Cancelled: ($) => $.emit(Closed.Closed()),
   },
   view: (h, m) =>

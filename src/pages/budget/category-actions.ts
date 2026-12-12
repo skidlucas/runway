@@ -36,7 +36,7 @@ const manage = (tree: ReadonlyArray<CategoryGroup>, c: BudgetCategoryRow, showHi
       { label: "Descendre", icon: ArrowDown, disabled: !down, msg: BudgetMessage.Reordered({ order: down ?? [] }) },
       { separator: true },
       { label: c.hidden ? "Afficher" : "Masquer", icon: c.hidden ? Eye : EyeOff, msg: BudgetMessage.SetHidden({ id: c.id, hidden: !c.hidden }) },
-      { label: "Supprimer…", icon: Trash2, danger: true, msg: BudgetMessage.OpenedDialog({ dialog: { kind: "delete", categoryId: c.id } }) },
+      { label: "Supprimer…", icon: Trash2, danger: true, msg: BudgetMessage.OpenedDialog({ dialog: { kind: "delete", categoryId: c.id, name: c.name } }) },
     ],
   }
 }

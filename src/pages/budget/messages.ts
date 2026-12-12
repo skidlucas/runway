@@ -12,7 +12,9 @@ export type MoveMode = typeof MoveMode.Type
 export const BudgetDialog = Schema.NullOr(
   Schema.Union([
     Schema.Struct({ kind: Schema.Literal("move"), categoryId: Schema.String, mode: MoveMode }),
-    Schema.Struct({ kind: Schema.Literals(["edit", "delete", "mobileEdit"]), categoryId: Schema.String }),
+    Schema.Struct({ kind: Schema.Literals(["edit", "mobileEdit"]), categoryId: Schema.String }),
+    // Carries the name: the delete's refresh removes the category before the dialog has closed.
+    Schema.Struct({ kind: Schema.Literal("delete"), categoryId: Schema.String, name: Schema.String }),
     Schema.Struct({ kind: Schema.Literals(["newCategory", "renameGroup"]), groupId: Schema.String }),
     Schema.Struct({ kind: Schema.Literal("newGroup") }),
   ]),
