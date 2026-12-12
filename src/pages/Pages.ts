@@ -7,6 +7,7 @@ import { WealthPage } from "./wealth/WealthPage.ts"
 import { MorePage } from "./more/MorePage.ts"
 import { CategoriesSettings } from "./settings/CategoriesSettings.ts"
 import { GeneralSettings } from "./settings/GeneralSettings.ts"
+import { PayeesSettings } from "./settings/PayeesSettings.ts"
 import { RulesSettings } from "./settings/RulesSettings.ts"
 import { SettingsLayout } from "./settings/SettingsLayout.ts"
 import { ForecastPage } from "./forecast/ForecastPage.ts"
@@ -32,7 +33,7 @@ export const Pages = <M>(h: Html.H<M>, route: AppRoute) =>
     Settings: () => SettingsLayout(h, "Settings", GeneralSettings(h, { key: "settings" })),
     SettingsCategories: () => SettingsLayout(h, "SettingsCategories", CategoriesSettings(h, { key: "settings-categories" })),
     SettingsRules: () => SettingsLayout(h, "SettingsRules", RulesSettings(h, { key: "settings-rules" })),
-    SettingsPayees: () => h.p("Settings"),
+    SettingsPayees: () => SettingsLayout(h, "SettingsPayees", PayeesSettings(h, { key: "settings-payees" })),
     SettingsData: () => h.p("Settings"),
     NotFound: () => h.p("Page introuvable"),
   })
