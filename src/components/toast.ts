@@ -1,6 +1,7 @@
 import { Context, Effect, Layer, Queue, Schema, Stream } from "effect"
 import { Command, Component, Subscription, UiRpc, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { writes } from "#domain/written"
 import { AppFailure } from "#domain/rpc"
 import { UNEXPECTED_ERROR } from "#server/errors"
 import { X } from "./icons.ts"
@@ -201,9 +202,10 @@ class DismissToast extends Command.Service<DismissToast>()("components/DismissTo
   static readonly layer = this.toLayer(Toasts.useSync((toasts) => ({ id }) => toasts.dismiss(id)))
 }
 
-/** Restores what an undo offer names. The app provides it: only it knows how. */
+/** Restores the deleted operations an undo offer names. The app provides it: only it knows how. */
 export class UndoToast extends Command.Service<UndoToast>()("components/UndoToast", {
   args: { undoId: Schema.String },
+  invalidates: () => writes("transactions", "schedules"),
 }) {}
 
 const ToasterMessage = UiSchema.TaggedEnum({

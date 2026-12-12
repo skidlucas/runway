@@ -7,9 +7,31 @@ type Client = RpcClient.FromGroup<typeof AppRpcs, RpcClientError.RpcClientError>
 
 const client = RpcClient.make(AppRpcs).pipe(Effect.provide(RpcClient.layerProtocolHttp({ url: "/rpc" })))
 
-/** Every server call, for the Commands: each one reports its own failure. */
+// Searches show their failure in their own list instead; the daily schedule sync retries quietly.
+const REPORTED_INLINE = new Set<string | symbol>(["SearchCoins", "SearchSymbols", "SearchCommunes", "SyncSchedules"])
+
+const reporting = (api: Client, report: (error: unknown) => Effect.Effect<void>, skip: ReadonlySet<string | symbol> = new Set()) =>
+  new Proxy(api, {
+    get: (target, tag) => {
+      const call = Reflect.get(target, tag)
+      return typeof call !== "function" || skip.has(tag)
+        ? call
+        : (...args: ReadonlyArray<unknown>) =>
+            (call as (...args: ReadonlyArray<unknown>) => Effect.Effect<unknown, unknown>)(...args).pipe(
+              Effect.tapCause((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : report(Cause.squash(cause)))),
+            )
+    },
+  })
+
+/** Every server call, for the Commands. A failure is toasted here, so a page only handles successes. */
 export class Api extends Context.Service<Api, Client>()("data/Api") {
-  static readonly layer = Layer.effect(Api, client)
+  static readonly layer = Layer.effect(
+    Api,
+    Effect.gen(function* () {
+      const toasts = yield* Toasts
+      return reporting(yield* client, toasts.failed, REPORTED_INLINE)
+    }),
+  )
 }
 
 /**
@@ -20,19 +42,8 @@ export class QueryApi extends Context.Service<QueryApi, Client>()("data/QueryApi
   static readonly layer = Layer.effect(
     QueryApi,
     Effect.gen(function* () {
-      const api = yield* client
       const toasts = yield* Toasts
-      return new Proxy(api, {
-        get: (target, tag) => {
-          const call = Reflect.get(target, tag)
-          return typeof call !== "function"
-            ? call
-            : (...args: ReadonlyArray<unknown>) =>
-                (call as (...args: ReadonlyArray<unknown>) => Effect.Effect<unknown, unknown>)(...args).pipe(
-                  Effect.tapCause((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : toasts.loadFailed(Cause.squash(cause)))),
-                )
-        },
-      })
+      return reporting(yield* client, toasts.loadFailed)
     }),
   )
 }

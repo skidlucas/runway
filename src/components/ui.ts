@@ -101,10 +101,18 @@ export const Button = <M>(
 
 export const IconButton = <M>(
   h: H<M>,
-  options: { readonly label: string; readonly icon: IconNode; readonly size?: "sm" | "md"; readonly iconSize?: number; readonly class?: string | false | undefined },
+  options: {
+    readonly label: string
+    readonly icon: IconNode
+    readonly size?: "sm" | "md"
+    readonly iconSize?: number
+    readonly disabled?: boolean
+    readonly class?: string | false | undefined
+  },
 ) =>
   h.button
     .attrs({ type: "button", "aria-label": options.label, title: options.label })
+    .disabled(options.disabled ?? false)
     .class(
       "relative inline-flex items-center justify-center rounded-[6px] text-muted transition-colors duration-[120ms] hover:bg-hover hover:text-fg disabled:opacity-40 max-md:after:absolute",
       options.size === "sm" ? "h-6 w-6 max-md:after:-inset-2" : "h-8 w-8 max-md:after:-inset-1",
@@ -132,9 +140,9 @@ export const Textarea = <M>(h: H<M>, className?: string) =>
  * A labelled control. With several controls inside, pass `group`: a <label> would forward
  * every click on it to the first button.
  */
-export const Field = <M, C extends View.Children<M>>(
+export const Field = <M, R = never>(
   h: H<M>,
-  options: { readonly label: string; readonly hint?: string | undefined; readonly class?: string; readonly group?: boolean; readonly children: C },
+  options: { readonly label: string; readonly hint?: string | undefined; readonly class?: string; readonly group?: boolean; readonly children: View.Input<M, R> },
 ) =>
   (options.group ? h.div.attrs({ role: "group", "aria-label": options.label }) : h.label)
     .class("flex flex-col gap-1.5", options.class)
@@ -230,17 +238,17 @@ export const Checkbox = <M>(
  * A row of tabs under the page header. Scrolls sideways when it runs out of room; a tab can carry
  * its own small action (remove…), shown on hover. Arrow keys move between tabs.
  */
-export const Tabs = <M, T extends string>(
+export const Tabs = <M, T extends string, R = never>(
   h: H<M>,
   options: {
     readonly key?: string
     readonly value: T | null
     readonly onChange: (value: T) => M
-    readonly items: ReadonlyArray<{ readonly value: T; readonly label: View.Input<M, any>; readonly action?: { readonly label: string; readonly icon: IconNode; readonly msg: M } }>
+    readonly items: ReadonlyArray<{ readonly value: T; readonly label: View.Input<M, R>; readonly action?: { readonly label: string; readonly icon: IconNode; readonly msg: M } }>
     readonly label: string
     readonly class?: string
     /** After the last tab, e.g. a menu holding the less used ones. */
-    readonly end?: View.Input<M, any>
+    readonly end?: View.Input<M, R>
   },
 ) =>
   KitTabs(h, {
@@ -282,13 +290,13 @@ export const Tabs = <M, T extends string>(
   })
 
 /** A choice among a few, shown side by side. Arrow keys move the choice. */
-export const Segmented = <M, T extends string>(
+export const Segmented = <M, T extends string, R = never>(
   h: H<M>,
   options: {
     readonly key?: string
     readonly value: T
     readonly onChange: (value: T) => M
-    readonly options: ReadonlyArray<{ readonly value: T; readonly label: View.Input<M, any> }>
+    readonly options: ReadonlyArray<{ readonly value: T; readonly label: View.Input<M, R> }>
     readonly class?: string
     readonly size?: "sm" | "md"
     readonly label?: string
@@ -376,7 +384,7 @@ export const ChipButton = <M>(h: H<M>, options: { readonly label?: string; reado
   label: options.label ? h.span.class("text-faint").children(options.label) : null,
 })
 
-export const RemovableChip = <M>(h: H<M>, options: { readonly removeLabel: string; readonly onRemove: M; readonly children: View.Input<M, any> }) =>
+export const RemovableChip = <M, R = never>(h: H<M>, options: { readonly removeLabel: string; readonly onRemove: M; readonly children: View.Input<M, R> }) =>
   h.span.class(chipControlClass, "pr-1.5").children(
     options.children,
     h.button
@@ -387,9 +395,9 @@ export const RemovableChip = <M>(h: H<M>, options: { readonly removeLabel: strin
   )
 
 /** A figure in a page header: a label and its amount. */
-export const StatChip = <M>(
+export const StatChip = <M, R = never>(
   h: H<M>,
-  options: { readonly label: View.Input<M, any>; readonly value: View.Input<M, any>; readonly tone?: "neutral" | "accent" | "negative" },
+  options: { readonly label: View.Input<M, R>; readonly value: View.Input<M, R>; readonly tone?: "neutral" | "accent" | "negative" },
 ) => {
   const tone = options.tone ?? "neutral"
   return h.span
@@ -414,9 +422,9 @@ export const Dot = <M>(h: H<M>, color: string, className?: string) =>
 
 // --- States ------------------------------------------------------------------------
 
-export const EmptyState = <M>(
+export const EmptyState = <M, R = never>(
   h: H<M>,
-  options: { readonly title: View.Input<M, any>; readonly action?: View.Input<M, any>; readonly class?: string; readonly children?: View.Input<M, any> },
+  options: { readonly title: View.Input<M, R>; readonly action?: View.Input<M, R>; readonly class?: string; readonly children?: View.Input<M, R> },
 ) =>
   h.div
     .class("flex flex-col items-center justify-center gap-3 px-6 py-14 text-center", options.class)
@@ -442,17 +450,17 @@ export const SkeletonRows = <M>(h: H<M>, options: { readonly rows?: number; read
     ),
   )
 
-export const SectionTitle = <M>(h: H<M>, title: View.Input<M, any>, action?: View.Input<M, any>) =>
+export const SectionTitle = <M, R = never>(h: H<M>, title: View.Input<M, R>, action?: View.Input<M, R>) =>
   h.div.class("flex items-center justify-between px-5 pb-2 pt-5").children(h.h2.class("font-medium").children(title), action)
 
 /** A labelled figure; `id` labels its group for assistive technology. */
-export const Kpi = <M>(
+export const Kpi = <M, R = never>(
   h: H<M>,
   options: {
     readonly id: string
-    readonly label: View.Input<M, any>
-    readonly value: View.Input<M, any>
-    readonly hint?: View.Input<M, any>
+    readonly label: View.Input<M, R>
+    readonly value: View.Input<M, R>
+    readonly hint?: View.Input<M, R>
     readonly size?: "md" | "lg"
     readonly class?: string
     readonly valueClass?: string

@@ -1,0 +1,26 @@
+import type { Html } from "effect/ui/html"
+import { AppRoute } from "#routes"
+import { AccountsPage } from "./accounts/AccountsPage.ts"
+import { BudgetPage } from "./budget/BudgetPage.ts"
+
+/** The page of a route, inside the app's shell. */
+export const Pages = <M>(h: Html.H<M>, route: AppRoute) =>
+  AppRoute.match(route, {
+    Login: () => null,
+    Index: () => null,
+    Accounts: ({ search }) => AccountsPage(h, { key: "accounts", props: { creating: search.new === true } }),
+    Budget: ({ search }) => BudgetPage(h, { key: "budget", props: search.month === undefined ? {} : { month: search.month } }),
+    Register: () => h.p("Register"),
+    Dashboard: () => h.p("Dashboard"),
+    Forecast: () => h.p("Forecast"),
+    Insights: () => h.p("Insights"),
+    Schedules: () => h.p("Schedules"),
+    Wealth: () => h.p("Wealth"),
+    More: () => h.p("More"),
+    Settings: () => h.p("Settings"),
+    SettingsCategories: () => h.p("Settings"),
+    SettingsRules: () => h.p("Settings"),
+    SettingsPayees: () => h.p("Settings"),
+    SettingsData: () => h.p("Settings"),
+    NotFound: () => h.p("Page introuvable"),
+  })

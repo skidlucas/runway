@@ -4,6 +4,7 @@ import { RpcSerialization } from "effect/rpc"
 import { Router } from "effect/ui"
 import { BrowserRouter, HtmlHydrate } from "effect/ui/html"
 import { App } from "./App.ts"
+import { DEFAULT_TIME_ZONE, todayIn } from "./domain/dates.ts"
 import { AppRoute } from "./routes.ts"
 
 // A session that ended meanwhile (signed out everywhere, password changed) shows up as an RPC
@@ -24,7 +25,12 @@ const state = JSON.parse(document.getElementById("state")?.textContent ?? "{}")
 
 const Main = Layer.effectDiscard(
   Effect.gen(function* () {
-    const root = yield* HtmlHydrate.hydrateEffect(App, Router.props(AppRoute), document.getElementById("app")!, state)
+    const props = Effect.map(Router.props(AppRoute), ({ route }) => ({
+      route,
+      mobile: /Mobi|Android|iPhone/i.test(navigator.userAgent),
+      today: todayIn(DEFAULT_TIME_ZONE),
+    }))
+    const root = yield* HtmlHydrate.hydrateEffect(App, props, document.getElementById("app")!, state)
     yield* root.adopted
     // End-to-end tests wait for this flag: a click landing before the page adopted its server
     // markup is lost.

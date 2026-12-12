@@ -7,7 +7,7 @@ import type { IconNode } from "./icons.ts"
 import { Button, cx, Icon, IconButton, Kbd } from "./ui.ts"
 
 type H<M> = Html.H<M>
-type Content<M> = View.Input<M, any>
+type Content<M, R = never> = View.Input<M, R>
 
 export const popupClass = "animate-pop rounded-[10px] border border-line-control bg-elevated shadow-[var(--shadow-modal)] outline-none"
 
@@ -27,17 +27,17 @@ const opened = (id: string): Overlay => ({ id, sub: null })
  * A modal dialog. The parent owns `open` and closes it on `onClose`: Escape, a click outside and
  * the close button all ask for it.
  */
-export const Dialog = <M>(
+export const Dialog = <M, R = never>(
   h: H<M>,
   options: {
     readonly key?: string
     readonly open: boolean
     readonly onClose: M
-    readonly title: Content<M>
-    readonly description?: Content<M>
+    readonly title: Content<M, R>
+    readonly description?: Content<M, R>
     readonly width?: number
-    readonly body?: Content<M>
-    readonly footer?: Content<M>
+    readonly body?: Content<M, R>
+    readonly footer?: Content<M, R>
     /** Leaves focus where it is when it opens, for a dialog opened while typing. */
     readonly keepFocus?: boolean
   },
@@ -74,19 +74,19 @@ export const Dialog = <M>(
   })
 
 /** Asks before a destructive or irreversible action. `body` holds extra choices (where to move what is deleted…). */
-export const Confirm = <M>(
+export const Confirm = <M, R = never>(
   h: H<M>,
   options: {
     readonly key?: string
     readonly open: boolean
     readonly onClose: M
     readonly onConfirm: M
-    readonly title: Content<M>
-    readonly description?: Content<M>
+    readonly title: Content<M, R>
+    readonly description?: Content<M, R>
     readonly confirmLabel?: string
     readonly tone?: "danger" | "primary"
     readonly pending?: boolean
-    readonly body?: Content<M>
+    readonly body?: Content<M, R>
   },
 ) =>
   Dialog(h, {
@@ -110,7 +110,7 @@ export const Confirm = <M>(
   })
 
 /** A full-screen sheet, used on phones for entry forms. */
-export const Sheet = <M>(h: H<M>, options: { readonly key?: string; readonly open: boolean; readonly onClose: M; readonly title: string; readonly children: Content<M> }) =>
+export const Sheet = <M, R = never>(h: H<M>, options: { readonly key?: string; readonly open: boolean; readonly onClose: M; readonly title: string; readonly children: Content<M, R> }) =>
   KitDialog(h, {
     key: options.key ?? "sheet",
     props: { open: options.open },
@@ -129,7 +129,7 @@ export const Sheet = <M>(h: H<M>, options: { readonly key?: string; readonly ope
 export type PopoverCloseReason = "close-press" | "close-watcher" | "escape-key" | "focus-out" | "outside-press" | "trigger-hover" | "trigger-press"
 
 /** A panel anchored under its trigger. `trigger` is the button that opens it, with its children. */
-export const Popover = <M, B extends View.PartTarget<"button">>(
+export const Popover = <M, B extends View.PartTarget<"button">, R = never>(
   h: H<M>,
   options: {
     readonly id: string
@@ -140,7 +140,7 @@ export const Popover = <M, B extends View.PartTarget<"button">>(
     readonly class?: string
     /** Told apart from the other ways to close, such as Escape from a click outside. */
     readonly onClose?: (reason: PopoverCloseReason) => M | undefined
-    readonly children: Content<M>
+    readonly children: Content<M, R>
   },
 ) =>
   KitPopover(h, {
@@ -267,19 +267,25 @@ export const Menu = <M, B extends View.PartTarget<"button">>(
 }
 
 /**
+ * Marks a row as the target of a context menu, under the id its actions are looked up by. The kit only
+ * takes a `<div>`: give it `tabindex="-1"` when a link inside already takes the focus.
+ */
+export type RowTrigger = <B extends View.PartTarget<"div">>(element: B, rowId: string) => ReturnType<B["attr"]>
+
+/**
  * The actions of rows, opened at the pointer by a right click or a long press on a row. One menu
  * serves every row of a list: `rows` draws them, marking each with `trigger(element, id)`, and
  * `itemsFor` gives the actions of the row whose menu is open. Text fields in a row keep the
  * browser's own menu, for copy and paste.
  */
-export const ContextMenu = <M>(
+export const ContextMenu = <M, R = never>(
   h: H<M>,
   options: {
     readonly id: string
     readonly overlay: Overlay
     readonly onOverlay: (overlay: Overlay) => M
     readonly itemsFor: (rowId: string) => ReadonlyArray<MenuEntry<M>>
-    readonly rows: (trigger: <B extends View.PartTarget<"div">>(element: B, rowId: string) => ReturnType<B["attr"]>) => Content<M>
+    readonly rows: (trigger: RowTrigger) => Content<M, R>
   },
 ) => {
   const prefix = `${options.id}:`

@@ -1,41 +1,151 @@
-import { Schema } from "effect"
-import { Router, UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
-import { AccountsPage } from "./pages/accounts/AccountsPage.ts"
-import { LoginPage } from "./pages/login/LoginPage.ts"
-import { AppRoute } from "./routes.ts"
+import { Layer, Schema, Stream } from "effect"
+import { Command, Component, Router, Subscription, UiSchema } from "effect/ui"
+import { Html, HtmlSubscription } from "effect/ui/html"
+import { AppContext } from "#components/app-context"
+import { AppUi, AppUiCommands, EntryDefaults } from "#components/app-ui"
+import { CommandPalette } from "#components/command-palette"
+import { Fab, Sidebar, TabBar } from "#components/shell"
+import { shortcutBlocked } from "#components/keys"
+import { followSystemTheme } from "#components/theme"
+import { ToastCommands, Toaster, Toasts } from "#components/toast"
+import { CommandsLive, RefreshData, SyncSchedules } from "#data/commands"
+import { QueriesLive } from "#data/queries"
+import { DEFAULT_TIME_ZONE, todayIn } from "#domain/dates"
+import { Pages } from "#pages/Pages"
+import { LoginPage } from "#pages/login/LoginPage"
+import { AppRoute } from "#routes"
 
-export const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } })
+const browserTimeZone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || DEFAULT_TIME_ZONE
+  } catch {
+    return DEFAULT_TIME_ZONE
+  }
+}
 
-export const App = Html.component({
+const localToday = () => todayIn(browserTimeZone())
+
+export const AppMessage = UiSchema.TaggedEnum({
+  ChangedRoute: { route: AppRoute },
+  ChangedMobile: { mobile: Schema.Boolean },
+  Ticked: { today: Schema.String },
+  ToggledPalette: {},
+  ClosedPalette: {},
+  RequestedEntry: { defaults: EntryDefaults },
+  ClosedEntry: {},
+  SyncedSchedules: { changed: Schema.Number },
+  ChangedSystemTheme: {},
+})
+
+export const AppProps = Schema.Struct({
+  route: AppRoute,
+  /** A guess from the user agent until the browser measures the screen, so phones never flash the desktop layout. */
+  mobile: Schema.Boolean,
+  today: Schema.String,
+})
+
+const AppNoDeps = Html.component({
   name: "App",
-  props: Schema.Struct({ route: AppRoute }),
-  model: Schema.Struct({ route: AppRoute }),
+  props: AppProps,
+  model: Schema.Struct({
+    route: AppRoute,
+    mobile: Schema.Boolean,
+    today: Schema.String,
+    palette: Schema.Boolean,
+    entry: Schema.NullOr(EntryDefaults),
+    syncedOn: Schema.NullOr(Schema.String),
+  }),
   message: AppMessage,
 }).make({
-  init: ($) => ({ route: $.props.route }),
+  init: ($) => ({ ...$.props, palette: false, entry: null, syncedOn: null }),
   update: {
     ChangedRoute: ($, { route }) => $.evolve({ route }),
+    ChangedMobile: ($, { mobile }) => $.evolve({ mobile }),
+    // Due schedules are booked by an explicit call once a day per tab, not by the data reads: a
+    // read must not write. What it books then refreshes the data on screen.
+    Ticked: ($, { today }) => {
+      const next = $.evolve({ today })
+      if ($.model.syncedOn === today || $.model.route._tag === "Login") return next
+      return next.evolve({ syncedOn: today }).run(
+        SyncSchedules.make({ timeZone: browserTimeZone() }).pipe(
+          Command.match({
+            onSuccess: ({ posted, matched, converted }) => AppMessage.SyncedSchedules({ changed: posted + matched + converted }),
+            onFailure: () => AppMessage.SyncedSchedules({ changed: -1 }),
+          }),
+        ),
+      )
+    },
+    SyncedSchedules: ($, { changed }) =>
+      changed < 0
+        ? $.evolve({ syncedOn: null })
+        : changed > 0
+          ? $.run(RefreshData.make({ kinds: ["transactions", "schedules"] }).pipe(Command.asNoop))
+          : $.model,
+    ToggledPalette: ($) => $.evolve({ palette: !$.model.palette }),
+    ClosedPalette: ($) => $.evolve({ palette: false }),
+    RequestedEntry: ($, { defaults }) => $.evolve({ entry: defaults, palette: false }),
+    ClosedEntry: ($) => $.evolve({ entry: null }),
+    ChangedSystemTheme: ($) => $.run(followSystemTheme()),
   },
-  subscriptions: ({ model }) => [Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route }))],
-  view: (h, { route }) =>
-    AppRoute.match(route, {
-      Login: () => LoginPage(h, { key: "login" }),
-      Accounts: (route) => AccountsPage(h, { key: AppRoute.printPath(route) }),
-      Index: () => h.p("…"),
-      Budget: () => h.p("Budget"),
-      Register: () => h.p("Register"),
-      Dashboard: () => h.p("Dashboard"),
-      Forecast: () => h.p("Forecast"),
-      Insights: () => h.p("Insights"),
-      Schedules: () => h.p("Schedules"),
-      Wealth: () => h.p("Wealth"),
-      More: () => h.p("More"),
-      Settings: () => h.p("Settings"),
-      SettingsCategories: () => h.p("Settings"),
-      SettingsRules: () => h.p("Settings"),
-      SettingsPayees: () => h.p("Settings"),
-      SettingsData: () => h.p("Settings"),
-      NotFound: () => h.p("Page introuvable"),
+  subscriptions: ({ model }) => [
+    Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
+    HtmlSubscription.onMediaQuery("(max-width: 767px)", (mobile) => AppMessage.ChangedMobile({ mobile })),
+    HtmlSubscription.onMediaQuery("(prefers-color-scheme: dark)", () => AppMessage.ChangedSystemTheme()),
+    Subscription.make("clock", Stream.tick("60 seconds").pipe(Stream.map(() => AppMessage.Ticked({ today: localToday() })))),
+    HtmlSubscription.onWindow("focus", () => AppMessage.Ticked({ today: localToday() })),
+    Subscription.make(
+      "app-ui",
+      Stream.unwrap(AppUi.useSync((ui) => ui.requests)).pipe(
+        Stream.map((request) => (request._tag === "OpenPalette" ? AppMessage.ToggledPalette() : AppMessage.RequestedEntry({ defaults: request.defaults }))),
+      ),
+    ),
+    model.route._tag !== "Login" &&
+      HtmlSubscription.onDocument(
+        "keydown",
+        (key) => {
+          if ((key.meta || key.ctrl) && key.key.toLowerCase() === "k") return AppMessage.ToggledPalette()
+          if ((key.key === "n" || key.key === "N") && !shortcutBlocked(key)) return AppMessage.RequestedEntry({ defaults: {} })
+          return undefined
+        },
+        { preventDefault: true },
+      ),
+  ],
+  view: (h, model) =>
+    AppContext(h, {
+      key: "context",
+      props: { today: model.today, mobile: model.mobile },
+      view: () =>
+        h.div.class("contents").children(
+          model.route._tag === "Login"
+            ? LoginPage(h, { key: "login" })
+            : [
+                h.a
+                  .attr("href", "#main")
+                  .class(
+                    "sr-only rounded-[6px] border border-line bg-panel px-3 py-2 focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50",
+                  )
+                  .children("Aller au contenu"),
+                h.div
+                  .class("grid min-h-dvh grid-cols-[232px_minmax(0,1fr)] max-[1100px]:grid-cols-[56px_minmax(0,1fr)] max-md:grid-cols-1")
+                  .children(
+                    h.div.class("max-md:hidden").children(Sidebar(h, { key: "sidebar", props: { route: model.route } })),
+                    h.main
+                      .attrs({ id: "main", tabindex: "-1" })
+                      .class("flex min-w-0 flex-col outline-none max-md:pb-[100px]")
+                      .children(Pages(h, model.route)),
+                  ),
+                TabBar(h, model.route),
+                Fab(h, AppMessage.RequestedEntry({ defaults: {} })),
+                model.palette ? CommandPalette(h, { key: "palette", onEmit: () => AppMessage.ClosedPalette() }) : null,
+              ],
+          Toaster(h, { key: "toaster" }),
+        ),
     }),
 })
+
+const UiLive = Layer.mergeAll(QueriesLive, CommandsLive, ToastCommands, AppUiCommands).pipe(
+  Layer.provideMerge(Layer.mergeAll(Toasts.layer, AppUi.layer)),
+)
+
+export const App = AppNoDeps.pipe(Component.provide(UiLive))
+

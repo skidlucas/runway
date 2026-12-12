@@ -1,15 +1,34 @@
-import { Layer, Schema } from "effect"
-import { UiRpc } from "effect/ui"
+import { Effect, Layer, Schema } from "effect"
+import { Command, Component, UiRpc } from "effect/ui"
 import { dto } from "#domain/rpc"
 import { AppRpcs } from "#domain/rpcs/AppRpcs"
 import { writes } from "#domain/written"
 import { withBudgetChanges } from "#lib/budget-changes"
 import type { BudgetMonthDto, MoveTarget } from "#server/services/budget"
 import type { TxPage, TxRow } from "#server/services/transactions"
+import { Toasts, UndoToast } from "#components/toast"
+import type { Written } from "#domain/written"
 import { Api } from "./Api.ts"
-import { GetBudgetMonth, GetCategories, GetScheduledRows, ListTransactions } from "./queries.ts"
+import { GetAccounts, GetBudgetMonth, GetCategories, GetScheduledRows, ListTransactions } from "./queries.ts"
 
 const rpc = { group: AppRpcs, client: Api } as const
+
+/**
+ * Runs a server action from an `update`. `Api` already toasts a failure, so only the success
+ * becomes a message. That message waits for the data the action changed to be refetched (up to
+ * 5 seconds), so a dialog that closes on it never shows the old data: pass `awaitRefresh: false`
+ * for a form used several times in a row, which should neither wait nor stay pending.
+ */
+export const act =
+  <A, M>(onSuccess: (value: A) => M, options: { readonly awaitRefresh?: boolean } = {}) =>
+  <E, R>(command: Command.Unmatched<A, E, R, "Effect">) =>
+    (Command.afterRefetch(command as never, options.awaitRefresh === false ? 0 : "5 seconds") as typeof command).pipe(
+      Command.match({ onSuccess, onFailure: () => Component.noop }),
+    )
+
+/** Runs a server action whose success needs no message. */
+export const fire = <A, E, R>(command: Command.Unmatched<A, E, R, "Effect">) =>
+  command.pipe(Command.match({ onSuccess: () => Component.noop, onFailure: () => Component.noop }))
 
 // --- Optimistic patches -------------------------------------------------------------
 
@@ -103,6 +122,11 @@ export class ReorderAccounts extends UiRpc.CommandService<ReorderAccounts>()("da
   tag: "ReorderAccounts",
   mode: "queue",
   invalidates: () => writes("accounts"),
+  // At once, so that a second click moves from the new position rather than the old one.
+  optimistic: ({ ids }) => {
+    const rank = new Map(ids.map((id, i) => [id, i]))
+    return [GetAccounts.patch({}, (accounts) => accounts.toSorted((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0)))]
+  },
 }) {}
 export class ReconcileAccount extends UiRpc.CommandService<ReconcileAccount>()("data/ReconcileAccount", {
   ...rpc,
@@ -414,7 +438,25 @@ export class ExportMeta extends UiRpc.CommandService<ExportMeta>()("data/ExportM
 export class ExportTransactions extends UiRpc.CommandService<ExportTransactions>()("data/ExportTransactions", { ...rpc, tag: "ExportTransactions" }) {}
 
 /** Every server write, over one client. */
+/** Refetches what shows these kinds of data, after a change the app learnt of some other way. */
+export class RefreshData extends Command.Service<RefreshData>()("data/RefreshData", {
+  args: { kinds: Schema.Array(Schema.String) },
+  invalidates: ({ kinds }) => writes(...(kinds as ReadonlyArray<Written>)),
+}) {
+  static readonly layer = this.toLayer(() => Effect.void)
+}
+
+const UndoDeletion = UndoToast.toLayer(
+  Effect.gen(function* () {
+    const api = yield* Api
+    const toasts = yield* Toasts
+    return ({ undoId }) => api.RestoreTransactions({ undoId }).pipe(Effect.andThen(toasts.show("Suppression annulée")), Effect.ignore)
+  }),
+)
+
 export const CommandsLive = Layer.mergeAll(
+  RefreshData.layer,
+  UndoDeletion,
   CreateAccount.layer,
   UpdateAccount.layer,
   SetAccountClosed.layer,
