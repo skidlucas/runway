@@ -25,3 +25,32 @@ export const focusSelected = <N extends HTMLInputElement | HTMLTextAreaElement>(
 export const CenterOnMount = Mount.make("components/CenterOnMount", {}, (node: HTMLElement) =>
   Effect.sync(() => node.scrollIntoView({ block: "center" })).pipe(Effect.andThen(Effect.never)),
 )
+
+const menuOpen = () => document.querySelector('[role="menu"]') !== null
+
+/**
+ * A long press opens a row's menu under the finger. Chrome on Android then sends no click when
+ * the finger lifts, but other browsers do, and it would pick the menu item under the finger.
+ * Cancelling the end of a touch that opened a menu stops that click. Mount it once, on the app.
+ */
+export const NoClickAfterLongPress = Mount.make("components/NoClickAfterLongPress", {}, () => {
+  let openedBefore = false
+  const onStart = () => {
+    openedBefore = menuOpen()
+  }
+  const onEnd = (event: TouchEvent) => {
+    if (!openedBefore && menuOpen() && event.cancelable) event.preventDefault()
+  }
+  return Effect.sync(() => {
+    document.addEventListener("touchstart", onStart, { capture: true, passive: true })
+    document.addEventListener("touchend", onEnd, { capture: true, passive: false })
+  }).pipe(
+    Effect.andThen(Effect.never),
+    Effect.ensuring(
+      Effect.sync(() => {
+        document.removeEventListener("touchstart", onStart, { capture: true })
+        document.removeEventListener("touchend", onEnd, { capture: true })
+      }),
+    ),
+  )
+})

@@ -5,6 +5,7 @@ import { AppContext } from "#components/app-context"
 import { AppUi, AppUiCommands, EntryDefaults } from "#components/app-ui"
 import { TransactionEntry } from "#components/transaction-entry"
 import { CommandPalette } from "#components/command-palette"
+import { NoClickAfterLongPress } from "#components/dom"
 import { Fab, Sidebar, TabBar } from "#components/shell"
 import { shortcutBlocked } from "#components/keys"
 import { followSystemTheme } from "#components/theme"
@@ -107,7 +108,10 @@ const AppNoDeps = Html.component({
       key: "context",
       props: { today: model.today, mobile: model.mobile },
       view: () =>
-        h.div.class("contents").children(
+        h.div
+          .class("contents")
+          .onMount(NoClickAfterLongPress({}))
+          .children(
           model.route._tag === "Login"
             ? LoginPage(h, { key: "login" })
             : [
