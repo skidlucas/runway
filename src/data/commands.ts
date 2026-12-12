@@ -83,13 +83,16 @@ const moveChanges = (move: { readonly from: MoveTarget; readonly to: MoveTarget;
 }
 
 /** Shows categories in their new order inside their groups at once, in the settings and on every budget month loaded. */
-const patchCategoryOrder = (order: ReadonlyArray<{ readonly categoryIds: ReadonlyArray<string> }>) => {
+const patchCategoryOrder = (order: ReadonlyArray<{ readonly groupId: string; readonly categoryIds: ReadonlyArray<string> }>) => {
   const rank = new Map(order.flatMap((g) => g.categoryIds.map((id, i) => [id, i] as const)))
+  const groupRank = new Map(order.map((g, i) => [g.groupId, i] as const))
   const sorted = <C extends { readonly id: string }>(categories: ReadonlyArray<C>) =>
     categories.toSorted((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
+  const sortedGroups = <G extends { readonly id: string; readonly categories: ReadonlyArray<{ readonly id: string }> }>(groups: ReadonlyArray<G>) =>
+    groups.toSorted((a, b) => (groupRank.get(a.id) ?? 0) - (groupRank.get(b.id) ?? 0)).map((g) => ({ ...g, categories: sorted(g.categories) }))
   return [
-    GetCategories.patch({}, (tree) => tree.map((g) => ({ ...g, categories: sorted(g.categories) }))),
-    GetBudgetMonth.patchAll((budget) => ({ ...budget, groups: budget.groups.map((g) => ({ ...g, categories: sorted(g.categories) })) })),
+    GetCategories.patch({}, (tree) => sortedGroups(tree)),
+    GetBudgetMonth.patchAll((budget) => ({ ...budget, groups: sortedGroups(budget.groups) })),
   ]
 }
 

@@ -5,6 +5,7 @@ import { BudgetPage } from "./budget/BudgetPage.ts"
 import { DashboardPage } from "./dashboard/DashboardPage.ts"
 import { WealthPage } from "./wealth/WealthPage.ts"
 import { MorePage } from "./more/MorePage.ts"
+import { CategoriesSettings } from "./settings/CategoriesSettings.ts"
 import { GeneralSettings } from "./settings/GeneralSettings.ts"
 import { SettingsLayout } from "./settings/SettingsLayout.ts"
 import { ForecastPage } from "./forecast/ForecastPage.ts"
@@ -28,7 +29,7 @@ export const Pages = <M>(h: Html.H<M>, route: AppRoute) =>
     Wealth: ({ search }) => WealthPage(h, { key: "wealth", props: search }),
     More: () => MorePage(h),
     Settings: () => SettingsLayout(h, "Settings", GeneralSettings(h, { key: "settings" })),
-    SettingsCategories: () => h.p("Settings"),
+    SettingsCategories: () => SettingsLayout(h, "SettingsCategories", CategoriesSettings(h, { key: "settings-categories" })),
     SettingsRules: () => h.p("Settings"),
     SettingsPayees: () => h.p("Settings"),
     SettingsData: () => h.p("Settings"),
