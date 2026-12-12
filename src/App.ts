@@ -37,6 +37,14 @@ export const AppProps = Schema.Struct({
   today: Schema.String,
 })
 
+const syncSchedules = () =>
+  SyncSchedules.make({ timeZone: browserTimeZone() }).pipe(
+    Command.match({
+      onSuccess: ({ posted, matched, converted }) => AppMessage.SyncedSchedules({ changed: posted + matched + converted }),
+      onFailure: () => AppMessage.SyncedSchedules({ changed: -1 }),
+    }),
+  )
+
 const AppNoDeps = Html.component({
   name: "App",
   props: AppProps,
@@ -52,22 +60,20 @@ const AppNoDeps = Html.component({
 }).make({
   init: ($) => ({ ...$.props, palette: false, entry: null, syncedOn: null }),
   update: {
-    ChangedRoute: ($, { route }) =>
-      route._tag === "Index" ? $.run(Router.replace(AppRoute, AppRoute.Budget({ search: {} })).pipe(Command.asNoop)) : $.evolve({ route }),
+    ChangedRoute: ($, { route }) => {
+      if (route._tag === "Index") return $.run(Router.replace(AppRoute, AppRoute.Budget({ search: {} })).pipe(Command.asNoop))
+      const next = $.evolve({ route })
+      // Signing in leads here without a page load: the day's sync, skipped on the login page, runs now.
+      const signedIn = $.model.route._tag === "Login" && route._tag !== "Login"
+      return signedIn && $.model.syncedOn !== $.model.today ? next.evolve({ syncedOn: $.model.today }).run(syncSchedules()) : next
+    },
     ChangedMobile: ($, { mobile }) => $.evolve({ mobile }),
     // Due schedules are booked by an explicit call once a day per tab, not by the data reads: a
     // read must not write. What it books then refreshes the data on screen.
     Ticked: ($, { today }) => {
       const next = $.evolve({ today })
       if ($.model.syncedOn === today || $.model.route._tag === "Login") return next
-      return next.evolve({ syncedOn: today }).run(
-        SyncSchedules.make({ timeZone: browserTimeZone() }).pipe(
-          Command.match({
-            onSuccess: ({ posted, matched, converted }) => AppMessage.SyncedSchedules({ changed: posted + matched + converted }),
-            onFailure: () => AppMessage.SyncedSchedules({ changed: -1 }),
-          }),
-        ),
-      )
+      return next.evolve({ syncedOn: today }).run(syncSchedules())
     },
     SyncedSchedules: ($, { changed }) =>
       changed < 0
