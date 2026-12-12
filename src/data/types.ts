@@ -17,3 +17,4 @@ export type TxRow = TxPage["rows"][number]
 export type ScheduledRow = Out<"GetScheduledRows">["rows"][number]
 export type ScheduleItem = Out<"GetSchedules">[number]
 export type Recorded = Out<"UpdateTransaction">
+export type ScheduleSuggestion = Out<"GetScheduleSuggestions">[number]

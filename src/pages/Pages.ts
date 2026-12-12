@@ -3,6 +3,7 @@ import { AppRoute } from "#routes"
 import { AccountsPage } from "./accounts/AccountsPage.ts"
 import { BudgetPage } from "./budget/BudgetPage.ts"
 import { RegisterPage } from "./register/RegisterPage.ts"
+import { SchedulesPage } from "./schedules/SchedulesPage.ts"
 
 /** The page of a route, inside the app's shell. */
 export const Pages = <M>(h: Html.H<M>, route: AppRoute) =>
@@ -16,7 +17,7 @@ export const Pages = <M>(h: Html.H<M>, route: AppRoute) =>
     Dashboard: () => h.p("Dashboard"),
     Forecast: () => h.p("Forecast"),
     Insights: () => h.p("Insights"),
-    Schedules: () => h.p("Schedules"),
+    Schedules: () => SchedulesPage(h, { key: "schedules" }),
     Wealth: () => h.p("Wealth"),
     More: () => h.p("More"),
     Settings: () => h.p("Settings"),
