@@ -323,7 +323,7 @@ export const RegisterPage = Html.component({
 
     SetAccountClosed: ($, { id, closed }) =>
       $.evolve({ overlay: null }).run(
-        SetAccountClosed.make({ id, closed }).pipe(act(() => RegisterMessage.Toasted({ message: closed ? "Compte clôturé" : "Compte rouvert" }))),
+        SetAccountClosed.make({ id, closed }).pipe(act(() => RegisterMessage.Toasted({ message: "Compte mis à jour" }))),
       ),
     RemovedAccount: ($) => $.evolve({ dialog: null }).run(AppNavigation.Accounts.push().pipe(Command.asNoop)),
     AddedTransaction: ($) => $.run(openEntry($.props.accountId === "all" ? {} : { accountId: $.props.accountId })),
@@ -391,7 +391,7 @@ export const RegisterPage = Html.component({
           Button(h, { variant: "primary", icon: Plus, class: "max-md:hidden" }).on("click", RegisterMessage.AddedTransaction()).children("Opération"),
           account
             ? Button(h, { class: "max-md:hidden" })
-                .on("click", RegisterMessage.OpenedDialog({ dialog: { kind: "account", state: { kind: "reconcile", id: account.id } } }))
+                .on("click", RegisterMessage.OpenedDialog({ dialog: { kind: "account", state: { kind: "reconcile", id: account.id, account } } }))
                 .children("Rapprocher")
             : null,
           account
@@ -401,7 +401,7 @@ export const RegisterPage = Html.component({
                 onOverlay,
                 trigger: IconButton(h, { label: "Actions du compte", icon: MoreHorizontal }),
                 items: accountActions<RegisterMessage>(account, {
-                  open: (kind, id) => RegisterMessage.OpenedDialog({ dialog: { kind: "account", state: { kind, id } } }),
+                  open: (kind, account) => RegisterMessage.OpenedDialog({ dialog: { kind: "account", state: { kind, id: account.id, account } } }),
                   setClosed: (id, closed) => RegisterMessage.SetAccountClosed({ id, closed }),
                 }),
               })

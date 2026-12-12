@@ -50,7 +50,8 @@ const AppNoDeps = Html.component({
 }).make({
   init: ($) => ({ ...$.props, palette: false, entry: null, syncedOn: null }),
   update: {
-    ChangedRoute: ($, { route }) => $.evolve({ route }),
+    ChangedRoute: ($, { route }) =>
+      route._tag === "Index" ? $.run(Router.replace(AppRoute, AppRoute.Budget({ search: {} })).pipe(Command.asNoop)) : $.evolve({ route }),
     ChangedMobile: ($, { mobile }) => $.evolve({ mobile }),
     // Due schedules are booked by an explicit call once a day per tab, not by the data reads: a
     // read must not write. What it books then refreshes the data on screen.

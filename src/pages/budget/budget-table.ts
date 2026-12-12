@@ -2,7 +2,7 @@ import type { FillMode } from "#domain/rpcs/BudgetRpcs"
 import type { Html } from "effect/ui/html"
 import { MoreHorizontal, Plus } from "#components/icons"
 import { ContextMenu, Menu, Overlay, Popover, type RowTrigger } from "#components/overlays"
-import { AmountPill, Button, cx, Icon, IconButton, revealOnHover, Switch } from "#components/ui"
+import { AmountPill, Button, cx, Icon, IconButton, keepNativeMenu, revealOnHover, Switch } from "#components/ui"
 import { formatSpent } from "#components/budget/spent"
 import type { CategoryGroup } from "#data/types"
 import { amountInput, formatMoney } from "#domain/money"
@@ -194,7 +194,7 @@ const budgetedCell = (
 ) => {
   const c = options.category
   if (options.state.editing === c.id) {
-    const commit = (then: EditTarget) => BudgetMessage.CommittedBudget({ categoryId: c.id, budgeted: c.budgeted, then })
+    const commit = (moveTo: EditTarget) => BudgetMessage.CommittedBudget({ categoryId: c.id, budgeted: c.budgeted, moveTo })
     return h.input
       .ref(BudgetInput)
       .attrs({
@@ -208,6 +208,7 @@ const budgetedCell = (
         options.state.editInvalid ? "border-negative" : "border-accent-line",
       )
       .on("input", ({ value }) => BudgetMessage.TypedBudget({ text: value }))
+      .on("contextmenu", keepNativeMenu)
       .on("blur", BudgetMessage.BlurredBudget({ categoryId: c.id, budgeted: c.budgeted }))
       .on(
         "keydown",

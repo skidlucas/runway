@@ -61,7 +61,8 @@ test("insights chart a year of spending and break it down by payee", async ({ pa
   // The bars are plain SVG paths drawn by the chart library, with no role of their own.
   const bars = chart.locator(".ts-chart__bar-y path")
   await expect(bars).toHaveCount(12)
-  await bars.last().hover()
+  // A month without spending draws an empty bar, which can't be hovered: the fixture stops in October.
+  await bars.filter({ visible: true }).last().hover()
   await expect(visible(page.getByRole("status").filter({ hasText: "Total" }))).toBeVisible()
   await expect(visible(page.getByText(/Par bénéficiaire/)).first()).toBeVisible()
   // No AI key in the e2e server: the page says how to enable the written analysis.
@@ -122,14 +123,10 @@ test("a saved view becomes a tab of the insights page", async ({ page }) => {
 test("a server call rejected for its input shows a generic message, without the server's details", async ({ page }) => {
   await open(page, "/budget")
   let body = ""
-  await page.route(/\/_serverFn\//, async (route) => {
-    const url = decodeURIComponent(route.request().url())
-    if (route.request().method() !== "GET" || !/\d{4}-\d{2}/.test(url)) return route.continue()
-    const tampered = new URL(route.request().url())
-    tampered.search = new URLSearchParams(
-      [...tampered.searchParams].map(([key, value]) => [key, value.replace(/\d{4}-\d{2}/g, "pas-un-mois")]),
-    ).toString()
-    const response = await route.fetch({ url: tampered.toString() })
+  await page.route(/\/rpc\/?$/, async (route) => {
+    const sent = route.request().postData() ?? ""
+    if (!sent.includes('"GetBudgetMonth"')) return route.continue()
+    const response = await route.fetch({ postData: sent.replace(/"month":"\d{4}-\d{2}"/g, '"month":"pas-un-mois"') })
     body = await response.text()
     await route.fulfill({ response, body })
   })

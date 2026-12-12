@@ -36,5 +36,11 @@ export const Pages = <M>(h: Html.H<M>, route: AppRoute) =>
     SettingsRules: () => SettingsLayout(h, "SettingsRules", RulesSettings(h, { key: "settings-rules" })),
     SettingsPayees: () => SettingsLayout(h, "SettingsPayees", PayeesSettings(h, { key: "settings-payees" })),
     SettingsData: () => SettingsLayout(h, "SettingsData", DataSettings(h, { key: "settings-data" })),
-    NotFound: () => h.p("Page introuvable"),
+    NotFound: () =>
+      h.div
+        .class("flex flex-col items-start gap-3 p-8")
+        .children(
+          h.p.class("font-medium").children("Page introuvable."),
+          h.a.attr("href", AppRoute.Budget.href()).class("text-accent-fg").children("Retour au budget"),
+        ),
   })

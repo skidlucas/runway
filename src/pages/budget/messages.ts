@@ -44,7 +44,7 @@ export const BudgetMessage = UiSchema.TaggedEnum({
   StartedEdit: { target: EditTarget },
   TypedBudget: { text: Schema.String },
   /** Enter, Tab or Shift+Tab in a budget field: an invalid amount keeps the field open. */
-  CommittedBudget: { categoryId: Schema.String, budgeted: Schema.Number, then: EditTarget },
+  CommittedBudget: { categoryId: Schema.String, budgeted: Schema.Number, moveTo: EditTarget },
   /** The field lost the focus: an invalid amount is dropped rather than trapping the focus. */
   BlurredBudget: { categoryId: Schema.String, budgeted: Schema.Number },
   CancelledEdit: { categoryId: Schema.String },

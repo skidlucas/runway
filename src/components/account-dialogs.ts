@@ -12,7 +12,7 @@ import { DateInput } from "./dates.ts"
 import { Lock, Pencil, Trash2 } from "./icons.ts"
 import { Confirm, Dialog, Overlay, Select } from "./overlays.ts"
 import type { MenuEntry } from "./overlays.ts"
-import { toast, toastThen } from "./toast.ts"
+import { toastThen } from "./toast.ts"
 import { Button, Field, Input, Switch } from "./ui.ts"
 
 type H<M> = Html.H<M>
@@ -26,8 +26,6 @@ export const ACCOUNT_KIND_LABELS: Record<AccountKind, string> = {
 }
 const ACCOUNT_KIND_OPTIONS = ACCOUNT_KINDS.map((value) => ({ value, label: ACCOUNT_KIND_LABELS[value] }))
 
-const Account = dto<AccountItem>()
-
 const SwitchRow = <M>(h: H<M>, options: { label: string; hint: string; checked: boolean; onChange: (checked: boolean) => M }) =>
   h.label.class("flex items-center justify-between gap-3").children(
     h.span.children(options.label, h.span.class("block text-[12px] text-faint").children(options.hint)),
@@ -36,22 +34,25 @@ const SwitchRow = <M>(h: H<M>, options: { label: string; hint: string; checked: 
 
 // --- Actions -------------------------------------------------------------------------
 
+const Account = dto<AccountItem>()
+
 /** What can be opened about an account: its dialogs, and the question before deleting it. */
 export const AccountDialogKind = Schema.Literals(["create", "edit", "reconcile", "delete"])
 export type AccountDialogKind = typeof AccountDialogKind.Type
-export const AccountDialogState = Schema.NullOr(Schema.Struct({ kind: AccountDialogKind, id: Schema.String }))
+/** `account` is a copy taken on opening: a deleted account must stay on screen until its toast is shown. */
+export const AccountDialogState = Schema.NullOr(Schema.Struct({ kind: AccountDialogKind, id: Schema.String, account: Schema.optional(Account) }))
 export type AccountDialogState = typeof AccountDialogState.Type
 
 /** The actions on an account, shared by its page, the accounts page and the sidebar. */
 export const accountActions = <M>(
   account: AccountItem,
-  on: { readonly open: (kind: AccountDialogKind, id: string) => M; readonly setClosed: (id: string, closed: boolean) => M },
+  on: { readonly open: (kind: AccountDialogKind, account: AccountItem) => M; readonly setClosed: (id: string, closed: boolean) => M },
 ): ReadonlyArray<MenuEntry<M>> => [
-  { label: "Modifier le compte", icon: Pencil, msg: on.open("edit", account.id) },
-  { label: "Rapprocher", icon: Lock, msg: on.open("reconcile", account.id) },
+  { label: "Modifier le compte", icon: Pencil, msg: on.open("edit", account) },
+  { label: "Rapprocher", icon: Lock, msg: on.open("reconcile", account) },
   { label: account.closed ? "Rouvrir le compte" : "Clôturer le compte", msg: on.setClosed(account.id, !account.closed) },
   { separator: true },
-  { label: "Supprimer le compte", icon: Trash2, danger: true, msg: on.open("delete", account.id) },
+  { label: "Supprimer le compte", icon: Trash2, danger: true, msg: on.open("delete", account) },
 ]
 
 /**
@@ -78,7 +79,7 @@ export const AccountDialogs = <M>(
       props: { today: options.today },
       onEmit: (event) => (event._tag === "Created" && options.onCreated ? options.onCreated(event.id) : options.onClose),
     })
-  const account = options.accounts.find((a) => a.id === state.id)
+  const account = options.accounts.find((a) => a.id === state.id) ?? state.account
   if (!account) return null
   switch (state.kind) {
     case "edit":

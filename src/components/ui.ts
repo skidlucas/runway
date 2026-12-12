@@ -128,13 +128,22 @@ export const Kbd = <M>(h: H<M>, className?: string) =>
 export const inputClass =
   "h-8 w-full rounded-[8px] border border-line-control bg-transparent px-2.5 text-fg outline-none transition-colors placeholder:text-faint focus:border-accent-line focus-visible:outline-none"
 
-export const Input = <M>(h: H<M>, className?: string | false) => h.input.class(inputClass, className)
+/**
+ * A `contextmenu` event goes only to the innermost element with a handler for it. This one does
+ * nothing, so a text field inside a row with a context menu keeps the browser's own menu, for copy
+ * and paste, instead of opening the row's menu, which would take the focus and close the field.
+ */
+export const keepNativeMenu = () => undefined
+
+export const Input = <M>(h: H<M>, className?: string | false) => h.input.class(inputClass, className).on("contextmenu", keepNativeMenu)
 
 export const Textarea = <M>(h: H<M>, className?: string) =>
-  h.textarea.class(
-    "w-full rounded-[8px] border border-line-control bg-transparent px-2.5 py-2 text-fg outline-none placeholder:text-faint focus:border-accent-line",
-    className,
-  )
+  h.textarea
+    .class(
+      "w-full rounded-[8px] border border-line-control bg-transparent px-2.5 py-2 text-fg outline-none placeholder:text-faint focus:border-accent-line",
+      className,
+    )
+    .on("contextmenu", keepNativeMenu)
 
 /**
  * A labelled control. With several controls inside, pass `group`: a <label> would forward

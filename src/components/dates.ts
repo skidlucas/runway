@@ -18,7 +18,7 @@ import { AppContext } from "./app-context.ts"
 import { focusRef, focusSelected } from "./dom.ts"
 import { CalendarDays, ChevronLeft, ChevronRight } from "./icons.ts"
 import { Popover } from "./overlays.ts"
-import { Button, cx, Icon, IconButton, Input } from "./ui.ts"
+import { Button, cx, Icon, IconButton, Input, keepNativeMenu } from "./ui.ts"
 
 type H<M> = Html.H<M>
 
@@ -315,6 +315,7 @@ export const InlineEdit = Html.component({
         .value(model.text)
         .class("h-7 min-w-0 rounded-[6px] border border-accent-line bg-bg px-2 outline-none", props.inputClass)
         .on("input", ({ value }) => InlineEditMessage.Typed({ text: value }))
+        .on("contextmenu", keepNativeMenu)
         .on("blur", InlineEditMessage.Finished({ commit: true, refocus: false }))
         .on(
           "keydown",

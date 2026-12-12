@@ -50,8 +50,9 @@ test("budgets a category from the month view", async ({ page }) => {
   // The write is held back: the row and what is left to budget must not wait for the server.
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
-  await page.route(/\/_serverFn\//, async (route) => {
-    if (route.request().method() === "POST") await held
+  const isBudgetWrite = (body: string | null) => body?.includes('"SetBudgetAmount"') ?? false
+  await page.route(/\/rpc\/?$/, async (route) => {
+    if (isBudgetWrite(route.request().postData())) await held
     await route.continue()
   })
   await page.getByRole("button", { name: /^Budget Courses/ }).click()
@@ -64,10 +65,10 @@ test("budgets a category from the month view", async ({ page }) => {
   await expect(available).toHaveText("157,50 €")
   await expect(toBudget).toContainText("1 300,00 €")
 
-  const saved = page.waitForResponse((response) => response.request().method() === "POST" && /\/_serverFn\//.test(response.url()))
+  const saved = page.waitForResponse((response) => /\/rpc\/?$/.test(response.url()) && isBudgetWrite(response.request().postData()))
   release()
   await saved
-  await page.unroute(/\/_serverFn\//)
+  await page.unroute(/\/rpc\/?$/)
   await page.reload()
   await expect(available).toHaveText("157,50 €")
   await expect(toBudget).toContainText("1 300,00 €")
@@ -265,7 +266,7 @@ test("plans a one-off schedule and shows it in the register and the account fore
   const dialog = page.getByRole("dialog", { name: "Nouvelle échéance" })
   await dialog.getByLabel("Nom").fill("Dentiste")
   await dialog.getByLabel("Montant").fill("60")
-  await dialog.getByLabel("Fréquence").click()
+  await dialog.getByRole("combobox", { name: "Fréquence" }).click()
   await page.getByRole("option", { name: "Une seule fois" }).click()
   await expect(dialog.getByText("Fin (optionnel)")).toHaveCount(0)
   await dialog.getByLabel("Date", { exact: true }).fill(inDays(2))

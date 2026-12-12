@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { Command, Component, Router, UiSchema } from "effect/ui"
+import { Command, Component, UiSchema } from "effect/ui"
 import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { act, SetAccountClosed } from "#data/commands"
@@ -7,6 +7,7 @@ import { GetAccounts, GetWealthAssets } from "#data/queries"
 import type { AccountItem } from "#data/types"
 import { formatMoney } from "#domain/money"
 import { assetTypeTotals, TYPE_PLURAL_LABELS } from "#domain/wealth"
+import { dto } from "#domain/rpc"
 import { AppNavigation } from "#navigation"
 import { AppRoute } from "#routes"
 import { AccountDialogKind, AccountDialogs, AccountDialogState, accountActions } from "./account-dialogs.ts"
@@ -73,7 +74,7 @@ const amount = <M>(h: H<M>, value: number, decimals?: 0) =>
 const SidebarMessage = UiSchema.TaggedEnum({
   ClickedPalette: {},
   ChangedOverlay: { overlay: Overlay },
-  OpenedAccountDialog: { kind: AccountDialogKind, id: Schema.String },
+  OpenedAccountDialog: { kind: AccountDialogKind, account: dto<AccountItem>() },
   ClosedAccountDialog: {},
   SetAccountClosed: { id: Schema.String, closed: Schema.Boolean },
   Toasted: { message: Schema.String },
@@ -95,7 +96,7 @@ export const Sidebar = Html.component({
   update: {
     ClickedPalette: ($) => $.run(OpenPalette.make({}).pipe(Command.asNoop)),
     ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
-    OpenedAccountDialog: ($, { kind, id }) => $.evolve({ dialog: { kind, id }, overlay: null }),
+    OpenedAccountDialog: ($, { kind, account }) => $.evolve({ dialog: { kind, id: account.id, account }, overlay: null }),
     ClosedAccountDialog: ($) => $.evolve({ dialog: null }),
     SetAccountClosed: ($, { id, closed }) =>
       $.run(SetAccountClosed.make({ id, closed }).pipe(act(() => SidebarMessage.Toasted({ message: "Compte mis à jour" })))),
@@ -163,7 +164,7 @@ export const Sidebar = Html.component({
             const account = byId.get(id)
             return account
               ? accountActions<typeof SidebarMessage.Type>(account, {
-                  open: (kind, id) => SidebarMessage.OpenedAccountDialog({ kind, id }),
+                  open: (kind, account) => SidebarMessage.OpenedAccountDialog({ kind, account }),
                   setClosed: (id, closed) => SidebarMessage.SetAccountClosed({ id, closed }),
                 })
               : []

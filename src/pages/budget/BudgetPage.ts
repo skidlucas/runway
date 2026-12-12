@@ -94,14 +94,14 @@ export const BudgetPage = Html.component({
       ? $.evolve({ editing: null })
       : $.evolve({ editing: target.categoryId, editText: target.text, editInvalid: false }).run(focusRef(BudgetInput)).run(focusSelected(BudgetInput)),
       TypedBudget: ($, { text }) => $.evolve({ editText: text, editInvalid: false }),
-      CommittedBudget: ($, { categoryId, budgeted, then }) => {
+      CommittedBudget: ($, { categoryId, budgeted, moveTo }) => {
     if ($.model.editing !== categoryId) return $.model
     const amount = parseBudget($.model.editText, budgeted)
     if (amount === null) return $.evolve({ editInvalid: true })
     const next =
-      then === null
+      moveTo === null
         ? $.evolve({ editing: null }).run(focusRef(BudgetTrigger.at(categoryId)))
-        : $.evolve({ editing: then.categoryId, editText: then.text, editInvalid: false }).run(focusRef(BudgetInput)).run(focusSelected(BudgetInput))
+        : $.evolve({ editing: moveTo.categoryId, editText: moveTo.text, editInvalid: false }).run(focusRef(BudgetInput)).run(focusSelected(BudgetInput))
     const save = saveBudget(monthIn($), categoryId, budgeted, amount)
     return save === null ? next : next.run(save)
       },

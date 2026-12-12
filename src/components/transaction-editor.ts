@@ -11,7 +11,7 @@ import { DateInput } from "./dates.ts"
 import { Plus, Trash2 } from "./icons.ts"
 import { Dialog, Overlay, Select } from "./overlays.ts"
 import { AccountSelect, CategoryPicker, dataOf, PayeePicker, PayeeValue } from "./pickers.ts"
-import { toast, toastThen } from "./toast.ts"
+import { toastThen } from "./toast.ts"
 import { payeeInputOf, payeeValueOf, recordedMessage } from "./transactions.ts"
 import { Button, Checkbox, Field, IconButton, Input, Switch } from "./ui.ts"
 
