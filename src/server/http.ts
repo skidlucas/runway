@@ -1,5 +1,5 @@
 import { Effect, Layer } from "effect"
-import { HttpClient, HttpClientRequest, HttpClientResponse, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import { Schema } from "effect"
 import { loadEnv } from "./env.ts"
@@ -129,7 +129,7 @@ export const InProcessHttpClient = Layer.effect(
   Effect.gen(function* () {
     const services = yield* Effect.context<RpcSerialization.RpcSerialization | Layer.Success<typeof AppHandlers>>()
     const serve = Effect.scoped(Effect.flatten(RpcServer.toHttpEffect(AppRpcs))).pipe(Effect.provide(services))
-    return HttpClient.makeWith(
+    return HttpClient.makeWith<never, never, HttpClientError.HttpClientError, never>(
       Effect.flatMap((request: HttpClientRequest.HttpClientRequest) => {
         const body = request.body._tag === "Uint8Array" || request.body._tag === "Raw" ? (request.body.body as BodyInit) : null
         const web = new Request(new URL(request.url, "http://runway.internal"), {
