@@ -38,5 +38,6 @@ export const runApp = async <A, E>(effect: Effect.Effect<A, E, AppServices>): Pr
 export const runRpc = <A, E>(effect: Effect.Effect<A, E, AppServices>): Effect.Effect<A, AppFailure> =>
   getRuntime().contextEffect.pipe(
     Effect.flatMap((context) => Effect.provideContext(effect, context)),
-    Effect.catchCause((cause) => Effect.fail(new AppFailure({ message: userMessage(cause) }))),
+    // A call the browser gave up on stays an interruption, which logs no error.
+    Effect.catchCause((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.interrupt : Effect.fail(new AppFailure({ message: userMessage(cause) })))),
   )
