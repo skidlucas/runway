@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { fileOrderStamps, orderStamps } from "~/lib/import-bundle"
-import { applyCsvMapping, guessCsvMapping, parseCsvText, parseOfx, parseQif } from "~/lib/importers/bank"
+import { fileOrderStamps, orderStamps } from "#lib/import-bundle"
+import { applyCsvMapping, guessCsvMapping, parseCsvText, parseOfx, parseQif } from "#lib/importers/bank"
 
 describe("CSV", () => {
   it("detects a French bank export with debit/credit columns", () => {

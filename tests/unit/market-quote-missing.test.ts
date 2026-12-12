@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
-import { makeLiveMarketData } from "~/server/services/market-data"
+import { makeLiveMarketData } from "#server/services/market-data"
 
 describe("quotes", () => {
   it("says the price is missing when Yahoo knows the symbol but has no market price", async () => {

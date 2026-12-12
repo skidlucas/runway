@@ -1,6 +1,6 @@
 import { eq, getTableColumns, isNotNull, or, sql } from "drizzle-orm"
 import { Clock, Context, Effect, Layer, type Result } from "effect"
-import { type Day, firstDay, isDay, lastDay } from "~/domain/dates"
+import { type Day, firstDay, isDay, lastDay } from "#domain/dates"
 import { bulkInsertStatements, chunkIds, chunkRows, Db, type DbError, newId } from "../db/client"
 import { IS_INTERNAL_TRANSFER, UNCATEGORIZED } from "../db/predicates"
 import { accounts, payees, transactions } from "../db/schema"

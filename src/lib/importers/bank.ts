@@ -1,6 +1,6 @@
 import Papa from "papaparse"
-import { isDay } from "~/domain/dates"
-import { parseAmount } from "~/domain/money"
+import { isDay } from "#domain/dates"
+import { parseAmount } from "#domain/money"
 
 // Bank statement files (CSV, OFX, QIF) become a flat list of transactions for one account.
 

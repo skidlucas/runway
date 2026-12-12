@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { Schema } from "effect"
 import { authMiddleware } from "../auth"
 import { runApp } from "../runtime"
-import { Day, DuplicateProbe, ImportExtrasInput, ImportStructureInput, ImportTransactionsInput } from "../schemas"
+import { Day, DuplicateProbe, ImportExtrasInput, ImportStructureInput, ImportTransactionsInput } from "#domain/inputs"
 import { Demo } from "../services/demo"
 import { ImportExport } from "../services/import-export"
 

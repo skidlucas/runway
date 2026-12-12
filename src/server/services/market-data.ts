@@ -1,6 +1,6 @@
 import { Context, Effect, Layer, Option, Result, Schema } from "effect"
-import { addMonths, type Day, lastDay, type Month, monthOf } from "~/domain/dates"
-import type { PropertyType } from "~/domain/wealth"
+import { addMonths, type Day, lastDay, type Month, monthOf } from "#domain/dates"
+import type { PropertyType } from "#domain/wealth"
 import { ExternalError } from "../errors"
 
 // Free public sources. Each one can disappear or rate-limit: callers treat every failure as

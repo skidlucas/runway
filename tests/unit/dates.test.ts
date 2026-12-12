@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { addDays, addMonths, compareIso, diffDays, formatDayInput, isDay, isMonth, lastDay, monthRange, parseDayInput, todayIn, weekday } from "~/domain/dates"
-import { nextOnOrAfter } from "~/domain/recurrence"
+import { addDays, addMonths, compareIso, diffDays, formatDayInput, isDay, isMonth, lastDay, monthRange, parseDayInput, todayIn, weekday } from "#domain/dates"
+import { nextOnOrAfter } from "#domain/recurrence"
 
 describe("calendar edges", () => {
   it("knows the last day of every kind of month, leap years included", () => {

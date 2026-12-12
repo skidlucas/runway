@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { withBudgetChanges } from "~/lib/budget-changes"
-import type { BudgetCategoryRow, BudgetMonthDto } from "~/server/services/budget"
+import { withBudgetChanges } from "#lib/budget-changes"
+import type { BudgetCategoryRow, BudgetMonthDto } from "#server/services/budget"
 
 const category = (id: string, budgeted: number, available: number, isIncome = false): BudgetCategoryRow => ({
   id,

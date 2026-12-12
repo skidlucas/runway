@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { Days, Ids, MonthCount, Name, Notes } from "~/server/schemas"
+import { Days, Ids, MonthCount, Name, Notes } from "#domain/inputs"
 
 const accepts = <S extends Schema.Top>(schema: S, value: unknown) => Schema.is(schema)(value)
 

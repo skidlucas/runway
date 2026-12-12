@@ -1,5 +1,5 @@
-import { INSIGHT_MONTHS, INSIGHT_ROLLING, INSIGHT_TARGET_KINDS, type InsightMonths, type InsightRolling, type InsightTargetKind } from "~/domain/insights"
-import type { InsightViewConfig } from "~/server/db/schema"
+import { INSIGHT_MONTHS, INSIGHT_ROLLING, INSIGHT_TARGET_KINDS, type InsightMonths, type InsightRolling, type InsightTargetKind } from "#domain/insights"
+import type { InsightViewConfig } from "#server/db/schema"
 
 // The insights query lives in the URL (shareable, back button works); saved views are
 // just named copies of these search params.

@@ -1,4 +1,4 @@
-import type { BundleExtras as BundleExtrasSchema, BundleStructure as BundleStructureSchema, IdMaps as IdMapsSchema } from "~/server/schemas"
+import type { BundleExtras as BundleExtrasSchema, BundleStructure as BundleStructureSchema, IdMaps as IdMapsSchema } from "#domain/inputs"
 
 // Source-agnostic description of data to import. Ids are the source ids: they are
 // kept when free, which makes re-importing the same file idempotent.

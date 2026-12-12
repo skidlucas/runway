@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm"
 import { Context, Effect, Layer } from "effect"
-import { type Day, isDay } from "~/domain/dates"
+import { type Day, isDay } from "#domain/dates"
 import { Db, type DbError } from "../db/client"
 import { accounts, payees, transactions } from "../db/schema"
 import { Invalid, NotFound } from "../errors"

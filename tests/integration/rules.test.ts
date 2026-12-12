@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import type { RuleCondition } from "~/domain/rules"
-import { Accounts } from "~/server/services/accounts"
-import { Categories } from "~/server/services/categories"
-import { type RuleInput, Rules } from "~/server/services/rules"
-import { type TxPayeeInput, Transactions } from "~/server/services/transactions"
+import type { RuleCondition } from "#domain/rules"
+import { Accounts } from "#server/services/accounts"
+import { Categories } from "#server/services/categories"
+import { type RuleInput, Rules } from "#server/services/rules"
+import { type TxPayeeInput, Transactions } from "#server/services/transactions"
 import { createHarness, type Harness } from "./harness"
 
 describe("Rules", () => {

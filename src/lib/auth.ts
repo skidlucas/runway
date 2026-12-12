@@ -1,4 +1,4 @@
-import { getAuthState } from "~/server/fns/auth"
+import { getAuthState } from "#server/fns/auth"
 
 // Browser only: on the server, module state is shared by every request.
 let signedIn = false

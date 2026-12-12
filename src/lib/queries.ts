@@ -9,19 +9,19 @@ import {
   getRules,
   getRuleSuggestions,
   listTransactions,
-} from "~/server/fns/core"
-import { getAiStatus, getFindings, getInsightView, getSavedViews } from "~/server/fns/insights"
-import { getCoinHistory, getWealth, getWealthAssets } from "~/server/fns/wealth"
-import { getForecast, getScheduledRows, getSchedules, getScheduleSuggestions, getUpcoming } from "~/server/fns/planning"
-import { getCashFlow, getCategorySpending, getDashboards, getAccountsTotal, getSpendingComparison } from "~/server/fns/reports"
-import type { InsightViewConfig } from "~/server/db/schema"
-import type { AccountDto } from "~/server/services/accounts"
-import type { BudgetMonthDto, MoveTarget } from "~/server/services/budget"
-import type { ScheduledRow } from "~/server/services/schedules"
-import type { TxCursor, TxFilter, TxPage, TxRow } from "~/server/services/transactions"
-import { toast, toastError } from "~/components/toast"
-import type { Month } from "~/domain/dates"
-import { withBudgetChanges } from "~/lib/budget-changes"
+} from "#server/fns/core"
+import { getAiStatus, getFindings, getInsightView, getSavedViews } from "#server/fns/insights"
+import { getCoinHistory, getWealth, getWealthAssets } from "#server/fns/wealth"
+import { getForecast, getScheduledRows, getSchedules, getScheduleSuggestions, getUpcoming } from "#server/fns/planning"
+import { getCashFlow, getCategorySpending, getDashboards, getAccountsTotal, getSpendingComparison } from "#server/fns/reports"
+import type { InsightViewConfig } from "#server/db/schema"
+import type { AccountDto } from "#server/services/accounts"
+import type { BudgetMonthDto, MoveTarget } from "#server/services/budget"
+import type { ScheduledRow } from "#server/services/schedules"
+import type { TxCursor, TxFilter, TxPage, TxRow } from "#server/services/transactions"
+import { toast, toastError } from "#components/toast"
+import type { Month } from "#domain/dates"
+import { withBudgetChanges } from "#lib/budget-changes"
 
 const TX_PAGE = 200
 

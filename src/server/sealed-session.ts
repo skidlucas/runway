@@ -1,7 +1,15 @@
-import { deleteCookie, getCookie, setCookie } from "@tanstack/react-start/server"
 import { defaults, seal, unseal } from "iron-webcrypto"
 
-type CookieOptions = NonNullable<Parameters<typeof setCookie>[2]>
+export type CookieOptions = {
+  readonly path?: string
+  readonly secure?: boolean
+  readonly httpOnly?: boolean
+  readonly sameSite?: "lax" | "strict" | "none"
+  readonly expires?: Date
+}
+
+/** A cookie the response has to set; an empty value with an expiry in the past deletes it. */
+export type CookieWrite = { readonly name: string; readonly value: string; readonly options: CookieOptions }
 
 export type SealedSessionConfig = {
   name: string
@@ -14,17 +22,25 @@ export type SealedSessionConfig = {
 
 type StoredSession<T> = { id: string; createdAt: number; data: T }
 
+export const readCookie = (header: string | undefined, name: string): string | undefined => {
+  for (const part of header?.split(";") ?? []) {
+    const index = part.indexOf("=")
+    if (index !== -1 && part.slice(0, index).trim() === name) return decodeURIComponent(part.slice(index + 1).trim())
+  }
+  return undefined
+}
+
 /**
- * Encrypted + signed session in an httpOnly cookie. Replaces the `useSession` removed in
- * TanStack Start 1.169, with the same iron format as its h3 implementation: cookies issued
- * before the upgrade stay valid.
+ * Encrypted + signed session in an httpOnly cookie, in the iron format of the h3 session
+ * TanStack Start used: cookies issued before the move to effect/ui stay valid. Writes are
+ * collected in `writes`, for the response to set.
  */
-export const openSealedSession = async <T extends object>(config: SealedSessionConfig) => {
+export const openSealedSession = async <T extends object>(config: SealedSessionConfig, cookieHeader: string | undefined) => {
   const sealOptions = { ...defaults, ttl: config.maxAge * 1000 }
   const cookieOptions: CookieOptions = { path: "/", secure: true, httpOnly: true, ...config.cookie }
 
   let stored: StoredSession<Partial<T>> | undefined
-  const sealed = getCookie(config.name)
+  const sealed = readCookie(cookieHeader, config.name)
   if (sealed) {
     try {
       const unsealed = (await unseal(sealed, config.password, sealOptions)) as StoredSession<Partial<T>>
@@ -34,21 +50,24 @@ export const openSealedSession = async <T extends object>(config: SealedSessionC
     }
   }
 
+  const writes: CookieWrite[] = []
   const session = {
     data: stored?.data ?? ({} as Partial<T>),
+    writes,
     update: async (update: Partial<T>) => {
       stored ??= { id: crypto.randomUUID(), createdAt: Date.now(), data: {} }
       Object.assign(stored.data, update)
       session.data = stored.data
-      setCookie(config.name, await seal(stored, config.password, sealOptions), {
-        ...cookieOptions,
-        expires: new Date(stored.createdAt + config.maxAge * 1000),
+      writes.push({
+        name: config.name,
+        value: await seal(stored, config.password, sealOptions),
+        options: { ...cookieOptions, expires: new Date(stored.createdAt + config.maxAge * 1000) },
       })
     },
     clear: async () => {
       stored = undefined
       session.data = {}
-      deleteCookie(config.name, cookieOptions)
+      writes.push({ name: config.name, value: "", options: { ...cookieOptions, expires: new Date(0) } })
     },
   }
   return session

@@ -7,7 +7,7 @@ import {
   projectedOverrunDay,
   projectMonthEnd,
   trailingAverage,
-} from "~/domain/insights"
+} from "#domain/insights"
 
 const plain = (s: string | undefined) => s?.replace(/[\u00a0\u202f]/g, " ")
 

@@ -1,6 +1,6 @@
 import { asc } from "drizzle-orm"
 import { Clock, Context, Effect, Layer, Option, Schema } from "effect"
-import { addMonths, type Day, diffDays, firstDay, lastDay, type Month, monthOf, monthRange, parseDay } from "~/domain/dates"
+import { addMonths, type Day, diffDays, firstDay, lastDay, type Month, monthOf, monthRange, parseDay } from "#domain/dates"
 import {
   type CategoryInsightInput,
   computeFindings,
@@ -15,13 +15,13 @@ import {
   type MonthTotals,
   type NewRecurring,
   type PayeeTotal,
-} from "~/domain/insights"
+} from "#domain/insights"
 import { Db, type DbError, newId } from "../db/client"
 import { readInsightConfig, readWidgets } from "../db/json-columns"
 import { BUDGET_CASH_FLOW, COUNTS_FOR_BUDGET } from "../db/predicates"
 import { dashboards, type InsightViewConfig, savedViews } from "../db/schema"
 import { type ExternalError, Invalid, NotFound } from "../errors"
-import { normalizeText } from "~/domain/rules"
+import { normalizeText } from "#domain/rules"
 import { Ai } from "./ai"
 import { Categories } from "./categories"
 import { Schedules } from "./schedules"

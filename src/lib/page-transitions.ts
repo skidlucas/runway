@@ -1,4 +1,4 @@
-import { tabOf } from "~/components/shell"
+import { tabOf } from "#components/shell"
 
 type LocationChange = { fromLocation?: { pathname: string }; toLocation: { pathname: string }; pathChanged: boolean }
 

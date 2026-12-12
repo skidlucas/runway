@@ -27,7 +27,7 @@ import {
   RuleOrigin,
   RulesOp,
   SearchText,
-} from "../schemas"
+} from "#domain/inputs"
 
 const v = Schema.toStandardSchemaV1
 

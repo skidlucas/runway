@@ -1,13 +1,27 @@
 {
-  "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "e2e/**/*.ts", "scripts/**/*.ts", "*.ts"],
+  "include": [
+    "src/**/*.ts",
+    "tests/**/*.ts",
+    "e2e/**/*.ts",
+    "scripts/**/*.ts",
+    "*.ts"
+  ],
   "compilerOptions": {
     "strict": true,
     "noUncheckedIndexedAccess": true,
-    "jsx": "react-jsx",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["DOM", "DOM.Iterable", "ES2023"],
-    "types": ["vite/client", "node", "@cloudflare/workers-types"],
+    "lib": [
+      "DOM",
+      "DOM.Iterable",
+      "ES2023"
+    ],
+    "types": [
+      "vite/client",
+      "node",
+      "@cloudflare/workers-types",
+      "effect/ui/html/HtmlServerViteDocument"
+    ],
     "isolatedModules": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
@@ -15,7 +29,7 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": false,
     "forceConsistentCasingInFileNames": true,
-    "paths": { "~/*": ["./src/*"] },
-    "noEmit": true
+    "noEmit": true,
+    "exactOptionalPropertyTypes": true
   }
 }

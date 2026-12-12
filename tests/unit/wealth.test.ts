@@ -18,7 +18,7 @@ import {
   loanSchedule,
   relativeChange,
   retainedValueAt,
-} from "~/domain/wealth"
+} from "#domain/wealth"
 
 const estimates = [
   { date: "2026-01-15", amount: 9_000_00 },

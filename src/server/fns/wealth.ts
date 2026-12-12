@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { Schema } from "effect"
 import { authMiddleware } from "../auth"
 import { runApp } from "../runtime"
-import { AssetType, Day, Id, Ids, Name, Notes, RetainedValue, SearchText, ValuationSource } from "../schemas"
+import { AssetType, Day, Id, Ids, Name, Notes, RetainedValue, SearchText, ValuationSource } from "#domain/inputs"
 import { MarketData } from "../services/market-data"
 import { Wealth } from "../services/wealth"
 

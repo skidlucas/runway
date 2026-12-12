@@ -1,6 +1,6 @@
 import { Context, Effect, Layer } from "effect"
-import { addDays, addMonths, compareIso, type Day, firstDay, isMonth, lastDay, type Month, monthOf } from "~/domain/dates"
-import { computeForecast, type Forecast, MAX_FORECAST_MONTHS, type UpcomingItem } from "~/domain/forecast"
+import { addDays, addMonths, compareIso, type Day, firstDay, isMonth, lastDay, type Month, monthOf } from "#domain/dates"
+import { computeForecast, type Forecast, MAX_FORECAST_MONTHS, type UpcomingItem } from "#domain/forecast"
 import { Db, type DbError } from "../db/client"
 import { Invalid, NotFound } from "../errors"
 import { type Occurrence, Schedules } from "./schedules"

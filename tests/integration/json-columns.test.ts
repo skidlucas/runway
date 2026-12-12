@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { Dashboards } from "~/server/services/dashboards"
-import { ImportExport } from "~/server/services/import-export"
-import { Insights } from "~/server/services/insights"
-import { Rules } from "~/server/services/rules"
-import { Wealth } from "~/server/services/wealth"
+import { Dashboards } from "#server/services/dashboards"
+import { ImportExport } from "#server/services/import-export"
+import { Insights } from "#server/services/insights"
+import { Rules } from "#server/services/rules"
+import { Wealth } from "#server/services/wealth"
 import { createHarness, type Harness } from "./harness"
 
 describe("JSON columns that no longer fit their schema", () => {

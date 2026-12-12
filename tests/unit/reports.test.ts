@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { cumulativeByDay, runningBalances, topWithRest } from "~/domain/reports"
+import { cumulativeByDay, runningBalances, topWithRest } from "#domain/reports"
 
 describe("reports", () => {
   it("rolls monthly movements into month-end balances", () => {

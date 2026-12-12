@@ -1,7 +1,7 @@
 import { createIsomorphicFn } from "@tanstack/react-start"
 import { getRequestHeader } from "@tanstack/react-start/server"
 import { useEffect, useState, useSyncExternalStore } from "react"
-import { DEFAULT_TIME_ZONE, todayIn } from "~/domain/dates"
+import { DEFAULT_TIME_ZONE, todayIn } from "#domain/dates"
 
 const subscribeMedia = (query: string) => (cb: () => void) => {
   const mql = window.matchMedia(query)

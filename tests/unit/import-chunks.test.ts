@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
-import type { BundleTransaction, ImportBundle } from "~/lib/import-bundle"
-import { chunkFamilies, countBundleDuplicates } from "~/lib/import-client"
-import type { DuplicateProbe, ImportRow } from "~/server/services/import-export"
+import type { BundleTransaction, ImportBundle } from "#lib/import-bundle"
+import { chunkFamilies, countBundleDuplicates } from "#lib/import-client"
+import type { DuplicateProbe, ImportRow } from "#server/services/import-export"
 
 const row = (id: string, date: string, parentId?: string): ImportRow => ({ id, accountId: "a", date, amount: -100, parentId: parentId ?? null })
 

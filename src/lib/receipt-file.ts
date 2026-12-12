@@ -1,4 +1,4 @@
-import type { ReceiptFile } from "~/server/schemas"
+import type { ReceiptFile } from "#domain/inputs"
 
 export const RECEIPT_ACCEPT = "image/*,application/pdf"
 

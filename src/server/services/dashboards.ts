@@ -4,7 +4,7 @@ import { Db, type DbError, newId } from "../db/client"
 import { readWidgets } from "../db/json-columns"
 import { type DashboardWidget, dashboards } from "../db/schema"
 import { Invalid, NotFound } from "../errors"
-import { REPORT_MONTHS, UPCOMING_DAYS } from "~/domain/reports"
+import { REPORT_MONTHS, UPCOMING_DAYS } from "#domain/reports"
 
 export type DashboardDto = { id: string; name: string; widgets: DashboardWidget[] }
 

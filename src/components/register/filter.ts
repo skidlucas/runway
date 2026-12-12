@@ -1,6 +1,6 @@
-import { forecastScope } from "~/lib/queries"
-import type { ScheduledRow } from "~/server/services/schedules"
-import type { TxFilter } from "~/server/services/transactions"
+import { forecastScope } from "#lib/queries"
+import type { ScheduledRow } from "#server/services/schedules"
+import type { TxFilter } from "#server/services/transactions"
 
 export type RegisterSearch = { categoryId?: string; month?: string; uncategorized?: boolean; q?: string }
 

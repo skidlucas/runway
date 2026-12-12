@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { env, runApp } = vi.hoisted(() => ({ env: { APP_PASSWORD: "" as string | undefined }, runApp: vi.fn() }))
-vi.mock("~/server/env", () => ({ env }))
-vi.mock("~/server/runtime", () => ({ runApp }))
+vi.mock("#server/env", () => ({ env }))
+vi.mock("#server/runtime", () => ({ runApp }))
 
 // The epoch is cached per isolate (module state): each test starts from a fresh module.
 const load = async () => {
   vi.resetModules()
-  return import("~/server/session")
+  return import("#server/session")
 }
 
 beforeEach(() => {

@@ -57,7 +57,7 @@ const optionalEnv = Effect.gen(function* () {
 // Without a domain, production is served on the Worker's workers.dev address.
 const prodDomain = Config.option(Config.String("RUNWAY_DOMAIN")).pipe(Effect.map(Option.getOrUndefined), Effect.orDie)
 
-export class Website extends Cloudflare.Website.Vite<Website>()(
+export class Website extends Cloudflare.Website.EffectUI<Website>()(
   "Website",
   Effect.gen(function* () {
     const { stage } = yield* Alchemy.Stack

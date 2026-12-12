@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { securityHeaders, startInstance } from "~/start"
+import { securityHeaders, startInstance } from "#start"
 
 const csrfSymbol = Symbol.for("tanstack-start:csrf-middleware")
 

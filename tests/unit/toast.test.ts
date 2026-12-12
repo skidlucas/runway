@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { getToasts, holdToast, toast } from "~/components/toast"
+import { getToasts, holdToast, toast } from "#components/toast"
 
 describe("toast", () => {
   beforeEach(() => vi.useFakeTimers())

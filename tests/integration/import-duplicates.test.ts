@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { Accounts } from "~/server/services/accounts"
-import { ImportExport, type ImportRow } from "~/server/services/import-export"
+import { Accounts } from "#server/services/accounts"
+import { ImportExport, type ImportRow } from "#server/services/import-export"
 import { createHarness, type Harness } from "./harness"
 
 const NOW = "2026-10-04T10:00:00Z"

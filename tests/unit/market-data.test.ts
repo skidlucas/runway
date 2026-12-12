@@ -1,7 +1,7 @@
 import { Effect, Result } from "effect"
 import { describe, expect, it } from "vitest"
-import type { ExternalError } from "~/server/errors"
-import { euroSparkline, makeLiveMarketData } from "~/server/services/market-data"
+import type { ExternalError } from "#server/errors"
+import { euroSparkline, makeLiveMarketData } from "#server/services/market-data"
 
 // Routes a URL to a canned JSON body; anything else is a 404.
 const fakeFetch = (routes: Array<[RegExp, unknown]>) =>

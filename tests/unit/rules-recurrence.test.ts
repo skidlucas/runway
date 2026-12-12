@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { addMonths, daysInMonth, formatDayShort, formatMonthLong, monthRange, todayIn, weekday } from "~/domain/dates"
-import { describeRecurrence, nextOnOrAfter, occurrence, occurrencesBetween, sameRecurrence, toMonday } from "~/domain/recurrence"
-import { detectRecurring, type HistoryTransaction } from "~/domain/recurring-detection"
-import { applyRules, compileRules, describeRule, patternProblem, type Rule } from "~/domain/rules"
+import { addMonths, daysInMonth, formatDayShort, formatMonthLong, monthRange, todayIn, weekday } from "#domain/dates"
+import { describeRecurrence, nextOnOrAfter, occurrence, occurrencesBetween, sameRecurrence, toMonday } from "#domain/recurrence"
+import { detectRecurring, type HistoryTransaction } from "#domain/recurring-detection"
+import { applyRules, compileRules, describeRule, patternProblem, type Rule } from "#domain/rules"
 
 describe("dates", () => {
   it("handles month arithmetic and labels", () => {

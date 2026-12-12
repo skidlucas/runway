@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { BundleStructure, Recurrence } from "~/server/schemas"
+import { BundleStructure, Recurrence } from "#domain/inputs"
 
 describe("Recurrence schema", () => {
   it("refuses a rhythm of zero, which would never move to the next occurrence", () => {

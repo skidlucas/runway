@@ -1,13 +1,13 @@
 import { Effect } from "effect"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { Accounts } from "~/server/services/accounts"
-import { Budget } from "~/server/services/budget"
-import { Categories } from "~/server/services/categories"
-import { ImportExport } from "~/server/services/import-export"
-import { Payees } from "~/server/services/payees"
-import { Rules } from "~/server/services/rules"
-import { Settings } from "~/server/services/settings"
-import { Transactions } from "~/server/services/transactions"
+import { Accounts } from "#server/services/accounts"
+import { Budget } from "#server/services/budget"
+import { Categories } from "#server/services/categories"
+import { ImportExport } from "#server/services/import-export"
+import { Payees } from "#server/services/payees"
+import { Rules } from "#server/services/rules"
+import { Settings } from "#server/services/settings"
+import { Transactions } from "#server/services/transactions"
 import { createHarness, type Harness } from "./harness"
 
 const NOW = "2026-10-04T10:00:00Z"
@@ -251,8 +251,8 @@ describe("demo data", () => {
   it("seeds a realistic year on an empty budget", async () => {
     const fresh = await createHarness({ now: NOW })
     try {
-      const { Demo } = await import("~/server/services/demo")
-      const { ForecastService } = await import("~/server/services/forecast")
+      const { Demo } = await import("#server/services/demo")
+      const { ForecastService } = await import("#server/services/forecast")
       const result = await fresh.run(Demo.use((d) => d.seed))
       expect(result.transactions).toBe(DEMO_TRANSACTIONS)
       const accounts = await fresh.run(Accounts.use((a) => a.list))
@@ -269,7 +269,7 @@ describe("demo data", () => {
   it("can be loaded again after failing halfway", async () => {
     const fresh = await createHarness({ now: NOW })
     try {
-      const { Demo } = await import("~/server/services/demo")
+      const { Demo } = await import("#server/services/demo")
       await fresh.d1.prepare("CREATE TRIGGER no_schedules BEFORE INSERT ON schedules BEGIN SELECT RAISE(ABORT, 'boom'); END").run()
       await expect(fresh.run(Demo.use((d) => d.seed))).rejects.toThrow()
       expect(await fresh.run(Accounts.use((a) => a.list))).toHaveLength(0)

@@ -1,4 +1,4 @@
-import type { BudgetMonthDto } from "~/server/services/budget"
+import type { BudgetMonthDto } from "#server/services/budget"
 
 /**
  * The month once `changes` (amount added to the budget, per category id) are made, with every total that

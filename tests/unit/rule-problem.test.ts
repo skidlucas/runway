@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { type RuleAction, type RuleCondition, ruleProblem } from "~/domain/rules"
+import { type RuleAction, type RuleCondition, ruleProblem } from "#domain/rules"
 
 const action: RuleAction = { type: "set_notes", notes: "x" }
 const problemOf = (condition: RuleCondition) => ruleProblem({ conditions: [condition], actions: [action] })

@@ -7,15 +7,18 @@ import { SessionEpoch } from "./services/session-epoch"
 // `epoch` does the same on demand, from the settings ("Se déconnecter de tous les appareils").
 type SessionData = { authed?: boolean; key?: string; epoch?: number }
 
-export const appSession = () =>
-  openSealedSession<SessionData>({
-    // The __Host- prefix makes browsers refuse the cookie unless it is Secure, on "/" and without
-    // a Domain: a sibling subdomain cannot plant its own session cookie.
-    name: "__Host-runway_session",
-    password: env.SESSION_SECRET,
-    maxAge: 60 * 60 * 24 * 30,
-    cookie: { httpOnly: true, secure: true, sameSite: "lax", path: "/" },
-  })
+export const appSession = (cookieHeader: string | undefined) =>
+  openSealedSession<SessionData>(
+    {
+      // The __Host- prefix makes browsers refuse the cookie unless it is Secure, on "/" and without
+      // a Domain: a sibling subdomain cannot plant its own session cookie.
+      name: "__Host-runway_session",
+      password: env.SESSION_SECRET,
+      maxAge: 60 * 60 * 24 * 30,
+      cookie: { httpOnly: true, secure: true, sameSite: "lax", path: "/" },
+    },
+    cookieHeader,
+  )
 
 const sha256 = async (text: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))
 

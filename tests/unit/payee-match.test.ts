@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { matchPayee, type PayeeCandidate } from "~/domain/payee-match"
+import { matchPayee, type PayeeCandidate } from "#domain/payee-match"
 
 const payees = (...names: string[]): PayeeCandidate[] => names.map((name, i) => ({ id: `p${i}`, name, transferAccountId: null }))
 const matched = (name: string, list: PayeeCandidate[]) => matchPayee(name, list)?.name ?? null

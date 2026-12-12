@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start"
 import { Schema } from "effect"
 import { authMiddleware } from "../auth"
 import { runApp } from "../runtime"
-import { DashboardWidget, Id, MonthCount, Name } from "../schemas"
+import { DashboardWidget, Id, MonthCount, Name } from "#domain/inputs"
 import { Dashboards } from "../services/dashboards"
 import { Reports } from "../services/reports"
 

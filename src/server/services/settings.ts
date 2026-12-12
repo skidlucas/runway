@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm"
 import { Clock, Context, Effect, Layer, Schema } from "effect"
-import { type Day, DEFAULT_TIME_ZONE, todayIn } from "~/domain/dates"
+import { type Day, DEFAULT_TIME_ZONE, todayIn } from "#domain/dates"
 import { Db, type DbError } from "../db/client"
 import { settings } from "../db/schema"
 

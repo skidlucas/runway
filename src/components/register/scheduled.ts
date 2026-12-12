@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
-import { useConfirm } from "~/components/ui"
-import { formatDayShort } from "~/domain/dates"
-import { q, removeScheduledRow, useAction, useCategoryName } from "~/lib/queries"
-import { postSchedule, skipSchedule } from "~/server/fns/planning"
-import type { ScheduledRow } from "~/server/services/schedules"
-import type { TxRow } from "~/server/services/transactions"
+import { useConfirm } from "#components/ui"
+import { formatDayShort } from "#domain/dates"
+import { q, removeScheduledRow, useAction, useCategoryName } from "#lib/queries"
+import { postSchedule, skipSchedule } from "#server/fns/planning"
+import type { ScheduledRow } from "#server/services/schedules"
+import type { TxRow } from "#server/services/transactions"
 
 /** Each schedule line goes above the operations of its day; both lists are newest first. */
 export function interleave<T>(rows: TxRow[], scheduled: ScheduledRow[], ofTx: (tx: TxRow) => T[], ofScheduled: (row: ScheduledRow) => T): T[] {
