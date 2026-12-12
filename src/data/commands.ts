@@ -1,0 +1,483 @@
+import { Layer, Schema } from "effect"
+import { UiRpc } from "effect/ui"
+import { dto } from "#domain/rpc"
+import { AppRpcs } from "#domain/rpcs/AppRpcs"
+import { writes } from "#domain/written"
+import { withBudgetChanges } from "#lib/budget-changes"
+import type { BudgetMonthDto, MoveTarget } from "#server/services/budget"
+import type { TxPage, TxRow } from "#server/services/transactions"
+import { Api } from "./Api.ts"
+import { GetBudgetMonth, GetCategories, GetScheduledRows, ListTransactions } from "./queries.ts"
+
+const rpc = { group: AppRpcs, client: Api } as const
+
+// --- Optimistic patches -------------------------------------------------------------
+
+/**
+ * Shows an edit on the register rows at once. The refetch that follows the write replaces them with
+ * the server's version, which also brings what the patch leaves stale (running balances, order by date).
+ */
+const patchTransactionRows = (ids: ReadonlyArray<string>, patch: Partial<TxRow>) => {
+  const wanted = new Set(ids)
+  const apply = (rows: ReadonlyArray<TxRow>) => rows.map((row) => (wanted.has(row.id) ? { ...row, ...patch } : row))
+  return ListTransactions.patchAll(
+    (page): TxPage => ({
+      ...page,
+      rows: apply(page.rows),
+      children: Object.fromEntries(Object.entries(page.children).map(([parent, rows]) => [parent, apply(rows)])),
+    }),
+  )
+}
+
+/** Takes deleted operations off the registers at once, with their split lines. */
+const removeTransactionRows = (ids: ReadonlyArray<string>) => {
+  const gone = new Set(ids)
+  return ListTransactions.patchAll(
+    (page): TxPage => ({
+      ...page,
+      rows: page.rows.filter((row) => !gone.has(row.id)),
+      children: Object.fromEntries(Object.entries(page.children).filter(([parent]) => !gone.has(parent))),
+    }),
+  )
+}
+
+/**
+ * Takes the occurrence a schedule just booked or skipped off the registers at once; its next one
+ * shown there, if any, becomes the one to act on.
+ */
+const removeScheduledRow = (scheduleId: string) =>
+  GetScheduledRows.patchAll((data) => {
+    const rows = data.rows.filter((row) => !(row.scheduleId === scheduleId && row.next))
+    // Newest first: the last remaining row of the schedule is its next occurrence.
+    const following = rows.findLastIndex((row) => row.scheduleId === scheduleId)
+    return { ...data, rows: rows.map((row, i) => (i === following ? { ...row, next: true } : row)) }
+  })
+
+const patchBudget = (month: string, changesOf: (budget: BudgetMonthDto) => ReadonlyMap<string, number>) =>
+  GetBudgetMonth.patch({ month }, (budget) => withBudgetChanges(budget, changesOf(budget)))
+
+const moveChanges = (move: { readonly from: MoveTarget; readonly to: MoveTarget; readonly amount: number }) => {
+  const changes = new Map<string, number>()
+  if (move.from.kind === "category") changes.set(move.from.id, -move.amount)
+  if (move.to.kind === "category") changes.set(move.to.id, (changes.get(move.to.id) ?? 0) + move.amount)
+  return changes
+}
+
+/** Shows categories in their new order inside their groups at once, in the settings and on every budget month loaded. */
+const patchCategoryOrder = (order: ReadonlyArray<{ readonly categoryIds: ReadonlyArray<string> }>) => {
+  const rank = new Map(order.flatMap((g) => g.categoryIds.map((id, i) => [id, i] as const)))
+  const sorted = <C extends { readonly id: string }>(categories: ReadonlyArray<C>) =>
+    categories.toSorted((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
+  return [
+    GetCategories.patch({}, (tree) => tree.map((g) => ({ ...g, categories: sorted(g.categories) }))),
+    GetBudgetMonth.patchAll((budget) => ({ ...budget, groups: budget.groups.map((g) => ({ ...g, categories: sorted(g.categories) })) })),
+  ]
+}
+
+const RowPatch = dto<Partial<TxRow>>()
+
+// --- Accounts ----------------------------------------------------------------------
+
+export class CreateAccount extends UiRpc.CommandService<CreateAccount>()("data/CreateAccount", {
+  ...rpc,
+  tag: "CreateAccount",
+  invalidates: () => writes("accounts", "transactions"),
+}) {}
+export class UpdateAccount extends UiRpc.CommandService<UpdateAccount>()("data/UpdateAccount", {
+  ...rpc,
+  tag: "UpdateAccount",
+  invalidates: () => writes("accounts", "transactionCategories"),
+}) {}
+export class SetAccountClosed extends UiRpc.CommandService<SetAccountClosed>()("data/SetAccountClosed", {
+  ...rpc,
+  tag: "SetAccountClosed",
+  invalidates: () => writes("accounts"),
+}) {}
+export class DeleteAccount extends UiRpc.CommandService<DeleteAccount>()("data/DeleteAccount", {
+  ...rpc,
+  tag: "DeleteAccount",
+  invalidates: () => writes("everything"),
+}) {}
+export class ReorderAccounts extends UiRpc.CommandService<ReorderAccounts>()("data/ReorderAccounts", {
+  ...rpc,
+  tag: "ReorderAccounts",
+  mode: "queue",
+  invalidates: () => writes("accounts"),
+}) {}
+export class ReconcileAccount extends UiRpc.CommandService<ReconcileAccount>()("data/ReconcileAccount", {
+  ...rpc,
+  tag: "ReconcileAccount",
+  invalidates: () => writes("transactions", "accounts"),
+}) {}
+
+// --- Categories and budget -----------------------------------------------------------
+
+export class CreateStarterCategories extends UiRpc.CommandService<CreateStarterCategories>()("data/CreateStarterCategories", {
+  ...rpc,
+  tag: "CreateStarterCategories",
+  invalidates: () => writes("categories"),
+}) {}
+export class CreateCategoryGroup extends UiRpc.CommandService<CreateCategoryGroup>()("data/CreateCategoryGroup", {
+  ...rpc,
+  tag: "CreateCategoryGroup",
+  invalidates: () => writes("categories"),
+}) {}
+export class UpdateCategoryGroup extends UiRpc.CommandService<UpdateCategoryGroup>()("data/UpdateCategoryGroup", {
+  ...rpc,
+  tag: "UpdateCategoryGroup",
+  invalidates: () => writes("categories"),
+}) {}
+// Operations, schedules, budgets, rules and saved views move to the replacement.
+const deletedCategories = () => writes("categories", "transactionCategories", "schedules", "budgets", "rules", "savedViews")
+export class DeleteCategoryGroup extends UiRpc.CommandService<DeleteCategoryGroup>()("data/DeleteCategoryGroup", {
+  ...rpc,
+  tag: "DeleteCategoryGroup",
+  invalidates: deletedCategories,
+}) {}
+export class CreateCategory extends UiRpc.CommandService<CreateCategory>()("data/CreateCategory", {
+  ...rpc,
+  tag: "CreateCategory",
+  invalidates: () => writes("categories"),
+}) {}
+export class UpdateCategory extends UiRpc.CommandService<UpdateCategory>()("data/UpdateCategory", {
+  ...rpc,
+  tag: "UpdateCategory",
+  invalidates: () => writes("categories"),
+}) {}
+export class DeleteCategory extends UiRpc.CommandService<DeleteCategory>()("data/DeleteCategory", {
+  ...rpc,
+  tag: "DeleteCategory",
+  invalidates: deletedCategories,
+}) {}
+export class ReorderCategories extends UiRpc.CommandService<ReorderCategories>()("data/ReorderCategories", {
+  ...rpc,
+  tag: "ReorderCategories",
+  mode: "queue",
+  invalidates: () => writes("categories"),
+  optimistic: ({ order }) => patchCategoryOrder(order),
+}) {}
+
+export class SetBudgetAmount extends UiRpc.CommandService<SetBudgetAmount>()("data/SetBudgetAmount", {
+  ...rpc,
+  tag: "SetBudgetAmount",
+  // One after the other, in the order they were made: each patch shows on top of the previous one.
+  mode: "queue",
+  invalidates: () => writes("budgets"),
+  optimistic: ({ month, categoryId, amount }) => [
+    patchBudget(month, (budget) => {
+      const current = budget.groups.flatMap((g) => g.categories).find((c) => c.id === categoryId)?.budgeted ?? 0
+      return new Map([[categoryId, amount - current]])
+    }),
+  ],
+}) {}
+export class SetBudgetCarryover extends UiRpc.CommandService<SetBudgetCarryover>()("data/SetBudgetCarryover", {
+  ...rpc,
+  tag: "SetBudgetCarryover",
+  invalidates: () => writes("budgets"),
+}) {}
+export class FillBudget extends UiRpc.CommandService<FillBudget>()("data/FillBudget", {
+  ...rpc,
+  tag: "FillBudget",
+  invalidates: () => writes("budgets"),
+}) {}
+export class MoveBudget extends UiRpc.CommandService<MoveBudget>()("data/MoveBudget", {
+  ...rpc,
+  tag: "MoveBudget",
+  mode: "queue",
+  invalidates: () => writes("budgets"),
+  optimistic: (move) => [patchBudget(move.month, () => moveChanges(move))],
+}) {}
+
+// --- Transactions -------------------------------------------------------------------
+
+export class CreateTransaction extends UiRpc.CommandService<CreateTransaction>()("data/CreateTransaction", {
+  ...rpc,
+  tag: "CreateTransaction",
+  invalidates: () => writes("transactions", "schedules"),
+}) {}
+
+const UpdateTransactionFields = UiRpc.schemas({ group: AppRpcs, tag: "UpdateTransaction" }).args.fields
+
+/** An edit of an operation. `show` is what the register shows of it until the server answers. */
+export class UpdateTransaction extends UiRpc.CommandService<UpdateTransaction>()("data/UpdateTransaction", {
+  ...rpc,
+  tag: "UpdateTransaction",
+  args: { ...UpdateTransactionFields, show: Schema.optional(RowPatch) },
+  request: ({ show: _show, ...payload }) => ({ payload }),
+  invalidates: () => writes("transactions", "schedules"),
+  optimistic: ({ id, show }) => (show ? [patchTransactionRows([id], show)] : []),
+}) {}
+
+export class DeleteTransactions extends UiRpc.CommandService<DeleteTransactions>()("data/DeleteTransactions", {
+  ...rpc,
+  tag: "DeleteTransactions",
+  // `hide` adds the transfer mirrors the register shows, which the server deletes with them.
+  args: { ids: UiRpc.schemas({ group: AppRpcs, tag: "DeleteTransactions" }).args.fields.ids, hide: Schema.Array(Schema.String) },
+  request: ({ ids }) => ({ payload: { ids } }),
+  invalidates: () => writes("transactions", "schedules"),
+  optimistic: ({ hide }) => [removeTransactionRows(hide)],
+}) {}
+export class RestoreTransactions extends UiRpc.CommandService<RestoreTransactions>()("data/RestoreTransactions", {
+  ...rpc,
+  tag: "RestoreTransactions",
+  invalidates: () => writes("transactions", "schedules"),
+}) {}
+export class SetTransactionsCleared extends UiRpc.CommandService<SetTransactionsCleared>()("data/SetTransactionsCleared", {
+  ...rpc,
+  tag: "SetTransactionsCleared",
+  invalidates: () => writes("cleared"),
+  optimistic: ({ ids, cleared }) => [patchTransactionRows(ids, { cleared })],
+}) {}
+
+const SetCategoryFields = UiRpc.schemas({ group: AppRpcs, tag: "SetTransactionsCategory" }).args.fields
+
+/** `categoryName` is the name the register shows until the server answers. */
+export class SetTransactionsCategory extends UiRpc.CommandService<SetTransactionsCategory>()("data/SetTransactionsCategory", {
+  ...rpc,
+  tag: "SetTransactionsCategory",
+  args: { ...SetCategoryFields, categoryName: Schema.NullOr(Schema.String) },
+  request: ({ ids, categoryId }) => ({ payload: { ids, categoryId } }),
+  invalidates: () => writes("transactionCategories"),
+  optimistic: ({ ids, categoryId, categoryName }) => [patchTransactionRows(ids, { categoryId, categoryName })],
+}) {}
+export class ReadReceipt extends UiRpc.CommandService<ReadReceipt>()("data/ReadReceipt", { ...rpc, tag: "ReadReceipt", mode: "switch" }) {}
+
+// --- Payees ------------------------------------------------------------------------
+
+export class RenamePayee extends UiRpc.CommandService<RenamePayee>()("data/RenamePayee", {
+  ...rpc,
+  tag: "RenamePayee",
+  invalidates: () => writes("payees"),
+}) {}
+export class MergePayees extends UiRpc.CommandService<MergePayees>()("data/MergePayees", {
+  ...rpc,
+  tag: "MergePayees",
+  invalidates: () => writes("payees", "rules", "schedules", "savedViews"),
+}) {}
+export class DeleteUnusedPayees extends UiRpc.CommandService<DeleteUnusedPayees>()("data/DeleteUnusedPayees", {
+  ...rpc,
+  tag: "DeleteUnusedPayees",
+  invalidates: () => writes("payees"),
+}) {}
+export class ResolvePayee extends UiRpc.CommandService<ResolvePayee>()("data/ResolvePayee", {
+  ...rpc,
+  tag: "ResolvePayee",
+  invalidates: () => writes("payees"),
+}) {}
+
+// --- Schedules ---------------------------------------------------------------------
+
+export class CreateSchedule extends UiRpc.CommandService<CreateSchedule>()("data/CreateSchedule", {
+  ...rpc,
+  tag: "CreateSchedule",
+  invalidates: () => writes("schedules", "payees"),
+}) {}
+export class UpdateSchedule extends UiRpc.CommandService<UpdateSchedule>()("data/UpdateSchedule", {
+  ...rpc,
+  tag: "UpdateSchedule",
+  invalidates: () => writes("schedules", "payees"),
+}) {}
+export class DeleteSchedule extends UiRpc.CommandService<DeleteSchedule>()("data/DeleteSchedule", {
+  ...rpc,
+  tag: "DeleteSchedule",
+  invalidates: () => writes("schedules"),
+}) {}
+export class SkipSchedule extends UiRpc.CommandService<SkipSchedule>()("data/SkipSchedule", {
+  ...rpc,
+  tag: "SkipSchedule",
+  invalidates: () => writes("schedules"),
+  optimistic: ({ id }) => [removeScheduledRow(id)],
+}) {}
+export class PostSchedule extends UiRpc.CommandService<PostSchedule>()("data/PostSchedule", {
+  ...rpc,
+  tag: "PostSchedule",
+  invalidates: () => writes("transactions", "schedules"),
+  optimistic: ({ id }) => [removeScheduledRow(id)],
+}) {}
+/** Books the schedules that fell due; only what it booked needs a refetch, which the caller decides. */
+export class SyncSchedules extends UiRpc.CommandService<SyncSchedules>()("data/SyncSchedules", { ...rpc, tag: "SyncSchedules" }) {}
+
+// --- Rules -------------------------------------------------------------------------
+
+export class CreateRule extends UiRpc.CommandService<CreateRule>()("data/CreateRule", {
+  ...rpc,
+  tag: "CreateRule",
+  invalidates: () => writes("rules", "transactions"),
+}) {}
+export class UpdateRule extends UiRpc.CommandService<UpdateRule>()("data/UpdateRule", {
+  ...rpc,
+  tag: "UpdateRule",
+  invalidates: () => writes("rules"),
+}) {}
+export class DeleteRule extends UiRpc.CommandService<DeleteRule>()("data/DeleteRule", {
+  ...rpc,
+  tag: "DeleteRule",
+  invalidates: () => writes("rules"),
+}) {}
+export class ReorderRules extends UiRpc.CommandService<ReorderRules>()("data/ReorderRules", {
+  ...rpc,
+  tag: "ReorderRules",
+  mode: "queue",
+  invalidates: () => writes("rules"),
+}) {}
+export class ApplyRule extends UiRpc.CommandService<ApplyRule>()("data/ApplyRule", {
+  ...rpc,
+  tag: "ApplyRule",
+  invalidates: () => writes("transactions"),
+}) {}
+
+// --- Insights and reports -------------------------------------------------------------
+
+export class SaveView extends UiRpc.CommandService<SaveView>()("data/SaveView", { ...rpc, tag: "SaveView", invalidates: () => writes("savedViews") }) {}
+export class DeleteView extends UiRpc.CommandService<DeleteView>()("data/DeleteView", {
+  ...rpc,
+  tag: "DeleteView",
+  invalidates: () => writes("savedViews", "dashboards"),
+}) {}
+export class GetAiAnalysis extends UiRpc.CommandService<GetAiAnalysis>()("data/GetAiAnalysis", { ...rpc, tag: "GetAiAnalysis", mode: "switch" }) {}
+export class InterpretQuestion extends UiRpc.CommandService<InterpretQuestion>()("data/InterpretQuestion", {
+  ...rpc,
+  tag: "InterpretQuestion",
+  mode: "switch",
+}) {}
+export class SuggestCategories extends UiRpc.CommandService<SuggestCategories>()("data/SuggestCategories", {
+  ...rpc,
+  tag: "SuggestCategories",
+  mode: "switch",
+}) {}
+export class CreateDashboard extends UiRpc.CommandService<CreateDashboard>()("data/CreateDashboard", {
+  ...rpc,
+  tag: "CreateDashboard",
+  invalidates: () => writes("dashboards"),
+}) {}
+export class SaveDashboard extends UiRpc.CommandService<SaveDashboard>()("data/SaveDashboard", {
+  ...rpc,
+  tag: "SaveDashboard",
+  mode: "queue",
+  invalidates: () => writes("dashboards"),
+}) {}
+export class DeleteDashboard extends UiRpc.CommandService<DeleteDashboard>()("data/DeleteDashboard", {
+  ...rpc,
+  tag: "DeleteDashboard",
+  invalidates: () => writes("dashboards"),
+}) {}
+
+// --- Wealth ------------------------------------------------------------------------
+
+export class CreateAsset extends UiRpc.CommandService<CreateAsset>()("data/CreateAsset", { ...rpc, tag: "CreateAsset", invalidates: () => writes("assets") }) {}
+export class UpdateAsset extends UiRpc.CommandService<UpdateAsset>()("data/UpdateAsset", { ...rpc, tag: "UpdateAsset", invalidates: () => writes("assets") }) {}
+export class DeleteAsset extends UiRpc.CommandService<DeleteAsset>()("data/DeleteAsset", { ...rpc, tag: "DeleteAsset", invalidates: () => writes("assets") }) {}
+export class AddAssetValuation extends UiRpc.CommandService<AddAssetValuation>()("data/AddAssetValuation", {
+  ...rpc,
+  tag: "AddAssetValuation",
+  invalidates: () => writes("assets"),
+}) {}
+export class SetLoanPayments extends UiRpc.CommandService<SetLoanPayments>()("data/SetLoanPayments", {
+  ...rpc,
+  tag: "SetLoanPayments",
+  mode: "queue",
+  invalidates: () => writes("assets"),
+}) {}
+export class RefreshValuations extends UiRpc.CommandService<RefreshValuations>()("data/RefreshValuations", {
+  ...rpc,
+  tag: "RefreshValuations",
+  invalidates: () => writes("assets"),
+}) {}
+export class SearchCoins extends UiRpc.CommandService<SearchCoins>()("data/SearchCoins", { ...rpc, tag: "SearchCoins", mode: "switch" }) {}
+export class SearchSymbols extends UiRpc.CommandService<SearchSymbols>()("data/SearchSymbols", { ...rpc, tag: "SearchSymbols", mode: "switch" }) {}
+export class SearchCommunes extends UiRpc.CommandService<SearchCommunes>()("data/SearchCommunes", { ...rpc, tag: "SearchCommunes", mode: "switch" }) {}
+
+// --- Data --------------------------------------------------------------------------
+
+export class SeedDemo extends UiRpc.CommandService<SeedDemo>()("data/SeedDemo", { ...rpc, tag: "SeedDemo", invalidates: () => writes("everything") }) {}
+export class ImportStructure extends UiRpc.CommandService<ImportStructure>()("data/ImportStructure", {
+  ...rpc,
+  tag: "ImportStructure",
+  mode: "queue",
+  invalidates: () => writes("everything"),
+}) {}
+export class ImportExtras extends UiRpc.CommandService<ImportExtras>()("data/ImportExtras", {
+  ...rpc,
+  tag: "ImportExtras",
+  mode: "queue",
+  invalidates: () => writes("everything"),
+}) {}
+export class ImportTransactions extends UiRpc.CommandService<ImportTransactions>()("data/ImportTransactions", {
+  ...rpc,
+  tag: "ImportTransactions",
+  mode: "queue",
+  invalidates: () => writes("everything"),
+}) {}
+export class CountDuplicates extends UiRpc.CommandService<CountDuplicates>()("data/CountDuplicates", { ...rpc, tag: "CountDuplicates", mode: "switch" }) {}
+export class WipeAllData extends UiRpc.CommandService<WipeAllData>()("data/WipeAllData", { ...rpc, tag: "WipeAllData", invalidates: () => writes("everything") }) {}
+export class ExportMeta extends UiRpc.CommandService<ExportMeta>()("data/ExportMeta", { ...rpc, tag: "ExportMeta" }) {}
+export class ExportTransactions extends UiRpc.CommandService<ExportTransactions>()("data/ExportTransactions", { ...rpc, tag: "ExportTransactions" }) {}
+
+/** Every server write, over one client. */
+export const CommandsLive = Layer.mergeAll(
+  CreateAccount.layer,
+  UpdateAccount.layer,
+  SetAccountClosed.layer,
+  DeleteAccount.layer,
+  ReorderAccounts.layer,
+  ReconcileAccount.layer,
+  CreateStarterCategories.layer,
+  CreateCategoryGroup.layer,
+  UpdateCategoryGroup.layer,
+  DeleteCategoryGroup.layer,
+  CreateCategory.layer,
+  UpdateCategory.layer,
+  DeleteCategory.layer,
+  ReorderCategories.layer,
+  SetBudgetAmount.layer,
+  SetBudgetCarryover.layer,
+  FillBudget.layer,
+  MoveBudget.layer,
+  CreateTransaction.layer,
+  UpdateTransaction.layer,
+  DeleteTransactions.layer,
+  RestoreTransactions.layer,
+  SetTransactionsCleared.layer,
+  SetTransactionsCategory.layer,
+  ReadReceipt.layer,
+  RenamePayee.layer,
+  MergePayees.layer,
+  DeleteUnusedPayees.layer,
+  ResolvePayee.layer,
+  CreateSchedule.layer,
+  UpdateSchedule.layer,
+  DeleteSchedule.layer,
+  SkipSchedule.layer,
+  PostSchedule.layer,
+  SyncSchedules.layer,
+  CreateRule.layer,
+  UpdateRule.layer,
+  DeleteRule.layer,
+  ReorderRules.layer,
+  ApplyRule.layer,
+  SaveView.layer,
+  DeleteView.layer,
+  GetAiAnalysis.layer,
+  InterpretQuestion.layer,
+  SuggestCategories.layer,
+  CreateDashboard.layer,
+  SaveDashboard.layer,
+  DeleteDashboard.layer,
+  CreateAsset.layer,
+  UpdateAsset.layer,
+  DeleteAsset.layer,
+  AddAssetValuation.layer,
+  SetLoanPayments.layer,
+  RefreshValuations.layer,
+  SearchCoins.layer,
+  SearchSymbols.layer,
+  SearchCommunes.layer,
+  SeedDemo.layer,
+  ImportStructure.layer,
+  ImportExtras.layer,
+  ImportTransactions.layer,
+  CountDuplicates.layer,
+  WipeAllData.layer,
+  ExportMeta.layer,
+  ExportTransactions.layer,
+).pipe(Layer.provide(Api.layer))

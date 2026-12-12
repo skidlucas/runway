@@ -1,5 +1,8 @@
 import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { RadioGroup, Tabs as KitTabs } from "effect/ui/kit"
+import { formatMoney } from "#domain/money"
+import { Check, Search, Upload, X } from "./icons.ts"
 import type { IconNode } from "./icons.ts"
 
 type H<M> = Html.H<M>
@@ -139,4 +142,336 @@ export const Field = <M, C extends View.Children<M>>(
       h.span.class("text-[12px] text-muted").children(options.label),
       options.children,
       options.hint ? h.span.class("text-[12px] text-faint").children(options.hint) : null,
+    )
+
+export const SearchInput = <M>(h: H<M>, options: { readonly shortcut?: string; readonly class?: string; readonly wrapperClass?: string } = {}) => ({
+  wrap: <I extends View.Content<M, any>>(input: I) =>
+    h.div.class("relative", options.wrapperClass).children(
+      Icon(h, Search, { size: 14, class: "pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" }),
+      input,
+      options.shortcut ? Kbd(h, "pointer-events-none absolute right-2 top-1/2 -translate-y-1/2").children(options.shortcut) : null,
+    ),
+  input: Input(h, cx("pl-8", options.shortcut && "pr-8", options.class)),
+})
+
+/** A dashed area that takes a dropped file, or opens the file picker when clicked. */
+export const DropZone = <M>(
+  h: H<M>,
+  options: {
+    readonly onFile: (file: File) => M
+    readonly onDragOver: (over: boolean) => M
+    readonly over: boolean
+    readonly busy: boolean
+    readonly label: string
+    readonly busyLabel: string
+    readonly hint?: string
+    readonly accept: string
+    readonly inputTestId?: string
+    /** Sets the height, among others. */
+    readonly class: string
+  },
+) =>
+  h.label
+    .class(
+      "flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[10px] border border-dashed transition-colors",
+      options.over ? "border-accent bg-accent-soft" : "border-line-strong bg-subtle hover:bg-hover",
+      options.class,
+    )
+    .on("dragover", () => (options.over ? undefined : options.onDragOver(true)))
+    .on("dragleave", () => options.onDragOver(false))
+    .on("drop", ({ files }) => (files[0] ? options.onFile(files[0]) : options.onDragOver(false)))
+    .children(
+      h.span
+        .class("flex items-center gap-2 font-medium")
+        .children(options.busy ? Spinner(h) : Icon(h, Upload, { size: 15, class: "text-muted" }), options.busy ? options.busyLabel : options.label),
+      options.hint ? h.span.class("num text-[12px] text-faint").children(options.hint) : null,
+      h.input
+        .attrs({ type: "file", accept: options.accept, ...(options.inputTestId ? { "data-testid": options.inputTestId } : {}) })
+        .class("hidden")
+        .on("change", ({ files }) => (files[0] ? options.onFile(files[0]) : undefined)),
+    )
+
+// --- Toggles -----------------------------------------------------------------------
+
+export const Switch = <M>(
+  h: H<M>,
+  options: { readonly checked: boolean; readonly onChange: (checked: boolean) => M; readonly label?: string; readonly disabled?: boolean },
+) =>
+  h.button
+    .attrs({ type: "button", role: "switch", "aria-checked": options.checked ? "true" : "false", ...(options.label ? { "aria-label": options.label } : {}) })
+    .attr("data-checked", options.checked ? "" : undefined)
+    .disabled(options.disabled ?? false)
+    .class(
+      "relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full bg-control-off transition-colors duration-[120ms] data-[checked]:bg-accent disabled:opacity-50",
+    )
+    .on("click", options.onChange(!options.checked))
+    .children(
+      h.span.class(
+        "block h-[14px] w-[14px] rounded-full bg-white transition-transform duration-[120ms]",
+        options.checked ? "translate-x-[14px]" : "translate-x-[2px]",
+      ),
+    )
+
+export const Checkbox = <M>(
+  h: H<M>,
+  options: { readonly checked: boolean; readonly onChange: (checked: boolean) => M; readonly label?: string; readonly disabled?: boolean },
+) =>
+  h.button
+    .attrs({ type: "button", role: "checkbox", "aria-checked": options.checked ? "true" : "false", ...(options.label ? { "aria-label": options.label } : {}) })
+    .disabled(options.disabled ?? false)
+    .class(
+      "flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border disabled:opacity-50",
+      options.checked ? "border-accent bg-accent" : "border-control-off",
+    )
+    .on("click", options.onChange(!options.checked))
+    .children(options.checked ? Icon(h, Check, { size: 11, class: "text-white" }) : null)
+
+/**
+ * A row of tabs under the page header. Scrolls sideways when it runs out of room; a tab can carry
+ * its own small action (remove…), shown on hover. Arrow keys move between tabs.
+ */
+export const Tabs = <M, T extends string>(
+  h: H<M>,
+  options: {
+    readonly key?: string
+    readonly value: T | null
+    readonly onChange: (value: T) => M
+    readonly items: ReadonlyArray<{ readonly value: T; readonly label: View.Input<M, any>; readonly action?: { readonly label: string; readonly icon: IconNode; readonly msg: M } }>
+    readonly label: string
+    readonly class?: string
+    /** After the last tab, e.g. a menu holding the less used ones. */
+    readonly end?: View.Input<M, any>
+  },
+) =>
+  KitTabs(h, {
+    key: options.key ?? "tabs",
+    props: { value: options.value, tabs: options.items.map((item) => ({ value: item.value })) },
+    onEmit: { Selected: ({ value }) => options.onChange(value as T) },
+    view: (tabs) =>
+      tabs
+        .list(h.div.attr("aria-label", options.label).class("flex items-end gap-1 overflow-x-auto border-b border-line px-5", options.class))
+        .children(
+          options.items.map((item) => {
+            const active = item.value === options.value
+            return h.div
+              .key(item.value)
+              .class(
+                "group -mb-px flex shrink-0 items-center border-b-2 transition-colors duration-[120ms]",
+                active ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg",
+              )
+              .children(
+                tabs
+                  .tab({
+                    element: h.button
+                      .key(item.value)
+                      .class("h-9 whitespace-nowrap px-2.5 outline-none focus-visible:text-fg", active && "font-medium", item.action && "pr-1"),
+                    value: item.value,
+                  })
+                  .children(item.label),
+                item.action
+                  ? h.button
+                      .attrs({ type: "button", "aria-label": item.action.label, title: item.action.label })
+                      .class("mr-1 rounded p-0.5 text-faint hover:text-fg", revealOnHover)
+                      .on("click", item.action.msg)
+                      .children(Icon(h, item.action.icon, { size: 12 }))
+                  : null,
+              )
+          }),
+          options.end ? h.div.class("flex h-9 shrink-0 items-center").children(options.end) : null,
+        ),
+  })
+
+/** A choice among a few, shown side by side. Arrow keys move the choice. */
+export const Segmented = <M, T extends string>(
+  h: H<M>,
+  options: {
+    readonly key?: string
+    readonly value: T
+    readonly onChange: (value: T) => M
+    readonly options: ReadonlyArray<{ readonly value: T; readonly label: View.Input<M, any> }>
+    readonly class?: string
+    readonly size?: "sm" | "md"
+    readonly label?: string
+  },
+) =>
+  RadioGroup(h, {
+    key: options.key ?? "segmented",
+    props: { value: options.value, items: options.options.map((o) => ({ value: o.value })) },
+    onEmit: { Picked: ({ value }) => options.onChange(value as T) },
+    view: (group) =>
+      group
+        .root(
+          h.div
+            .attrs(options.label ? { "aria-label": options.label } : {})
+            .class("inline-grid rounded-[8px] bg-subtle p-[3px]", options.size === "sm" ? "text-[12px]" : "text-[13px]", options.class)
+            .style({ gridTemplateColumns: `repeat(${options.options.length}, minmax(0, 1fr))` }),
+        )
+        .children(
+          options.options.map((o) =>
+            group
+              .radio({
+                element: h.button
+                  .key(o.value)
+                  .class(
+                    "rounded-[6px] px-2.5 py-1 transition-colors duration-[120ms]",
+                    options.value === o.value ? "bg-elevated font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,0.12)]" : "text-muted hover:text-fg",
+                  ),
+                value: o.value,
+              })
+              .children(o.label),
+          ),
+        ),
+  })
+
+// --- Amounts -----------------------------------------------------------------------
+
+/** Monospaced amount that fades in when its value changes. */
+export const Money = <M>(
+  h: H<M>,
+  value: number,
+  options: {
+    readonly class?: string | false | undefined
+    readonly sign?: "auto" | "always"
+    readonly decimals?: 0 | 2
+    /** Color positives green (income) and leave negatives neutral. */
+    readonly colored?: boolean
+  } = {},
+) =>
+  h.span
+    .key(String(value))
+    .class("num value-fade whitespace-nowrap", options.colored && value > 0 && "text-positive", options.class)
+    .children(formatMoney(value, { sign: options.sign ?? "auto", decimals: options.decimals ?? 2 }))
+
+export const AmountPill = <M>(h: H<M>, value: number, options: { readonly currency?: boolean; readonly class?: string } = {}) =>
+  h.span
+    .key(String(value))
+    .class(
+      "num value-fade inline-block whitespace-nowrap rounded-[5px] px-2 py-0.5 text-[12px]",
+      value > 0 && "bg-positive-soft text-positive",
+      value < 0 && "bg-negative-soft text-negative",
+      value === 0 && "bg-pill text-muted",
+      options.class,
+    )
+    .children(formatMoney(value, options.currency === undefined ? {} : { currency: options.currency }))
+
+export type ChipTone = "neutral" | "accent" | "warning" | "positive" | "negative"
+
+export const chipClass = (tone: ChipTone = "neutral") =>
+  cx(
+    "inline-flex items-center gap-1 whitespace-nowrap rounded-[5px] px-2 py-0.5 text-[12px]",
+    tone === "neutral" && "bg-active text-fg-3",
+    tone === "accent" && "border border-accent-line bg-accent-soft text-accent-fg",
+    tone === "warning" && "bg-warning-soft text-warning",
+    tone === "positive" && "bg-positive-soft text-positive",
+    tone === "negative" && "bg-negative-soft text-negative",
+  )
+
+export const Chip = <M>(h: H<M>, tone: ChipTone = "neutral", className?: string) => h.span.class(chipClass(tone), className)
+
+const chipControlClass = "flex h-7 shrink-0 items-center gap-1.5 rounded-[6px] border border-line-control bg-subtle px-2.5 text-[13px] outline-none"
+
+/** A chip that opens a menu or a picker; `label` names what the chip sets. Chain its children. */
+export const ChipButton = <M>(h: H<M>, options: { readonly label?: string; readonly class?: string } = {}) => ({
+  button: h.button.attr("type", "button").class(chipControlClass, "hover:border-line-strong focus-visible:border-accent-line", options.class),
+  label: options.label ? h.span.class("text-faint").children(options.label) : null,
+})
+
+export const RemovableChip = <M>(h: H<M>, options: { readonly removeLabel: string; readonly onRemove: M; readonly children: View.Input<M, any> }) =>
+  h.span.class(chipControlClass, "pr-1.5").children(
+    options.children,
+    h.button
+      .attrs({ type: "button", "aria-label": options.removeLabel })
+      .class("text-faint hover:text-fg", touchHitArea)
+      .on("click", options.onRemove)
+      .children(Icon(h, X, { size: 12 })),
+  )
+
+/** A figure in a page header: a label and its amount. */
+export const StatChip = <M>(
+  h: H<M>,
+  options: { readonly label: View.Input<M, any>; readonly value: View.Input<M, any>; readonly tone?: "neutral" | "accent" | "negative" },
+) => {
+  const tone = options.tone ?? "neutral"
+  return h.span
+    .class(
+      "flex items-center gap-2 rounded-[6px] border px-2.5 py-[5px]",
+      tone === "neutral" && "border-line-control",
+      tone === "accent" && "border-accent-line bg-accent-soft",
+      tone === "negative" && "border-negative/40 bg-negative-soft",
+    )
+    .children(
+      h.span
+        .class(tone === "neutral" && "text-muted", tone === "accent" && "text-accent-fg", tone === "negative" && "text-negative")
+        .children(options.label),
+      h.span
+        .class("num", tone === "accent" && "text-[var(--accent-strong-text)]", tone === "negative" && "font-medium text-negative")
+        .children(options.value),
+    )
+}
+
+export const Dot = <M>(h: H<M>, color: string, className?: string) =>
+  h.span.class("inline-block h-1.5 w-1.5 shrink-0 rounded-full", className).style({ background: color })
+
+// --- States ------------------------------------------------------------------------
+
+export const EmptyState = <M>(
+  h: H<M>,
+  options: { readonly title: View.Input<M, any>; readonly action?: View.Input<M, any>; readonly class?: string; readonly children?: View.Input<M, any> },
+) =>
+  h.div
+    .class("flex flex-col items-center justify-center gap-3 px-6 py-14 text-center", options.class)
+    .children(h.p.class("max-w-[420px] text-fg-3").children(options.title), options.children, options.action)
+
+/** In place of data that failed to load, so a failed query never looks like an endless load. */
+export const ErrorState = <M>(h: H<M>, options: { readonly onRetry?: M; readonly class?: string } = {}) =>
+  h.div
+    .class("flex flex-col items-start gap-2", options.class)
+    .children(
+      h.p.class("text-muted").children("Impossible de charger ces données."),
+      options.onRetry === undefined ? null : Button(h, { size: "sm" }).on("click", options.onRetry).children("Réessayer"),
+    )
+
+export const SkeletonRows = <M>(h: H<M>, options: { readonly rows?: number; readonly height?: number } = {}) =>
+  h.div.attrs({ "aria-busy": "true", "aria-label": "Chargement" }).children(
+    Array.from({ length: options.rows ?? 8 }, (_, i) =>
+      h.div
+        .key(String(i))
+        .class("flex items-center gap-4 border-b border-line-subtle px-5")
+        .style({ height: `${options.height ?? 36}px` })
+        .children(h.span.class("skeleton h-3").style({ width: `${30 + ((i * 37) % 40)}%` }), h.span.class("skeleton ml-auto h-3 w-20")),
+    ),
+  )
+
+export const SectionTitle = <M>(h: H<M>, title: View.Input<M, any>, action?: View.Input<M, any>) =>
+  h.div.class("flex items-center justify-between px-5 pb-2 pt-5").children(h.h2.class("font-medium").children(title), action)
+
+/** A labelled figure; `id` labels its group for assistive technology. */
+export const Kpi = <M>(
+  h: H<M>,
+  options: {
+    readonly id: string
+    readonly label: View.Input<M, any>
+    readonly value: View.Input<M, any>
+    readonly hint?: View.Input<M, any>
+    readonly size?: "md" | "lg"
+    readonly class?: string
+    readonly valueClass?: string
+  },
+) =>
+  h.div
+    .attrs({ role: "group", "aria-labelledby": `kpi-${options.id}` })
+    .class("flex min-w-0 flex-col gap-1", options.class)
+    .children(
+      h.span.attr("id", `kpi-${options.id}`).class("text-[12px] text-faint").children(options.label),
+      h.span.class("num truncate", options.size === "lg" ? "text-[24px]" : "text-[18px]", options.valueClass).children(options.value),
+      options.hint ? h.span.class("text-[12px] text-muted").children(options.hint) : null,
+    )
+
+export const ProgressBar = <M>(h: H<M>, ratio: number, options: { readonly tone?: "accent" | "negative"; readonly class?: string } = {}) =>
+  h.div
+    .class("h-1 overflow-hidden rounded-full bg-bar", options.class)
+    .children(
+      h.div
+        .class("h-full rounded-full transition-[width] duration-200", (options.tone ?? "accent") === "accent" ? "bg-accent" : "bg-negative")
+        .style({ width: `${Math.max(0, Math.min(1, ratio)) * 100}%` }),
     )
