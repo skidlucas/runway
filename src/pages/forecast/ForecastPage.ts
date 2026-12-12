@@ -136,7 +136,7 @@ export const ForecastPage = Html.component({
         AppNavigation.Forecast.push({ search: { account: $.props.account, month: month === current ? undefined : month } }).pipe(Command.asNoop),
       )
     },
-    Retried: ($) => $.run(RefreshData.make({ kinds: ["forecast", "accounts"] })),
+    Retried: ($) => $.run(RefreshData.make({ kinds: ["accounts"] })),
   },
   view: (h) => {
     const today = h.reads.app.today

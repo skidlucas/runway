@@ -199,7 +199,7 @@ export const InsightsPage = Html.component({
         ? $.run(AppNavigation.Register.push({ params: { accountId: "all" }, search: { categoryId: target.id, month } }).pipe(Command.asNoop))
         : $.model
     },
-    Retried: ($) => $.run(RefreshData.make({ kinds: ["insightView", "findings"] })),
+    Retried: ($) => $.run(RefreshData.make({ kinds: ["budgets"] })),
   },
   view: (h, m) => {
     const query = queryOf(h.props)

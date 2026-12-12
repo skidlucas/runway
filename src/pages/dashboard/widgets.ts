@@ -135,7 +135,7 @@ export const WidgetBody = Html.component({
   },
 }).make({
   init: () => ({}),
-  update: { Retried: ($) => $.run(RefreshData.make({ kinds: ["accountsTotal", "wealth", "cashFlow", "spendingComparison", "categorySpending", "accounts", "upcoming", "ageOfMoney", "savedViews", "insightView"] })) },
+  update: { Retried: ($) => $.run(RefreshData.make({ kinds: ["transactions", "savedViews"] })) },
   view: (h) => {
     const { widget } = h.props
     const q = h.queries
