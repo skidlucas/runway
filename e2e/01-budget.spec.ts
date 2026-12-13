@@ -320,6 +320,7 @@ test("edits an operation's payee, category and amount in place, and opens its ac
   await expect(page.getByRole("menu")).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(renamed.getByRole("button", { name: /^Actions Jardinerie/ })).toBeFocused()
 })
 
 test("saves the short date typed just before pressing Enter", async ({ page }) => {

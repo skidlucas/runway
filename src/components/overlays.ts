@@ -252,7 +252,7 @@ export const Menu = <M, B extends View.PartTarget<"button">>(
     key: options.id,
     props: {
       open,
-      items: open ? valued(options.items) : [],
+      items: valued(options.items),
       align: options.align ?? "end",
       sideOffset: 6,
       ...(options.triggerId ? { triggerId: options.triggerId } : {}),
@@ -268,7 +268,9 @@ export const Menu = <M, B extends View.PartTarget<"button">>(
     view: (menu) =>
       h.div.class("contents").children(
         menu.trigger({ element: options.trigger }),
-        open
+        // Kept until the kit has closed it: it puts the focus back on the trigger only if the
+        // popup is still there when it closes.
+        open || menu.mounted
           ? menu.positioner(h.div.class("z-50")).children(
               menu.popup(h.div.class(popupClass, "min-w-[200px] p-1")).children(menuContent(h, menu, options.items, options)),
             )
