@@ -307,7 +307,8 @@ export const ContextMenu = <M, R = never>(
   const menuId = rowId === null ? options.id : `${prefix}${rowId}`
   return KitMenu(h, {
     key: options.id,
-    props: { open: rowId !== null, items: valued(items), triggerId: rowId === null ? null : `${prefix}${rowId}` },
+    // Once closed, the kit keeps the row it opened on, so the focus can go back there.
+    props: { open: rowId !== null, items: valued(items), ...(rowId === null ? {} : { triggerId: `${prefix}${rowId}` }) },
     onEmit: {
       RequestedOpen: ({ triggerId }) => (triggerId?.startsWith(prefix) ? options.onOverlay(opened(triggerId)) : undefined),
       RequestedClose: () => options.onOverlay(null),
@@ -319,7 +320,7 @@ export const ContextMenu = <M, R = never>(
     view: (menu) =>
       h.div.class("contents").children(
         options.rows((element, id) => menu.contextTrigger(element.attr("id", `${prefix}${id}`)) as never),
-        rowId === null
+        rowId === null && !menu.mounted
           ? null
           : menu.positioner(h.div.class("z-50")).children(
               menu
