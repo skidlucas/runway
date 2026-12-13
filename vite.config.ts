@@ -63,7 +63,11 @@ export default defineConfig({
         if (optimizer === undefined) return
         const pending = () =>
           optimizer.initState !== "initialized" || Object.values(optimizer.metadata.discovered).some((dep) => dep.processing !== undefined)
-        while (pending()) await new Promise((resolve) => setTimeout(resolve, 10))
+        const giveUpAt = Date.now() + 60_000
+        while (pending()) {
+          if (Date.now() > giveUpAt) throw new Error("The dependency optimizer has not finished after a minute: restart the dev server.")
+          await new Promise((resolve) => setTimeout(resolve, 10))
+        }
       },
     },
     {
