@@ -129,8 +129,9 @@ export const KeepFocusOnPage = Mount.make("components/KeepFocusOnPage", {}, (nod
   const onFocusIn = () => {
     focused = true
   }
+  // The browser also reports a focusout, with no next target, when it removes the focused element.
   const onFocusOut = (event: FocusEvent) => {
-    focused = node.contains(event.relatedTarget as Node | null)
+    if (event.relatedTarget !== null) focused = node.contains(event.relatedTarget as Node)
   }
   return Effect.sync(() => {
     node.addEventListener("focusin", onFocusIn)
