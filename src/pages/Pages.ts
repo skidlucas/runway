@@ -44,8 +44,20 @@ const lazyPages: Partial<Record<AppRoute["_tag"], { readonly preload: () => Prom
  */
 export const preloadPage = (route: AppRoute): Promise<void> => lazyPages[route._tag]?.preload() ?? Promise.resolve()
 
-/** Loads every page's code, so that moving to another page doesn't wait for it. */
-export const preloadPages = (): Promise<void> => Promise.all(Object.values(lazyPages).map((page) => page.preload())).then(() => undefined)
+/**
+ * Loads every page's code, so that moving to another page doesn't wait for it. One page at a time,
+ * each when the browser is idle: run together, their code would hold up the first clicks.
+ */
+export const preloadPages = () => {
+  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return
+  const whenIdle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 0))
+  const queue = Object.values(lazyPages)
+  const next = () => {
+    const page = queue.shift()
+    if (page) void page.preload().finally(() => whenIdle(next))
+  }
+  whenIdle(next)
+}
 
 const loading = <M>(h: Html.H<M>) => ({
   fallback: (result: Component.Lazy.Result) =>

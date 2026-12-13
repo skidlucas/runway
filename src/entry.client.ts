@@ -40,8 +40,7 @@ const Main = Layer.effectDiscard(
     // markup is lost.
     document.documentElement.dataset.hydrated = "true"
     // The other pages load a second later, once this one's own requests are done.
-    const whenIdle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 0))
-    setTimeout(() => whenIdle(() => void preloadPages()), 1000)
+    setTimeout(preloadPages, 1000)
   }),
 ).pipe(
   Layer.provide([BrowserRouter.layer({ routes: AppRoute }), SignedInHttpClient, RpcConnect.http.pipe(Layer.provide([SignedInHttpClient, RpcSerialization.layerJson]))]),
