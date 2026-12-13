@@ -3,17 +3,17 @@ import { VirtualList } from "effect/ui/kit"
 import { InlineEdit } from "#components/dates"
 import { CalendarClock, Check, ChevronDown, ChevronRight, MoreHorizontal, X } from "#components/icons"
 import { ContextMenu, Menu, type Overlay } from "#components/overlays"
-import { CategoryPicker, PayeePicker } from "#components/pickers"
+import { CategoryPicker, DormantPicker, payeeLabel, PayeePicker } from "#components/pickers"
 import { ClearedMark, needsCategory, payeeValueOf } from "#components/transactions"
 import { Button, Checkbox, Chip, cx, Icon, IconButton, Money, revealOnHover } from "#components/ui"
 import type { ScheduledRow, TxRow } from "#data/types"
-import { formatDayShort } from "#domain/dates"
+import { formatDayLong, formatDayShort } from "#domain/dates"
 import { amountInput, formatMoney } from "#domain/money"
 import { CONFIDENT, rowActions, scheduledActions } from "./actions.ts"
 import { scheduledKey } from "./filter.ts"
 import { InlineDate } from "./inline-date.ts"
 import { RegisterMessage } from "./messages.ts"
-import type { Suggestion } from "./messages.ts"
+import type { ActiveCell, Suggestion } from "./messages.ts"
 
 type H = Html.H<RegisterMessage>
 
@@ -25,12 +25,21 @@ export const lineKey = (line: Line) => (line.kind === "scheduled" ? scheduledKey
 export type RowContext = {
   readonly today: string
   readonly overlay: Overlay
+  readonly cell: ActiveCell
   readonly suggestions: ReadonlyMap<string, Suggestion>
   readonly categoryName: (id: string) => string | undefined
   readonly accountName: (id: string) => string
 }
 
 const onOverlay = (overlay: Overlay) => RegisterMessage.ChangedOverlay({ overlay })
+
+type Field = NonNullable<ActiveCell>["field"]
+
+// A register draws hundreds of editable cells, and each picker, popover and field is a component
+// that loading the page pays for. Until a cell is pressed it is drawn as a plain button that looks
+// the same; pressing it mounts the real one, already open.
+const isActive = (ctx: RowContext, id: string, field: Field) => ctx.cell?.id === id && ctx.cell.field === field
+const activate = (id: string, field: Field) => RegisterMessage.ActivatedCell({ cell: { id, field } })
 
 /** The scheduled line's category, or what it is instead. */
 export const scheduledCategory = (row: ScheduledRow, ctx: RowContext) =>
@@ -68,21 +77,25 @@ export const suggestionChip = (h: H, tx: TxRow, ctx: RowContext, compact = false
     )
 }
 
-const inlineCategory = (h: H, tx: TxRow, ctx: RowContext) =>
-  h.span.class("flex min-w-0 items-center gap-1.5").children(
-    CategoryPicker(h, {
-      key: `category:${tx.id}`,
-      props: {
-        value: tx.categoryId,
-        variant: "inline",
-        class: "min-w-0",
-        triggerClass: cx("truncate", !tx.categoryId && "text-warning"),
-        placeholder: "À catégoriser",
-      },
-      onEmit: ({ value }) => RegisterMessage.ChangedCategory({ id: tx.id, categoryId: value }),
-    }),
+const inlineCategory = (h: H, tx: TxRow, ctx: RowContext) => {
+  const triggerClass = cx("truncate", !tx.categoryId && "text-warning")
+  return h.span.class("flex min-w-0 items-center gap-1.5").children(
+    isActive(ctx, tx.id, "category")
+      ? CategoryPicker(h, {
+          key: `category:${tx.id}`,
+          props: { value: tx.categoryId, variant: "inline", class: "min-w-0", triggerClass, placeholder: "À catégoriser", autoOpen: true },
+          onEmit: ({ value }) => RegisterMessage.ChangedCategory({ id: tx.id, categoryId: value }),
+        })
+      : DormantPicker(h, {
+          class: "min-w-0",
+          triggerClass,
+          label: (tx.categoryId ? ctx.categoryName(tx.categoryId) : undefined) ?? "",
+          placeholder: "À catégoriser",
+          onPress: activate(tx.id, "category"),
+        }),
     suggestionChip(h, tx, ctx),
   )
+}
 
 /** The desktop register: a virtual table that scrolls with the page, under a header row. */
 export const transactionTable = (
@@ -156,30 +169,56 @@ export const transactionTable = (
     const expanded = options.expanded.has(tx.id)
     const splits = options.childrenByParent[tx.id]
     const clearedLabel = tx.reconciled ? "Rapprochée" : tx.cleared ? "Pointée" : "Non pointée"
+    const amount = Money(h, tx.amount, { sign: "always", colored: !future, class: "text-[12px]" })
+    const menuId = `menu:${tx.id}`
+    const actionsId = `actions:${tx.id}`
+    const actionsButton = IconButton(h, { label: `Actions ${describe}`, icon: MoreHorizontal, size: "sm", iconSize: 14, class: revealOnHover }).attr(
+      "id",
+      actionsId,
+    )
     return [
       Checkbox(h, {
         checked: selected.has(tx.id),
         onChange: (checked) => RegisterMessage.ToggledRow({ id: tx.id, checked }),
         label: `Sélectionner ${describe}`,
       }),
-      InlineDate(h, {
-        key: `date:${tx.id}`,
-        props: { date: tx.date, disabled: !!tx.parentId },
-        onEmit: ({ day }) => RegisterMessage.ChangedDate({ id: tx.id, day }),
-      }),
+      isActive(ctx, tx.id, "date")
+        ? InlineDate(h, {
+            key: `date:${tx.id}`,
+            props: { date: tx.date, disabled: !!tx.parentId, autoOpen: true },
+            onEmit: ({ day }) => RegisterMessage.ChangedDate({ id: tx.id, day }),
+          })
+        : h.div.class("contents").children(
+            h.button
+              .attrs({ type: "button", title: formatDayLong(tx.date), "aria-haspopup": "dialog", "aria-expanded": "false" })
+              .disabled(!!tx.parentId)
+              .class("num text-left text-[12px] text-muted")
+              .on("click", activate(tx.id, "date"))
+              .children(formatDayShort(tx.date)),
+          ),
       h.span.class("flex min-w-0 items-center gap-1.5").children(
-        PayeePicker(h, {
-          key: `payee:${tx.id}`,
-          props: {
-            value: payeeValueOf(tx),
-            currentAccountId: tx.accountId,
-            variant: "inline",
-            class: "min-w-0 flex-1",
-            triggerClass: "truncate",
-            placeholder: "—",
-          },
-          onEmit: ({ value }) => RegisterMessage.ChangedPayee({ id: tx.id, payee: value }),
-        }),
+        isActive(ctx, tx.id, "payee")
+          ? PayeePicker(h, {
+              key: `payee:${tx.id}`,
+              props: {
+                value: payeeValueOf(tx),
+                currentAccountId: tx.accountId,
+                variant: "inline",
+                class: "min-w-0 flex-1",
+                triggerClass: "truncate",
+                placeholder: "—",
+                autoOpen: true,
+              },
+              onEmit: ({ value }) => RegisterMessage.ChangedPayee({ id: tx.id, payee: value }),
+            })
+          : DormantPicker(h, {
+              class: "min-w-0 flex-1",
+              triggerClass: "truncate",
+              label: payeeLabel(payeeValueOf(tx)),
+              placeholder: "—",
+              transfer: !!tx.transferAccountId,
+              onPress: activate(tx.id, "payee"),
+            }),
         tx.notes ? h.span.class("truncate text-[12px] text-faint").attr("title", tx.notes).children(tx.notes) : null,
       ),
       tx.isParent
@@ -194,19 +233,27 @@ export const transactionTable = (
             ? h.span.class("text-faint").children("Hors budget")
             : inlineCategory(h, tx, ctx),
       showAccount ? h.span.class("truncate text-muted").attr("title", tx.accountName).children(tx.accountName) : null,
-      InlineEdit(h, {
-        key: `amount:${tx.id}`,
-        props: {
-          value: amountInput(tx.amount),
-          label: "Montant",
-          inputMode: "decimal",
-          disabled: tx.isParent || !!tx.parentId,
-          class: "text-right",
-          inputClass: "num w-full text-right text-[12px]",
-        },
-        onEmit: ({ text }) => RegisterMessage.ChangedAmount({ id: tx.id, text }),
-        slots: { content: Money(h, tx.amount, { sign: "always", colored: !future, class: "text-[12px]" }) },
-      }),
+      isActive(ctx, tx.id, "amount")
+        ? InlineEdit(h, {
+            key: `amount:${tx.id}`,
+            props: {
+              value: amountInput(tx.amount),
+              label: "Montant",
+              inputMode: "decimal",
+              disabled: tx.isParent || !!tx.parentId,
+              class: "text-right",
+              inputClass: "num w-full text-right text-[12px]",
+              autoStart: true,
+            },
+            onEmit: ({ text }) => RegisterMessage.ChangedAmount({ id: tx.id, text }),
+            slots: { content: amount },
+          })
+        : h.button
+            .attrs({ type: "button" })
+            .disabled(tx.isParent || !!tx.parentId)
+            .class("text-right")
+            .on("click", activate(tx.id, "amount"))
+            .children(amount),
       showBalance ? Money(h, tx.balance ?? 0, { class: "text-right text-[12px] text-muted" }) : null,
       h.button
         .attrs({ type: "button", "aria-label": clearedLabel, title: tx.reconciled ? "Rapprochée (verrouillée)" : clearedLabel })
@@ -214,13 +261,11 @@ export const transactionTable = (
         .class("flex h-6 w-6 items-center justify-center")
         .on("click", RegisterMessage.ToggledCleared({ id: tx.id }))
         .children(ClearedMark(h, tx)),
-      Menu(h, {
-        id: `menu:${tx.id}`,
-        overlay: ctx.overlay,
-        onOverlay,
-        trigger: IconButton(h, { label: `Actions ${describe}`, icon: MoreHorizontal, size: "sm", iconSize: 14, class: revealOnHover }),
-        items: rowActions(tx),
-      }),
+      isActive(ctx, tx.id, "menu") || ctx.overlay?.id === menuId
+        ? Menu(h, { id: menuId, overlay: ctx.overlay, onOverlay, trigger: actionsButton, items: rowActions(tx), triggerId: actionsId })
+        : h.div
+            .class("contents")
+            .children(actionsButton.attrs({ "aria-haspopup": "menu", "aria-expanded": "false" }).on("click", activate(tx.id, "menu"))),
     ]
   }
 

@@ -291,6 +291,37 @@ test("plans a one-off schedule and shows it in the register and the account fore
   await expect(page.getByText("Comptes inclus : Compte joint")).toBeVisible()
 })
 
+test("edits an operation's payee, category and amount in place, and opens its actions, from the register", async ({ page }) => {
+  await openJointAccount(page)
+  await page.getByRole("button", { name: "Opération", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Nouvelle opération" })
+  await dialog.getByLabel("Montant").fill("7")
+  await pickInCommand(page, dialog.getByRole("button", { name: "Bénéficiaire" }), "Fleuriste", "Créer « Fleuriste »")
+  await dialog.getByRole("button", { name: "Ajouter" }).click()
+  await waitForToast(page, "Opération ajoutée")
+
+  const row = page.getByTestId("tx-row").filter({ hasText: "Fleuriste" })
+  await pickInCommand(page, row.getByRole("button", { name: "Fleuriste", exact: true }), "Jardinerie", "Créer « Jardinerie »")
+  const renamed = page.getByTestId("tx-row").filter({ hasText: "Jardinerie" })
+  await expect(renamed).toHaveCount(1)
+  await expect(renamed.getByRole("button", { name: "Jardinerie", exact: true })).toBeFocused()
+
+  await pickInCommand(page, renamed.getByRole("button", { name: "À catégoriser", exact: true }), "Courses", /^Courses/)
+  await expect(renamed.getByRole("button", { name: "Courses", exact: true })).toBeVisible()
+
+  await renamed.getByRole("button", { name: "−7,00 €", exact: true }).click()
+  await expect(renamed.getByLabel("Montant")).toBeFocused()
+  await renamed.getByLabel("Montant").fill("-9")
+  await page.keyboard.press("Enter")
+  await expect(renamed.getByRole("button", { name: "−9,00 €", exact: true })).toBeFocused()
+
+  await renamed.hover()
+  await renamed.getByRole("button", { name: /^Actions Jardinerie/ }).click()
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toHaveCount(0)
+})
+
 test("saves the short date typed just before pressing Enter", async ({ page }) => {
   await openJointAccount(page)
   await page.getByRole("button", { name: "Opération", exact: true }).click()

@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppContext } from "#components/app-context"
 import { Calendar } from "#components/dates"
-import { focusRef, focusSelected } from "#components/dom"
+import { FocusSelectOnMount, focusRef, focusSelected } from "#components/dom"
 import { Popover } from "#components/overlays"
 import { Input } from "#components/ui"
 import { formatDayInput, formatDayLong, formatDayShort, monthOf, parseDayInput } from "#domain/dates"
@@ -26,13 +26,18 @@ const Field = Html.ref("InlineDateField", "input")
  */
 export const InlineDate = Html.component({
   name: "InlineDate",
-  props: Schema.Struct({ date: Schema.String, disabled: Schema.Boolean }),
+  props: Schema.Struct({
+    date: Schema.String,
+    disabled: Schema.Boolean,
+    /** Starts open, for a date whose button was already pressed. */
+    autoOpen: Schema.optional(Schema.Boolean),
+  }),
   model: Schema.Struct({ open: Schema.Boolean, text: Schema.String }),
   message: Message,
   events: InlineDateEvents,
   reads: { app: AppContext },
 }).make({
-  init: () => ({ open: false, text: "" }),
+  init: ($) => ($.props.autoOpen ? { open: true, text: formatDayInput($.props.date) } : { open: false, text: "" }),
   update: {
     Opened: ($) => $.evolve({ open: true, text: formatDayInput($.props.date) }).run(focusRef(Field)).run(focusSelected(Field)),
     Closed: ($, { save }) => {
@@ -65,6 +70,7 @@ export const InlineDate = Html.component({
             h.div.class("border-b border-line p-2.5").children(
               Input(h, "num")
                 .ref(Field)
+                .onMount(FocusSelectOnMount({}))
                 .attrs({ "aria-label": "Date", inputmode: "numeric", placeholder: "jj/mm/aaaa" })
                 .value(model.text)
                 .on("input", ({ value }) => Message.Typed({ text: value }))

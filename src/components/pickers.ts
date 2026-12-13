@@ -163,6 +163,38 @@ const trigger = <M, R = never>(h: H<M>, variant: "field" | "inline", className: 
       variant === "field" ? Icon(h, ChevronDown, { size: 14, class: "shrink-0 text-faint" }) : null,
     )
 
+/**
+ * What an inline picker draws until it is pressed, the same as its closed trigger: a list of
+ * rows draws this instead of hundreds of picker components, and mounts the one pressed, open.
+ */
+export const DormantPicker = <M>(
+  h: H<M>,
+  options: {
+    readonly class?: string
+    readonly triggerClass?: string
+    readonly label: string
+    readonly placeholder: string
+    readonly transfer?: boolean
+    readonly onPress: M
+  },
+) =>
+  h.div.class(options.class).children(
+    h.div
+      .class("contents")
+      .children(
+        trigger(
+          h,
+          "inline",
+          options.triggerClass,
+          options.label,
+          options.placeholder,
+          options.transfer ? Icon(h, ArrowLeftRight, { size: 13, class: "shrink-0 text-muted" }) : undefined,
+        )
+          .attrs({ "aria-haspopup": "dialog", "aria-expanded": "false" })
+          .on("click", options.onPress),
+      ),
+  )
+
 const pickerUpdate = <E>(toEvent: (value: unknown) => E) => ({
   ChangedOpen: ($: any, { open }: { open: boolean }) => $.evolve(open ? { open, query: "", active: 0 } : closed),
   TypedQuery: ($: any, { query }: { query: string }) => $.evolve({ query, active: 0 }),
@@ -302,6 +334,7 @@ export const PayeePicker = Html.component({
     /** Offers the other accounts, to turn the operation into a transfer. */
     transfers: Schema.optional(Schema.Boolean),
     ariaLabel: Schema.optional(Schema.String),
+    autoOpen: Schema.optional(Schema.Boolean),
   }),
   model: PickerState,
   message: PickerMessage,
@@ -311,7 +344,7 @@ export const PayeePicker = Html.component({
     accounts: { query: GetAccounts, args: () => ({}) },
   },
 }).make({
-  init: () => closed,
+  init: ($) => ({ ...closed, open: $.props.autoOpen ?? false }),
   update: pickerUpdate((value) => PayeePickerEvents.Changed({ value: value as PayeeValue })) as never,
   view: (h, model) => {
     const props = h.props

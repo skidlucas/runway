@@ -240,12 +240,23 @@ export const Menu = <M, B extends View.PartTarget<"button">>(
     readonly trigger: B
     readonly items: ReadonlyArray<MenuEntry<M>>
     readonly align?: "start" | "end"
+    /**
+     * The `id` given to the trigger, for a menu that is open as it mounts: no press on its trigger
+     * then tells the kit where to put the focus back when the menu closes.
+     */
+    readonly triggerId?: string
   },
 ) => {
   const open = options.overlay?.id === options.id
   return KitMenu(h, {
     key: options.id,
-    props: { open, items: open ? valued(options.items) : [], align: options.align ?? "end", sideOffset: 6 },
+    props: {
+      open,
+      items: open ? valued(options.items) : [],
+      align: options.align ?? "end",
+      sideOffset: 6,
+      ...(options.triggerId ? { triggerId: options.triggerId } : {}),
+    },
     onEmit: {
       RequestedOpen: () => options.onOverlay(opened(options.id)),
       RequestedClose: () => options.onOverlay(null),

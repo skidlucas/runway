@@ -15,7 +15,7 @@ import {
 } from "#domain/dates"
 import type { Day, Month } from "#domain/dates"
 import { AppContext } from "./app-context.ts"
-import { focusRef, focusSelected } from "./dom.ts"
+import { FocusSelectOnMount, focusRef, focusSelected } from "./dom.ts"
 import { CalendarDays, ChevronLeft, ChevronRight } from "./icons.ts"
 import { Popover } from "./overlays.ts"
 import { Button, cx, Icon, IconButton, Input, keepNativeMenu } from "./ui.ts"
@@ -287,13 +287,15 @@ export const InlineEdit = Html.component({
     class: Schema.optional(Schema.String),
     inputClass: Schema.optional(Schema.String),
     inputMode: Schema.optional(Schema.String),
+    /** Starts as the field, for a value whose button was already pressed. */
+    autoStart: Schema.optional(Schema.Boolean),
   }),
   model: Schema.Struct({ editing: Schema.Boolean, text: Schema.String }),
   message: InlineEditMessage,
   events: InlineEditEvents,
   slots: ["content"],
 }).make({
-  init: () => ({ editing: false, text: "" }),
+  init: ($) => ($.props.autoStart ? { editing: true, text: $.props.value } : { editing: false, text: "" }),
   update: {
     Started: ($) => $.evolve({ editing: true, text: $.props.value }).run(focusRef(InlineField)).run(focusSelected(InlineField)),
     Typed: ($, { text }) => $.evolve({ text }),
@@ -314,6 +316,7 @@ export const InlineEdit = Html.component({
         .attrs({ "aria-label": props.label, ...(props.inputMode ? { inputmode: props.inputMode } : {}) })
         .value(model.text)
         .class("h-7 min-w-0 rounded-[6px] border border-accent-line bg-bg px-2 outline-none", props.inputClass)
+        .onMount(FocusSelectOnMount({}))
         .on("input", ({ value }) => InlineEditMessage.Typed({ text: value }))
         .on("contextmenu", keepNativeMenu)
         .on("blur", InlineEditMessage.Finished({ commit: true, refocus: false }))

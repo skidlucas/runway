@@ -21,6 +21,14 @@ export const focusRef = <N extends HTMLElement>(ref: Renderer.Ref<N>) => HtmlCom
 export const focusSelected = <N extends HTMLInputElement | HTMLTextAreaElement>(ref: Renderer.Ref<N>) =>
   HtmlCommand.select(ref, () => Component.noop)
 
+/** Focuses its field and selects its text once, when it appears already open for editing. */
+export const FocusSelectOnMount = Mount.make("components/FocusSelectOnMount", {}, (node: HTMLInputElement) =>
+  Effect.sync(() => {
+    node.focus()
+    node.select()
+  }).pipe(Effect.andThen(Effect.never)),
+)
+
 /** Scrolls its element to the middle of its scrolling box once, when it appears. */
 export const CenterOnMount = Mount.make("components/CenterOnMount", {}, (node: HTMLElement) =>
   Effect.sync(() => node.scrollIntoView({ block: "center" })).pipe(Effect.andThen(Effect.never)),

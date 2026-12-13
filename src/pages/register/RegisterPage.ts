@@ -38,7 +38,7 @@ import { AppNavigation } from "#navigation"
 import { accountSummary, mobileAccountSummary } from "./account-summary.ts"
 import { CONFIDENT, ruleCandidate } from "./actions.ts"
 import { interleave, isFiltered, scheduledFilterOf, txFilterOf } from "./filter.ts"
-import { RegisterDialog, RegisterMessage, SearchField, Suggestion, Swipe } from "./messages.ts"
+import { ActiveCell, RegisterDialog, RegisterMessage, SearchField, Suggestion, Swipe } from "./messages.ts"
 import { mobileList, swipeWidth } from "./mobile-list.ts"
 import { type Line, type RowContext, transactionTable } from "./transaction-table.ts"
 
@@ -56,6 +56,7 @@ const RegisterModel = Schema.Struct({
   /** Split operations whose lines are shown. */
   expanded: Schema.Array(Schema.String),
   overlay: Overlay,
+  cell: ActiveCell,
   dialog: RegisterDialog,
   suggestions: Schema.Array(Suggestion),
   /** How many groups of accepted suggestions still wait for the server. */
@@ -130,6 +131,7 @@ export const RegisterPage = Html.component({
     selected: [],
     expanded: [],
     overlay: null,
+    cell: null,
     dialog: null,
     suggestions: [],
     accepting: 0,
@@ -154,6 +156,9 @@ export const RegisterPage = Html.component({
     ToggledExpanded: ($, { id }) =>
       $.evolve({ expanded: $.model.expanded.includes(id) ? $.model.expanded.filter((e) => e !== id) : [...$.model.expanded, id] }),
     ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
+    // The row's actions button opens its menu as it mounts it; it stays mounted once closed, so
+    // that the focus goes back to it.
+    ActivatedCell: ($, { cell }) => $.evolve(cell?.field === "menu" ? { cell, overlay: { id: `menu:${cell.id}`, sub: null } } : { cell }),
     OpenedDialog: ($, { dialog }) => $.evolve({ dialog, overlay: null, swipe: null }),
     ClosedDialog: ($) => $.evolve({ dialog: null }),
     Scrolled: ($, { last, atEnd }) => {
@@ -369,6 +374,7 @@ export const RegisterPage = Html.component({
     const ctx: RowContext = {
       today,
       overlay: m.overlay,
+      cell: m.cell,
       suggestions,
       categoryName: (id) => names.get(id),
       accountName: (id) => accounts.find((a) => a.id === id)?.name ?? "",
