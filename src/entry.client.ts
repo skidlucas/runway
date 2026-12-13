@@ -1,9 +1,11 @@
+import { currentPage } from "./page-preload.ts"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import { RpcSerialization } from "effect/rpc"
 import { Router } from "effect/ui"
 import { BrowserRouter, HtmlHydrate } from "effect/ui/html"
 import { App } from "./App.ts"
+import { preloadPages } from "./pages/Pages.ts"
 import { DEFAULT_TIME_ZONE, todayIn } from "./domain/dates.ts"
 import { AppRoute } from "./routes.ts"
 
@@ -30,11 +32,15 @@ const Main = Layer.effectDiscard(
       mobile: /Mobi|Android|iPhone/i.test(navigator.userAgent),
       today: todayIn(DEFAULT_TIME_ZONE),
     }))
+    yield* Effect.promise(() => currentPage)
     const root = yield* HtmlHydrate.hydrateEffect(App, props, document.getElementById("app")!, state)
     yield* root.adopted
     // End-to-end tests wait for this flag: a click landing before the page adopted its server
     // markup is lost.
     document.documentElement.dataset.hydrated = "true"
+    // The other pages load a second later, once this one's own requests are done.
+    const whenIdle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 0))
+    setTimeout(() => whenIdle(() => void preloadPages()), 1000)
   }),
 ).pipe(Layer.provide([BrowserRouter.layer({ routes: AppRoute }), SignedInHttpClient, RpcSerialization.layerJson]))
 

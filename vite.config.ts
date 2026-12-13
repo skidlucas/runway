@@ -1,9 +1,23 @@
+import { readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import tailwindcss from "@tailwindcss/vite"
 import { plugin as effectUi } from "effect/ui/html/HtmlServerVite"
 import { defineConfig } from "vite"
 
 export default defineConfig({
-  build: { outDir: "dist/client" },
+  build: {
+    outDir: "dist/client",
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "effect", test: /node_modules\/effect\/dist\/(?!ui\/)/, priority: 3 },
+            { name: "charts", test: /node_modules\/(@tanstack\/charts|d3-[a-z]+|internmap)\//, priority: 1 },
+          ],
+        },
+      },
+    },
+  },
   optimizeDeps: {
     // Dev only. The pages are rendered by the worker, so the browser's first imports are what
     // vite discovers: each one waits for a new optimizer run that waits for those same requests to
@@ -34,5 +48,44 @@ export default defineConfig({
     // refuses with a permanent 504, though its cache is up to date.
     ignoreOutdatedRequests: true,
   },
-  plugins: [tailwindcss(), effectUi({ entry: "/src/entry.server.ts", serverOutDir: "dist/server" })],
+  plugins: [
+    {
+      // Dev only. Alchemy transforms the client entry while the optimizer is still starting, so the
+      // entry's imports carry a provisional `?v=` that the optimizer replaces once its deps are ready.
+      // A page imported later then gets the new one: a second copy of Effect, whose elements the
+      // first copy's renderer rejects. Transforms wait for the optimizer's deps instead.
+      name: "wait-for-deps-optimizer",
+      apply: "serve",
+      enforce: "pre",
+      applyToEnvironment: (environment) => environment.name === "client",
+      async transform() {
+        const optimizer = "depsOptimizer" in this.environment ? this.environment.depsOptimizer : undefined
+        if (optimizer === undefined) return
+        const pending = () =>
+          optimizer.initState !== "initialized" || Object.values(optimizer.metadata.discovered).some((dep) => dep.processing !== undefined)
+        while (pending()) await new Promise((resolve) => setTimeout(resolve, 10))
+      },
+    },
+    {
+      name: "compile-hints",
+      enforce: "post",
+      applyToEnvironment: (environment) => environment.name === "client",
+      writeBundle(options, bundle) {
+        const atLoad = new Set<string>()
+        const visit = (fileName: string) => {
+          const chunk = bundle[fileName]
+          if (atLoad.has(fileName) || chunk?.type !== "chunk") return
+          atLoad.add(fileName)
+          chunk.imports.forEach(visit)
+        }
+        for (const chunk of Object.values(bundle)) if (chunk.type === "chunk" && chunk.isEntry) visit(chunk.fileName)
+        for (const fileName of atLoad) {
+          const file = join(options.dir ?? "", fileName)
+          writeFileSync(file, `//# allFunctionsCalledOnLoad\n${readFileSync(file, "utf8")}`)
+        }
+      },
+    },
+    tailwindcss(),
+    effectUi({ entry: "/src/entry.server.ts", serverOutDir: "dist/server" }),
+  ],
 })
