@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { type BudgetCell, type BudgetInputs, computeBudget, computeBudgetMonth } from "~/domain/budget-engine"
+import { type BudgetCell, type BudgetInputs, computeBudget, computeBudgetMonth } from "#domain/budget-engine"
 
 const categories = [
   { id: "income", isIncome: true },

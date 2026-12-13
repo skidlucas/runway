@@ -1,5 +1,5 @@
-import { compareIso, type Day } from "~/domain/dates"
-import type { DuplicateProbe, ImportOptions, ImportResult, ImportRow } from "~/server/services/import-export"
+import { compareIso, type Day } from "#domain/dates"
+import type { DuplicateProbe, ImportOptions, ImportResult, ImportRow } from "#server/services/import-export"
 import { type BundleStructure, type BundleTransaction, fileOrderStamps, type IdMaps, type ImportBundle } from "./import-bundle"
 import type { ParsedBankFile } from "./importers/bank"
 

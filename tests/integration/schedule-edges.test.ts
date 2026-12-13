@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { Accounts } from "~/server/services/accounts"
-import { Schedules, type ScheduleInput } from "~/server/services/schedules"
-import { Transactions } from "~/server/services/transactions"
+import { Accounts } from "#server/services/accounts"
+import { Schedules, type ScheduleInput } from "#server/services/schedules"
+import { Transactions } from "#server/services/transactions"
 import { createHarness, type Harness } from "./harness"
 
 // Today is 2026-10-04 in every test of this file.

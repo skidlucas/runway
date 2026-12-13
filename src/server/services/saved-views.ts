@@ -1,4 +1,4 @@
-import type { InsightTargetKind } from "~/domain/insights"
+import type { InsightTargetKind } from "#domain/insights"
 import type { InsightViewConfig } from "../db/schema"
 
 /**

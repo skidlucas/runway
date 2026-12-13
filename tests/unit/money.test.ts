@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { amountInput, formatCompact, formatMoney, formatPercent, parseAmount, parseAmountChange } from "~/domain/money"
+import { amountInput, formatCompact, formatMoney, formatPercent, parseAmount, parseAmountChange } from "#domain/money"
 
 const nbsp = (s: string) => s.replace(/ /g, " ").replace(/ €/g, " €")
 

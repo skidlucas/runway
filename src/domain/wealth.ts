@@ -168,11 +168,11 @@ export type LoanTerms = {
   /** Due date of the first installment, as printed on the bank's schedule; the others fall on the same day of the following months. */
   readonly firstPaymentDate: Day
   /** Installments that differ from the computed ones: a deferral, a modulation, an early repayment. */
-  readonly overrides?: ReadonlyArray<LoanOverride>
+  readonly overrides?: ReadonlyArray<LoanOverride> | undefined
   /** New constant payments, typically set by the bank after a deferral. */
-  readonly steps?: ReadonlyArray<LoanStep>
+  readonly steps?: ReadonlyArray<LoanStep> | undefined
   /** Monthly insurance, shown beside the installments: it repays no capital. */
-  readonly insurance?: number
+  readonly insurance?: number | undefined
 }
 
 const annuity = (capital: number, monthlyRate: number, months: number) =>
@@ -283,7 +283,7 @@ export const loanEndMonth = (terms: LoanTerms): Month => {
  * A change to one installment: a payment for it alone, a new constant payment from it onward
  * (`onward`, an amount only), or null to go back to the computed one.
  */
-export type LoanPaymentChange = { readonly installment: number; readonly payment: LoanPayment | null; readonly onward?: boolean }
+export type LoanPaymentChange = { readonly installment: number; readonly payment: LoanPayment | null; readonly onward?: boolean | undefined }
 
 const byInstallment = <P>(entries: Map<number, P>) =>
   [...entries].sort(([a], [b]) => a - b).map(([installment, payment]) => ({ installment, payment }))

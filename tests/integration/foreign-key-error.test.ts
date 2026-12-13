@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { Db } from "~/server/db/client"
-import { userMessageOf } from "~/server/errors"
+import { Db } from "#server/db/client"
+import { userMessageOf } from "#server/errors"
 import { createHarness, type Harness } from "./harness"
 
 describe("A write pointing at a deleted row", () => {

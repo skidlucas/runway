@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { Accounts } from "~/server/services/accounts"
-import { Categories } from "~/server/services/categories"
-import { Transactions } from "~/server/services/transactions"
+import { Accounts } from "#server/services/accounts"
+import { Categories } from "#server/services/categories"
+import { Transactions } from "#server/services/transactions"
 import { createHarness, type Harness } from "./harness"
 
 describe("Reconciliation", () => {

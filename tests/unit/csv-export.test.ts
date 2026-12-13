@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { csvNumber, csvText } from "~/lib/csv-export"
+import { csvNumber, csvText } from "#lib/csv-export"
 
 describe("CSV export cells", () => {
   it("keeps text that a spreadsheet would run as a formula as text", () => {

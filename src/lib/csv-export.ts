@@ -1,4 +1,4 @@
-import { amountInput } from "~/domain/money"
+import { amountInput } from "#domain/money"
 import type { ExportData } from "./export"
 
 const quote = (s: string) => (/[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)

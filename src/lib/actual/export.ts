@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from "fflate"
 import type { SqlJsStatic } from "sql.js"
-import type { RuleCondition } from "~/domain/rules"
-import type { ExportMeta, ExportTransaction } from "~/server/services/import-export"
+import type { RuleCondition } from "#domain/rules"
+import type { ExportMeta, ExportTransaction } from "#server/services/import-export"
 
 // Writes Runway data into a copy of an empty Actual database (public/actual-template.sqlite,
 // produced by scripts/make-actual-template.mjs) and zips it with metadata.json: the same

@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
-import { clientKey, LoginGuard } from "~/server/services/login-guard"
+import { clientKey, LoginGuard } from "#server/services/login-guard"
 import { createHarness, type Harness } from "./harness"
 
 const MINUTES_15 = 15 * 60 * 1000

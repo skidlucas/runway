@@ -1,13 +1,13 @@
 import { and, asc, eq, lte } from "drizzle-orm"
 import { Context, Effect, Layer, Option, Result, Schema } from "effect"
-import { addDays, addMonths, compareIso, type Day, diffDays, firstDay, isDay, monthOf } from "~/domain/dates"
-import { describeRecurrence, nextOnOrAfter, occurrencesBetween, type Recurrence, sameRecurrence } from "~/domain/recurrence"
-import { type Remaining, remainingOccurrences } from "~/domain/planned"
-import { detectRecurring, type HistoryTransaction, MIN_OCCURRENCES, type RecurringCandidate } from "~/domain/recurring-detection"
+import { addDays, addMonths, compareIso, type Day, diffDays, firstDay, isDay, monthOf } from "#domain/dates"
+import { describeRecurrence, nextOnOrAfter, occurrencesBetween, type Recurrence, sameRecurrence } from "#domain/recurrence"
+import { type Remaining, remainingOccurrences } from "#domain/planned"
+import { detectRecurring, type HistoryTransaction, MIN_OCCURRENCES, type RecurringCandidate } from "#domain/recurring-detection"
 import { chunkRows, Db, type DbError, newId } from "../db/client"
 import { schedules } from "../db/schema"
 import { Invalid, NotFound } from "../errors"
-import { Recurrence as RecurrenceSchema } from "../schemas"
+import { Recurrence as RecurrenceSchema } from "#domain/inputs"
 import { Settings } from "./settings"
 import { type NewTxRow, transactionInsertStatements, type TxPayeeInput, Transactions } from "./transactions"
 
@@ -45,15 +45,15 @@ export type ScheduleDto = {
 }
 
 export type ScheduleInput = {
-  name?: string | null
+  name?: string | null | undefined
   payee: TxPayeeInput
   accountId: string
   categoryId: string | null
   amount: number
-  notes?: string | null
+  notes?: string | null | undefined
   recurrence: Recurrence
   startDate: string
-  endDate?: string | null
+  endDate?: string | null | undefined
   autoPost: boolean
 }
 

@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect"
-import { DashboardWidget, InsightQuery, RuleAction, RuleCondition, ValuationSource } from "../schemas"
+import { DashboardWidget, InsightQuery, RuleAction, RuleCondition, ValuationSource } from "#domain/inputs"
 import type { DashboardWidget as Widget, InsightViewConfig, ValuationSource as Source } from "./schema"
 
 // Drizzle parses JSON columns but trusts their shape. A value that no longer fits its schema

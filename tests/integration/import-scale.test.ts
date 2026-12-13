@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import type { BundleStructure } from "~/lib/import-bundle"
-import { Categories } from "~/server/services/categories"
-import { ImportExport, type ImportRow } from "~/server/services/import-export"
-import { Rules } from "~/server/services/rules"
-import { Schedules } from "~/server/services/schedules"
+import type { BundleStructure } from "#lib/import-bundle"
+import { Categories } from "#server/services/categories"
+import { ImportExport, type ImportRow } from "#server/services/import-export"
+import { Rules } from "#server/services/rules"
+import { Schedules } from "#server/services/schedules"
 import { createHarness, type Harness, timeBudget } from "./harness"
 
 // Sizes of a long-lived Actual budget: D1 refuses statements with more than 100 bound

@@ -1,5 +1,5 @@
 import * as Alchemy from "alchemy"
-import * as Cloudflare from "alchemy/Cloudflare"
+import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as RemovalPolicy from "alchemy/RemovalPolicy"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
@@ -57,7 +57,7 @@ const optionalEnv = Effect.gen(function* () {
 // Without a domain, production is served on the Worker's workers.dev address.
 const prodDomain = Config.option(Config.String("RUNWAY_DOMAIN")).pipe(Effect.map(Option.getOrUndefined), Effect.orDie)
 
-export class Website extends Cloudflare.Website.Vite<Website>()(
+export class Website extends Cloudflare.Website.EffectUI<Website>()(
   "Website",
   Effect.gen(function* () {
     const { stage } = yield* Alchemy.Stack
@@ -65,7 +65,7 @@ export class Website extends Cloudflare.Website.Vite<Website>()(
     const domain = prod ? yield* prodDomain : undefined
     return {
       name: prod ? "runway" : `runway-${stage}`,
-      domain,
+      ...(domain === undefined ? {} : { domain }),
       workersDev: domain === undefined,
       // Runs the Worker next to D1: pages chain several queries, each paying the distance to the database.
       placement: { mode: "smart" },

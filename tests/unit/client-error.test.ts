@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { clientError, Invalid, NotFound, toClientError, UNEXPECTED_ERROR } from "~/server/errors"
+import { clientError, Invalid, NotFound, toClientError, UNEXPECTED_ERROR } from "#server/errors"
 
 const keys = (error: Error) => Object.keys(Object.getOwnPropertyDescriptors(error))
 

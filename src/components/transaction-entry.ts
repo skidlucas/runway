@@ -1,0 +1,464 @@
+import { Effect, Schema } from "effect"
+import { Command, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
+import { CreateTransaction, ReadReceipt } from "#data/commands"
+import { GetAccounts, GetAiStatus, GetBudgetMonth, GetPayeeNames } from "#data/queries"
+import { formatDayRelative, monthOf } from "#domain/dates"
+import { ReceiptFile } from "#domain/inputs"
+import { amountInput, formatMoney, parseAmount } from "#domain/money"
+import { matchPayee } from "#domain/payee-match"
+import { dto } from "#domain/rpc"
+import { prepareReceiptFile, RECEIPT_ACCEPT } from "#lib/receipt-file"
+import type { ReceiptDraft } from "#server/services/receipts"
+import { AppContext } from "./app-context.ts"
+import { DateInput } from "./dates.ts"
+import { Camera, Delete } from "./icons.ts"
+import { Dialog, Overlay, Sheet } from "./overlays.ts"
+import { AccountSelect, CategoryPicker, dataOf, PayeePicker, PayeeValue } from "./pickers.ts"
+import { toast, toastThen } from "./toast.ts"
+import { ClearedMark, payeeInputOf, recordedMessage } from "./transactions.ts"
+import { Button, ChipButton, DropZone, Field, Icon, Input, Segmented, Spinner, Switch, touchHitArea } from "./ui.ts"
+
+const Kind = Schema.Literals(["expense", "income"])
+
+const Message = UiSchema.TaggedEnum({
+  PickedKind: { kind: Kind },
+  TypedAmount: { amount: Schema.String },
+  PressedKey: { key: Schema.String },
+  PickedPayee: { payee: PayeeValue },
+  PickedCategory: { categoryId: Schema.NullOr(Schema.String) },
+  PickedAccount: { accountId: Schema.String },
+  PickedDate: { date: Schema.String },
+  TypedNotes: { notes: Schema.String },
+  ToggledCleared: { cleared: Schema.Boolean },
+  ChangedOverlay: { overlay: Overlay },
+  DraggedOver: { over: Schema.Boolean },
+  GotFile: { file: Schema.instanceOf(File) },
+  Prepared: { file: ReceiptFile },
+  FailedReading: { message: Schema.NullOr(Schema.String) },
+  FailedSaving: {},
+  Read: { reading: dto<ReceiptDraft>() },
+  Submitted: {},
+  Created: { message: Schema.String },
+  Closing: {},
+  Cancelled: {},
+})
+type Message = typeof Message.Type
+
+/** Shrinks an image or reads a PDF in the browser, before the server reads what it shows. */
+const PrepareReceipt = Command.make("PrepareReceipt", { args: { file: Schema.instanceOf(File) }, mode: "switch" }, ({ file }) =>
+  Effect.tryPromise(() => prepareReceiptFile(file)).pipe(
+    Effect.match({
+      onSuccess: (prepared) => Message.Prepared({ file: prepared }),
+      onFailure: ({ cause }) => Message.FailedReading({ message: cause instanceof Error ? cause.message : "Fichier illisible" }),
+    }),
+  ),
+)
+
+const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "⌫"] as const
+
+/** The amount typed on the phone keypad: one comma, two decimals at most. */
+const pressKey = (amount: string, key: string) => {
+  if (key === "⌫") return amount.slice(0, -1)
+  if (key === ",") return amount.includes(",") ? amount : (amount || "0") + ","
+  const decimals = amount.split(",")[1]
+  if (decimals !== undefined && decimals.length >= 2) return amount
+  return amount === "0" ? key : amount + key
+}
+
+const defaultAccount = (accounts: ReadonlyArray<{ readonly id: string; readonly closed: boolean; readonly offBudget: boolean }>) =>
+  (accounts.find((a) => !a.closed && !a.offBudget) ?? accounts[0])?.id ?? ""
+
+type PayeeName = { readonly id: string; readonly name: string; readonly transferAccountId: string | null; readonly lastCategoryId: string | null }
+
+/** A known payee brings the category last used with it, unless one was chosen; a transfer has none. */
+const withPayee = <T extends { readonly categoryId: string | null; readonly categoryTouched: boolean }>(
+  model: T,
+  payee: PayeeValue,
+  payees: ReadonlyArray<PayeeName>,
+): Partial<{ payee: PayeeValue; categoryId: string | null }> => {
+  if (payee.kind === "transfer") return { payee, categoryId: null }
+  const known = !model.categoryTouched && payee.kind === "id" ? payees.find((p) => p.id === payee.id)?.lastCategoryId : undefined
+  return known ? { payee, categoryId: known } : { payee }
+}
+
+/** The form that adds an operation, from the + button, the N shortcut or a page. */
+export const TransactionEntry = Html.component({
+  name: "TransactionEntry",
+  props: Schema.Struct({ accountId: Schema.optional(Schema.String), categoryId: Schema.optional(Schema.String) }),
+  model: Schema.Struct({
+    kind: Kind,
+    /** As typed, such as "42,18". */
+    amount: Schema.String,
+    payee: PayeeValue,
+    categoryId: Schema.NullOr(Schema.String),
+    /** Once a category is chosen, picking a payee no longer replaces it. */
+    categoryTouched: Schema.Boolean,
+    /** Empty for the first open budget account, known once the accounts load. */
+    accountId: Schema.String,
+    /** Null for today, which only the update and the view can read. */
+    date: Schema.NullOr(Schema.String),
+    notes: Schema.String,
+    cleared: Schema.Boolean,
+    overlay: Overlay,
+    over: Schema.Boolean,
+    /** From a dropped file until the form is filled from it, or the reading fails. */
+    reading: Schema.Boolean,
+    saving: Schema.Boolean,
+  }),
+  message: Message,
+  events: UiSchema.TaggedEnum({ Closed: {} }),
+  reads: { app: AppContext },
+  queries: {
+    accounts: { query: GetAccounts, args: () => ({}) },
+    payees: { query: GetPayeeNames, args: () => ({}) },
+    budget: { query: GetBudgetMonth, args: ($) => ({ month: monthOf($.model.date ?? $.reads.app.today) }) },
+    ai: { query: GetAiStatus, args: () => ({}) },
+  },
+}).make({
+  init: ($) => ({
+    kind: "expense",
+    amount: "",
+    payee: { kind: "none" },
+    categoryId: $.props.categoryId ?? null,
+    categoryTouched: $.props.categoryId !== undefined,
+    accountId: $.props.accountId ?? "",
+    date: null,
+    notes: "",
+    cleared: false,
+    overlay: null,
+    over: false,
+    reading: false,
+    saving: false,
+  }),
+  update: {
+    PickedKind: ($, { kind }) => $.evolve({ kind }),
+    TypedAmount: ($, { amount }) => $.evolve({ amount }),
+    PressedKey: ($, { key }) => $.evolve({ amount: pressKey($.model.amount, key) }),
+    PickedPayee: ($, { payee }) => $.evolve(withPayee($.model, payee, dataOf($.queries.payees) ?? [])),
+    PickedCategory: ($, { categoryId }) => $.evolve({ categoryId, categoryTouched: true }),
+    PickedAccount: ($, { accountId }) => $.evolve({ accountId }),
+    PickedDate: ($, { date }) => $.evolve({ date }),
+    TypedNotes: ($, { notes }) => $.evolve({ notes }),
+    ToggledCleared: ($, { cleared }) => $.evolve({ cleared }),
+    ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
+    DraggedOver: ($, { over }) => $.evolve({ over }),
+    GotFile: ($, { file }) => {
+      const available = dataOf($.queries.ai)?.analysis === true
+      if (!available || $.model.reading) return $.evolve({ over: false })
+      return $.evolve({ over: false, reading: true }).run(PrepareReceipt.make({ file }))
+    },
+    // The server already reports its own failures.
+    Prepared: ($, { file }) =>
+      $.run(
+        ReadReceipt.make({ file, today: $.reads.app.today }).pipe(
+          Command.match({ onSuccess: (reading) => Message.Read({ reading }), onFailure: () => Message.FailedReading({ message: null }) }),
+        ),
+      ),
+    FailedReading: ($, { message }) => {
+      const next = $.evolve({ reading: false })
+      return message === null ? next : next.run(toast(message, "error"))
+    },
+    // Fields the document did not show keep what the form already holds.
+    Read: ($, { reading }) => {
+      const payees = dataOf($.queries.payees) ?? []
+      const known = reading.payee === null ? null : matchPayee(reading.payee, payees)
+      const payee: PayeeValue | null =
+        reading.payee === null ? null : known ? { kind: "id", id: known.id, name: known.name } : { kind: "name", name: reading.payee }
+      const next = $.evolve({
+        reading: false,
+        kind: reading.kind,
+        amount: reading.amount === null ? $.model.amount : amountInput(reading.amount),
+        date: reading.date ?? $.model.date,
+        notes: reading.notes ?? $.model.notes,
+        ...(payee ? withPayee($.model, payee, payees) : {}),
+      })
+      return reading.foreign && reading.foreign.rate === null
+        ? next.run(toast(`Taux ${reading.foreign.currency} → EUR indisponible : saisis le montant en euros`, "error"))
+        : next
+    },
+    Submitted: ($) => {
+      const m = $.model
+      const accountId = m.accountId || defaultAccount(dataOf($.queries.accounts) ?? [])
+      const signed = signedOf(m.kind, m.amount)
+      const date = m.date ?? $.reads.app.today
+      if (signed === null || signed === 0 || accountId === "" || date === "" || m.saving) return $.model
+      return $.evolve({ saving: true }).run(
+        CreateTransaction.make({
+          accountId,
+          date,
+          amount: signed,
+          payee: payeeInputOf(m.payee),
+          categoryId: m.categoryId,
+          notes: m.notes.trim() || null,
+          cleared: m.cleared,
+        }).pipe(
+          Command.match({
+            onSuccess: (recorded) => Message.Created({ message: recordedMessage(recorded, "Opération ajoutée") }),
+            onFailure: () => Message.FailedSaving(),
+          }),
+        ),
+      )
+    },
+    FailedSaving: ($) => $.evolve({ saving: false }),
+    Created: ($, { message }) => $.run(toastThen(message, Message.Closing())),
+    Closing: ($) => $.emit({ _tag: "Closed" }),
+    Cancelled: ($) => $.emit({ _tag: "Closed" }),
+  },
+  view: (h, m) => {
+    const { today, mobile } = h.reads.app
+    const accounts = dataOf(h.queries.accounts) ?? []
+    const accountId = m.accountId || defaultAccount(accounts)
+    const date = m.date ?? today
+    const signed = signedOf(m.kind, m.amount)
+    const available: Record<string, number> = {}
+    for (const g of dataOf(h.queries.budget)?.groups ?? []) for (const c of g.categories) available[c.id] = c.available
+    const remaining = m.categoryId !== null && m.categoryId in available ? (available[m.categoryId] ?? 0) + (signed ?? 0) : null
+    // Dated after today, the entry is saved as a one-off schedule.
+    const future = date > today
+    const canSubmit = signed !== null && signed !== 0 && accountId !== "" && date !== ""
+    const pending = m.saving
+    const reading = m.reading
+    const readable = dataOf(h.queries.ai)?.analysis === true
+    const onOverlay = (overlay: Overlay) => Message.ChangedOverlay({ overlay })
+    const kindPicker = (cls: string) =>
+      Segmented(h, {
+        key: "kind",
+        value: m.kind,
+        onChange: (kind) => Message.PickedKind({ kind }),
+        options: [
+          { value: "expense", label: "Dépense" },
+          { value: "income", label: "Revenu" },
+        ],
+        class: cls,
+      })
+    const payeePicker = (inline: boolean) =>
+      PayeePicker(h, {
+        key: "payee",
+        props: {
+          value: m.payee,
+          ...(accountId ? { currentAccountId: accountId } : {}),
+          ...(inline ? { variant: "inline", class: "min-w-0 flex-1", triggerClass: "justify-end text-right font-medium", placeholder: "Choisir" } : {}),
+        },
+        onEmit: ({ value }) => Message.PickedPayee({ payee: value }),
+      })
+    const categoryPicker = (inline: boolean) =>
+      CategoryPicker(h, {
+        key: "category",
+        props: {
+          value: m.categoryId,
+          available,
+          ...(inline ? { variant: "inline", class: "min-w-0", triggerClass: "justify-end text-right font-medium", placeholder: "Choisir" } : {}),
+        },
+        onEmit: ({ value }) => Message.PickedCategory({ categoryId: value }),
+      })
+    const remainingTone = remaining !== null && remaining < 0 ? "text-negative" : "text-positive"
+
+    if (mobile) {
+      const chips = !future || readable
+      const row = "flex items-center justify-between gap-3 border-b border-line px-3.5 py-[11px]"
+      return Sheet(h, {
+        open: true,
+        onClose: Message.Cancelled(),
+        title: "Nouvelle opération",
+        children: h.div.class("flex h-full flex-col pt-[env(safe-area-inset-top)]").children(
+          h.div.class("flex items-center justify-between px-5 pb-3 pt-4").children(
+            h.button.attr("type", "button").class("text-muted", touchHitArea).on("click", Message.Cancelled()).children("Annuler"),
+            h.span.class("font-semibold").children(future ? "Nouvelle échéance" : "Nouvelle opération"),
+            h.button
+              .attr("type", "button")
+              .class("font-semibold", touchHitArea, canSubmit ? "text-accent" : "text-ghost")
+              .disabled(!canSubmit || pending)
+              .on("click", Message.Submitted())
+              .children(pending ? Spinner(h) : "OK"),
+          ),
+          kindPicker("mx-5"),
+          chips
+            ? h.div.class("mx-5 mt-2 flex justify-center gap-2").children(
+                future
+                  ? null
+                  : (() => {
+                      const chip = ChipButton(h, { class: m.cleared ? "border-positive text-positive" : "" })
+                      return chip.button
+                        .attr("aria-pressed", m.cleared ? "true" : "false")
+                        .on("click", Message.ToggledCleared({ cleared: !m.cleared }))
+                        .children(ClearedMark(h, { cleared: m.cleared, reconciled: false }), m.cleared ? "Pointée" : "Non pointée")
+                    })(),
+                readable
+                  ? // A label opens its file input itself, which a phone allows from a tap.
+                    h.label
+                      .class(
+                        "flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] border border-line-control bg-subtle px-2.5 text-[13px]",
+                        reading && "pointer-events-none opacity-60",
+                      )
+                      .children(
+                        reading ? Spinner(h) : Icon(h, Camera, { size: 14, class: "text-muted" }),
+                        reading ? "Lecture du document…" : "Depuis une photo",
+                        h.input
+                          .attrs({ type: "file", accept: RECEIPT_ACCEPT })
+                          .class("hidden")
+                          .on("change", ({ files }) => (files[0] ? Message.GotFile({ file: files[0] }) : undefined)),
+                      )
+                  : null,
+              )
+            : null,
+          // Every row above the keypad counts: on a phone browser the keypad's last row is the first to fall off screen.
+          h.div
+            .attr("aria-live", "polite")
+            .class("num px-5 pb-4 text-center text-[52px] font-medium leading-[1.15] tracking-[-0.03em]", chips ? "pt-3" : "pt-8")
+            .children(m.amount || "0", h.span.class("text-faint").children(" €")),
+          h.div.class("mx-5 flex flex-col rounded-[10px] border border-line").children(
+            h.div.class(row).children(h.span.class("text-muted").children("Bénéficiaire"), payeePicker(true)),
+            h.div.class(row).children(
+              h.span.class("text-muted").children("Catégorie"),
+              h.span.class("flex min-w-0 flex-1 items-center justify-end gap-2").children(
+                categoryPicker(true),
+                remaining !== null ? h.span.class("num shrink-0 text-[12px]", remainingTone).children(`${formatMoney(remaining)} dispo`) : null,
+              ),
+            ),
+            h.div.class(row).children(
+              h.span.class("text-muted").children("Compte"),
+              AccountSelect(h, {
+                id: "account",
+                overlay: m.overlay,
+                onOverlay,
+                accounts,
+                value: accountId,
+                onChange: (id) => Message.PickedAccount({ accountId: id }),
+                class: "h-auto flex-1 border-0 px-0 font-medium hover:bg-transparent [&>span:first-child]:text-right",
+              }),
+            ),
+            h.label.class(row).children(
+              h.span.class("text-muted").children("Date"),
+              h.span.class("relative font-medium").children(
+                date ? formatDayRelative(date, today) : "—",
+                h.input
+                  .attrs({ type: "date", "aria-label": "Date" })
+                  .class("absolute inset-0 opacity-0")
+                  .value(date)
+                  .on("change", ({ value }) => Message.PickedDate({ date: value })),
+              ),
+            ),
+            h.label.class("flex items-center justify-between gap-3 px-3.5 py-[11px]").children(
+              h.span.class("shrink-0 text-muted").children("Note"),
+              Input(h, "h-auto min-w-0 flex-1 border-0 px-0 text-right font-medium max-md:h-auto!")
+                .attr("placeholder", "Optionnel")
+                .value(m.notes)
+                .on("input", ({ value }) => Message.TypedNotes({ notes: value })),
+            ),
+          ),
+          future ? h.p.class("mx-5 mt-2 text-[12px] text-muted").children("Datée dans le futur : sera créée comme échéance.") : null,
+          h.div.class("mt-auto grid grid-cols-3 gap-1.5 bg-subtle px-3 pb-[calc(34px+env(safe-area-inset-bottom))] pt-3").children(
+            KEYS.map((k) =>
+              h.button
+                .key(k)
+                .attrs({ type: "button", "aria-label": k === "⌫" ? "Effacer" : k })
+                .class(
+                  "num flex h-[50px] items-center justify-center rounded-[8px] bg-[var(--key-bg)] text-[22px] shadow-[0_1px_0_rgba(0,0,0,0.06)] active:opacity-70",
+                )
+                .on("click", Message.PressedKey({ key: k }))
+                .children(k === "⌫" ? Icon(h, Delete, { size: 20 }) : k),
+            ),
+          ),
+        ),
+      })
+    }
+
+    return Dialog(h, {
+      open: true,
+      onClose: Message.Cancelled(),
+      title: "Nouvelle opération",
+      width: 480,
+      body: h.form
+        .class("flex flex-col gap-4 px-5 py-4")
+        .on("submit", Message.Submitted(), { preventDefault: true })
+        .on("paste", ({ files }) => (readable && files[0] ? Message.GotFile({ file: files[0] }) : undefined), { preventDefault: true })
+        .children(
+          readable
+            ? DropZone(h, {
+                onFile: (file) => Message.GotFile({ file }),
+                onDragOver: (over) => Message.DraggedOver({ over }),
+                over: m.over,
+                busy: reading,
+                label: "Déposer une facture ou une capture",
+                busyLabel: "Lecture du document…",
+                hint: "image ou PDF · ⌘V pour coller",
+                accept: RECEIPT_ACCEPT,
+                class: "h-[72px]",
+              })
+            : null,
+          kindPicker("w-full"),
+          // The focus ring goes around the amount and its "€" together, not the borderless field alone.
+          h.div.class("mx-auto flex items-baseline justify-center gap-1 rounded-[10px] px-3 py-2 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-[var(--accent)] has-[input:focus-visible]:outline-solid").children(
+            h.input
+              .attrs({ "aria-label": "Montant", autofocus: "", inputmode: "decimal", placeholder: "0,00" })
+              .style({ outline: "none" })
+              .class("num w-[260px] bg-transparent text-center text-[40px] font-medium tracking-[-0.03em] placeholder:text-ghost")
+              .value(m.amount)
+              .on("input", ({ value }) => Message.TypedAmount({ amount: value })),
+            h.span.class("num text-[28px] text-faint").children("€"),
+          ),
+          h.div.class("grid grid-cols-2 gap-3").children(
+            Field(h, { label: "Bénéficiaire", group: true, children: payeePicker(false) }),
+            h.div.attrs({ role: "group", "aria-label": "Catégorie" }).class("flex flex-col gap-1.5").children(
+              h.span.class("text-[12px] text-muted").children("Catégorie"),
+              categoryPicker(false),
+              remaining !== null
+                ? h.span.class("num text-[12px]", remainingTone).children(`${formatMoney(remaining)} dispo après cette opération`)
+                : null,
+            ),
+            Field(h, {
+              label: "Compte",
+              group: true,
+              children: AccountSelect(h, {
+                id: "account",
+                overlay: m.overlay,
+                onOverlay,
+                accounts,
+                value: accountId,
+                onChange: (id) => Message.PickedAccount({ accountId: id }),
+              }),
+            }),
+            Field(h, {
+              label: "Date",
+              hint: future ? "Sera créée comme échéance" : undefined,
+              children: DateInput(h, {
+                key: "date",
+                props: { value: date },
+                onEmit: { Changed: ({ day }) => Message.PickedDate({ date: day }), Entered: () => Message.Submitted() },
+              }),
+            }),
+          ),
+          Field(h, {
+            label: "Note",
+            children: Input(h)
+              .attr("placeholder", "Optionnel")
+              .value(m.notes)
+              .on("input", ({ value }) => Message.TypedNotes({ notes: value })),
+          }),
+          future
+            ? null
+            : h.label.class("flex items-center gap-2 text-fg-2").children(
+                Switch(h, { checked: m.cleared, onChange: (cleared) => Message.ToggledCleared({ cleared }), label: "Pointée" }),
+                "Pointée",
+              ),
+          // Enter in a field submits the form: the browser does it only for a form with a submit button.
+          h.button.attrs({ type: "submit", tabindex: "-1", "aria-hidden": "true" }).class("sr-only"),
+        ),
+      footer: [
+        h.span.class("text-[12px] text-faint").children("Entrée pour valider"),
+        h.div.class("flex gap-2").children(
+          Button(h).on("click", Message.Cancelled()).children("Annuler"),
+          Button(h, { variant: "primary", disabled: !canSubmit, loading: pending })
+            .on("click", Message.Submitted())
+            .children(future ? "Créer l'échéance" : "Ajouter"),
+        ),
+      ],
+    })
+  },
+})
+
+const signedOf = (kind: "expense" | "income", amount: string) => {
+  const cents = parseAmount(amount)
+  return cents === null ? null : kind === "expense" ? -Math.abs(cents) : Math.abs(cents)
+}

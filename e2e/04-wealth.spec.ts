@@ -176,3 +176,9 @@ test("follows an account left out of the net worth apart", async ({ page }) => {
   await page.getByTestId("confirm-dialog-confirm").click()
   await waitForToast(page, "Compte supprimé")
 })
+
+test("the N key opens a new operation on a page that keeps its closed dialogs", async ({ page }) => {
+  await open(page, "/wealth")
+  await page.keyboard.press("n")
+  await expect(page.getByRole("dialog", { name: "Nouvelle opération" })).toBeVisible()
+})

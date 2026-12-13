@@ -1,6 +1,6 @@
 import { eq, isNull } from "drizzle-orm"
 import { Context, Effect, Layer } from "effect"
-import { normalizeText } from "~/domain/rules"
+import { normalizeText } from "#domain/rules"
 import { bulkInsertStatements, Db, type DbError, newId } from "../db/client"
 import { readRule } from "../db/json-columns"
 import { payees, rules } from "../db/schema"

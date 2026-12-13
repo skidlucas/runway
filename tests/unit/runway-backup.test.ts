@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { isRunwayBackup } from "~/lib/runway-backup"
+import { isRunwayBackup } from "#lib/runway-backup"
 
 const lists = {
   accounts: [],

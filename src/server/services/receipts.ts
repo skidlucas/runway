@@ -1,5 +1,5 @@
 import { Context, Effect, Layer, Schema } from "effect"
-import { isDay } from "~/domain/dates"
+import { isDay } from "#domain/dates"
 import { type ExternalError, Invalid } from "../errors"
 import { Ai, type AiFile } from "./ai"
 import { MarketData } from "./market-data"

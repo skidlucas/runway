@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { type PlannedSchedule, plannedByCategory, plannedStatus, remainingOccurrences } from "~/domain/planned"
-import type { Recurrence } from "~/domain/recurrence"
+import { type PlannedSchedule, plannedByCategory, plannedStatus, remainingOccurrences } from "#domain/planned"
+import type { Recurrence } from "#domain/recurrence"
 
 const schedule = (
   id: string,

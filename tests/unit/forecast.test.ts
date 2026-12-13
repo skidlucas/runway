@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { computeForecast } from "~/domain/forecast"
+import { computeForecast } from "#domain/forecast"
 
 describe("forecast", () => {
   const base = {

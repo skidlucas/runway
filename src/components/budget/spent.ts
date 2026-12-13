@@ -1,4 +1,4 @@
-import { type FormatOptions, formatMoney } from "~/domain/money"
+import { type FormatOptions, formatMoney } from "#domain/money"
 
 /**
  * The "Dépensé" column of an expense category or group. The server sends spending as a positive

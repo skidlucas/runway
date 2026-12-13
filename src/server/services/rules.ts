@@ -1,6 +1,6 @@
 import { asc, eq, sql } from "drizzle-orm"
 import { Context, Effect, Layer } from "effect"
-import { compileRules, normalizeText, type Rule, type RuleAction, type RuleCondition, type RuleConditionsOp, type RuleOrigin, type RuleOutcome, ruleProblem, type RuleSubject } from "~/domain/rules"
+import { compileRules, normalizeText, type Rule, type RuleAction, type RuleCondition, type RuleConditionsOp, type RuleOrigin, type RuleOutcome, ruleProblem, type RuleSubject } from "#domain/rules"
 import { chunkIds, Db, type DbError, newId } from "../db/client"
 import { readRule } from "../db/json-columns"
 import { RULE_CANDIDATE } from "../db/predicates"
@@ -13,8 +13,8 @@ export type RuleInput = {
   conditionsOp: RuleConditionsOp
   conditions: ReadonlyArray<RuleCondition>
   actions: ReadonlyArray<RuleAction>
-  enabled?: boolean
-  origin?: RuleDto["origin"]
+  enabled?: boolean | undefined
+  origin?: RuleDto["origin"] | undefined
 }
 
 export type RuleSuggestion = {

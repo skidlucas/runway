@@ -5,7 +5,7 @@ export type Recurrence = {
   readonly unit: "once" | "day" | "week" | "month" | "year"
   readonly interval: number
   /** An occurrence falling on a Saturday or a Sunday moves to the Monday after: banks book nothing on weekends. */
-  readonly skipWeekend?: boolean
+  readonly skipWeekend?: boolean | undefined
 }
 
 /** Same rhythm, an absent `skipWeekend` being the same as false. */

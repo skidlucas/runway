@@ -4,9 +4,9 @@ import { Effect, Layer, Stream } from "effect"
 import { LanguageModel } from "effect/ai"
 import { Base64 } from "effect/encoding"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { ExternalError } from "~/server/errors"
-import { aiProvidersFromEnv } from "~/server/services/ai"
-import { Receipts } from "~/server/services/receipts"
+import { ExternalError } from "#server/errors"
+import { aiProvidersFromEnv } from "#server/services/ai"
+import { Receipts } from "#server/services/receipts"
 import { createHarness, type Harness } from "./harness"
 
 type Reply = { readable: boolean; kind: "expense" | "income"; amount: number | null; currency: string; payee: string | null; date: string | null; notes: string | null }

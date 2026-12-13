@@ -1,4 +1,4 @@
-import type { ExportMeta, ExportTransaction } from "~/server/services/import-export"
+import type { ExportMeta, ExportTransaction } from "#server/services/import-export"
 import type { ImportBundle } from "./import-bundle"
 
 export type RunwayBackup = ExportMeta & { format: "runway-backup"; transactions: ExportTransaction[] }

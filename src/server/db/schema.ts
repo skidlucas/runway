@@ -3,7 +3,7 @@ import { ACCOUNT_KINDS } from "../../domain/accounts"
 import type { Recurrence } from "../../domain/recurrence"
 import { RULE_CONDITIONS_OPS, RULE_ORIGINS, type RuleAction, type RuleCondition } from "../../domain/rules"
 import { ASSET_TYPES, RETAINED_KINDS } from "../../domain/wealth"
-import type { DashboardWidget as DashboardWidgetSchema, InsightQuery, ValuationSource as ValuationSourceSchema } from "../schemas"
+import type { DashboardWidget as DashboardWidgetSchema, InsightQuery, ValuationSource as ValuationSourceSchema } from "#domain/inputs"
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
 // Amounts are integer cents everywhere. Dates are ISO strings: `YYYY-MM-DD` for days, `YYYY-MM` for months.

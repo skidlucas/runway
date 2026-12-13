@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ageOfMoney } from "~/domain/age-of-money"
+import { ageOfMoney } from "#domain/age-of-money"
 
 describe("age of money", () => {
   it("spends the oldest money first", () => {

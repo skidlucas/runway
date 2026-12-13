@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { SessionEpoch } from "~/server/services/session-epoch"
-import { Settings } from "~/server/services/settings"
+import { SessionEpoch } from "#server/services/session-epoch"
+import { Settings } from "#server/services/settings"
 import { createHarness, type Harness } from "./harness"
 
 describe("SessionEpoch", () => {

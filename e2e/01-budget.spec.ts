@@ -50,8 +50,9 @@ test("budgets a category from the month view", async ({ page }) => {
   // The write is held back: the row and what is left to budget must not wait for the server.
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
-  await page.route(/\/_serverFn\//, async (route) => {
-    if (route.request().method() === "POST") await held
+  const isBudgetWrite = (body: string | null) => body?.includes('"SetBudgetAmount"') ?? false
+  await page.route(/\/rpc\/?$/, async (route) => {
+    if (isBudgetWrite(route.request().postData())) await held
     await route.continue()
   })
   await page.getByRole("button", { name: /^Budget Courses/ }).click()
@@ -64,10 +65,10 @@ test("budgets a category from the month view", async ({ page }) => {
   await expect(available).toHaveText("157,50 €")
   await expect(toBudget).toContainText("1 300,00 €")
 
-  const saved = page.waitForResponse((response) => response.request().method() === "POST" && /\/_serverFn\//.test(response.url()))
+  const saved = page.waitForResponse((response) => /\/rpc\/?$/.test(response.url()) && isBudgetWrite(response.request().postData()))
   release()
   await saved
-  await page.unroute(/\/_serverFn\//)
+  await page.unroute(/\/rpc\/?$/)
   await page.reload()
   await expect(available).toHaveText("157,50 €")
   await expect(toBudget).toContainText("1 300,00 €")
@@ -265,7 +266,7 @@ test("plans a one-off schedule and shows it in the register and the account fore
   const dialog = page.getByRole("dialog", { name: "Nouvelle échéance" })
   await dialog.getByLabel("Nom").fill("Dentiste")
   await dialog.getByLabel("Montant").fill("60")
-  await dialog.getByLabel("Fréquence").click()
+  await dialog.getByRole("combobox", { name: "Fréquence" }).click()
   await page.getByRole("option", { name: "Une seule fois" }).click()
   await expect(dialog.getByText("Fin (optionnel)")).toHaveCount(0)
   await dialog.getByLabel("Date", { exact: true }).fill(inDays(2))
@@ -288,6 +289,38 @@ test("plans a one-off schedule and shows it in the register and the account fore
   await tabs.getByRole("tab", { name: "Tous" }).click()
   await expect(page).toHaveURL(/account=all/)
   await expect(page.getByText("Comptes inclus : Compte joint")).toBeVisible()
+})
+
+test("edits an operation's payee, category and amount in place, and opens its actions, from the register", async ({ page }) => {
+  await openJointAccount(page)
+  await page.getByRole("button", { name: "Opération", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Nouvelle opération" })
+  await dialog.getByLabel("Montant").fill("7")
+  await pickInCommand(page, dialog.getByRole("button", { name: "Bénéficiaire" }), "Fleuriste", "Créer « Fleuriste »")
+  await dialog.getByRole("button", { name: "Ajouter" }).click()
+  await waitForToast(page, "Opération ajoutée")
+
+  const row = page.getByTestId("tx-row").filter({ hasText: "Fleuriste" })
+  await pickInCommand(page, row.getByRole("button", { name: "Fleuriste", exact: true }), "Jardinerie", "Créer « Jardinerie »")
+  const renamed = page.getByTestId("tx-row").filter({ hasText: "Jardinerie" })
+  await expect(renamed).toHaveCount(1)
+  await expect(renamed.getByRole("button", { name: "Jardinerie", exact: true })).toBeFocused()
+
+  await pickInCommand(page, renamed.getByRole("button", { name: "À catégoriser", exact: true }), "Courses", /^Courses/)
+  await expect(renamed.getByRole("button", { name: "Courses", exact: true })).toBeVisible()
+
+  await renamed.getByRole("button", { name: "−7,00 €", exact: true }).click()
+  await expect(renamed.getByLabel("Montant")).toBeFocused()
+  await renamed.getByLabel("Montant").fill("-9")
+  await page.keyboard.press("Enter")
+  await expect(renamed.getByRole("button", { name: "−9,00 €", exact: true })).toBeFocused()
+
+  await renamed.hover()
+  await renamed.getByRole("button", { name: /^Actions Jardinerie/ }).click()
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(renamed.getByRole("button", { name: /^Actions Jardinerie/ })).toBeFocused()
 })
 
 test("saves the short date typed just before pressing Enter", async ({ page }) => {

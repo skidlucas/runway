@@ -1,8 +1,8 @@
 import { unzipSync } from "fflate"
 import type { Database, SqlJsStatic } from "sql.js"
-import { addDays } from "~/domain/dates"
-import { nextOnOrAfter, occurrence, periodDays, type Recurrence, toMonday } from "~/domain/recurrence"
-import { patternProblem, type RuleAction, type RuleCondition, type RuleConditionsOp } from "~/domain/rules"
+import { addDays } from "#domain/dates"
+import { nextOnOrAfter, occurrence, periodDays, type Recurrence, toMonday } from "#domain/recurrence"
+import { patternProblem, type RuleAction, type RuleCondition, type RuleConditionsOp } from "#domain/rules"
 import { type BundleRule, type BundleSchedule, type BundleTransaction, type ImportBundle, orderStamps } from "../import-bundle"
 
 // Reads an Actual Budget export (zip with db.sqlite + metadata.json).

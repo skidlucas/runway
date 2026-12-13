@@ -97,10 +97,14 @@ test("swiping an operation clears it, which moves the cleared balance", async ({
   await expect(clear).toHaveCount(1)
   const box = await row.boundingBox()
   if (!box) throw new Error("Fleuriste row not laid out")
-  const at = (x: number) => ({ touches: [{ identifier: 0, clientX: x, clientY: box.y + box.height / 2 }] })
-  await row.dispatchEvent("touchstart", at(box.x + box.width - 10))
-  await row.dispatchEvent("touchmove", at(box.x - 200))
-  await row.dispatchEvent("touchend", { touches: [] })
+  // A real finger, through the DevTools protocol: the row follows pointer events, which synthetic touch events don't produce.
+  const y = box.y + box.height / 2
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width - 10, y }] })
+  for (const x of [box.x + box.width - 60, box.x + box.width - 140, box.x + box.width - 220])
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] })
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await cdp.detach()
   await clear.click()
   await expect.poll(clearedBalance).toBe(before - 1240)
 })

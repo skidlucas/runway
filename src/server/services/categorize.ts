@@ -1,6 +1,6 @@
 import { Context, Effect, Layer } from "effect"
-import { formatMoney } from "~/domain/money"
-import { normalizeText } from "~/domain/rules"
+import { formatMoney } from "#domain/money"
+import { normalizeText } from "#domain/rules"
 import { Db, type DbError } from "../db/client"
 import { UNCATEGORIZED } from "../db/predicates"
 import type { ExternalError } from "../errors"

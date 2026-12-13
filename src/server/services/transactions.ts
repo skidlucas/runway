@@ -1,6 +1,6 @@
 import { eq, getTableColumns, isNotNull, or, sql } from "drizzle-orm"
 import { Clock, Context, Effect, Layer, type Result } from "effect"
-import { type Day, firstDay, isDay, lastDay } from "~/domain/dates"
+import { type Day, firstDay, isDay, lastDay } from "#domain/dates"
 import { bulkInsertStatements, chunkIds, chunkRows, Db, type DbError, newId } from "../db/client"
 import { IS_INTERNAL_TRANSFER, UNCATEGORIZED } from "../db/predicates"
 import { accounts, payees, transactions } from "../db/schema"
@@ -99,7 +99,7 @@ export const transactionInsertStatements = (
 
 export type PreparedTx = { readonly id: string; readonly rows: ReadonlyArray<NewTxRow> }
 
-type SplitInput = { readonly amount: number; readonly categoryId: string | null; readonly notes?: string | null }
+type SplitInput = { readonly amount: number; readonly categoryId: string | null; readonly notes?: string | null | undefined }
 
 export type TxInput = {
   readonly accountId: string
@@ -107,23 +107,23 @@ export type TxInput = {
   readonly amount: number
   readonly payee: TxPayeeInput
   /** undefined: let rules and payee history decide. null: explicitly uncategorized. */
-  readonly categoryId?: string | null
-  readonly notes?: string | null
-  readonly cleared?: boolean
-  readonly splits?: ReadonlyArray<SplitInput>
-  readonly importedPayee?: string | null
-  readonly scheduleId?: string | null
+  readonly categoryId?: string | null | undefined
+  readonly notes?: string | null | undefined
+  readonly cleared?: boolean | undefined
+  readonly splits?: ReadonlyArray<SplitInput> | undefined
+  readonly importedPayee?: string | null | undefined
+  readonly scheduleId?: string | null | undefined
 }
 
 export type TxPatch = {
-  readonly accountId?: string
-  readonly date?: string
-  readonly amount?: number
-  readonly payee?: TxPayeeInput
-  readonly categoryId?: string | null
-  readonly notes?: string | null
-  readonly cleared?: boolean
-  readonly splits?: ReadonlyArray<SplitInput> | null
+  readonly accountId?: string | undefined
+  readonly date?: string | undefined
+  readonly amount?: number | undefined
+  readonly payee?: TxPayeeInput | undefined
+  readonly categoryId?: string | null | undefined
+  readonly notes?: string | null | undefined
+  readonly cleared?: boolean | undefined
+  readonly splits?: ReadonlyArray<SplitInput> | null | undefined
 }
 
 export type ResolvedPayee = { payeeId: string | null; payeeName: string | null; transferAccountId: string | null }
@@ -159,17 +159,17 @@ export type TxRow = {
 }
 
 export type TxFilter = {
-  readonly accountId?: string
-  readonly categoryId?: string
-  readonly payeeId?: string
-  readonly month?: string
-  readonly from?: string
-  readonly to?: string
-  readonly search?: string
-  readonly uncategorized?: boolean
-  readonly limit?: number
+  readonly accountId?: string | undefined
+  readonly categoryId?: string | undefined
+  readonly payeeId?: string | undefined
+  readonly month?: string | undefined
+  readonly from?: string | undefined
+  readonly to?: string | undefined
+  readonly search?: string | undefined
+  readonly uncategorized?: boolean | undefined
+  readonly limit?: number | undefined
   /** Continues after this row of the previous page (its `next`). */
-  readonly after?: TxCursor
+  readonly after?: TxCursor | undefined
 }
 
 /**

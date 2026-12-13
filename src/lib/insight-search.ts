@@ -1,14 +1,14 @@
-import { INSIGHT_MONTHS, INSIGHT_ROLLING, INSIGHT_TARGET_KINDS, type InsightMonths, type InsightRolling, type InsightTargetKind } from "~/domain/insights"
-import type { InsightViewConfig } from "~/server/db/schema"
+import { INSIGHT_MONTHS, INSIGHT_ROLLING, INSIGHT_TARGET_KINDS, type InsightMonths, type InsightRolling, type InsightTargetKind } from "#domain/insights"
+import type { InsightViewConfig } from "#server/db/schema"
 
 // The insights query lives in the URL (shareable, back button works); saved views are
 // just named copies of these search params.
 
 export type InsightSearch = {
-  measure?: "income"
-  target?: string
-  months?: InsightMonths
-  rolling?: InsightRolling
+  measure?: "income" | undefined
+  target?: string | undefined
+  months?: InsightMonths | undefined
+  rolling?: InsightRolling | undefined
 }
 
 const DEFAULT_QUERY: InsightViewConfig = { measure: "expenses", target: { kind: "all" }, months: 12, rolling: 6 }

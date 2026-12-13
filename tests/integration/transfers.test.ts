@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { Accounts } from "~/server/services/accounts"
-import { Budget } from "~/server/services/budget"
-import { Categories } from "~/server/services/categories"
-import { Rules } from "~/server/services/rules"
-import { Schedules } from "~/server/services/schedules"
-import { type TxPayeeInput, Transactions } from "~/server/services/transactions"
+import { Accounts } from "#server/services/accounts"
+import { Budget } from "#server/services/budget"
+import { Categories } from "#server/services/categories"
+import { Rules } from "#server/services/rules"
+import { Schedules } from "#server/services/schedules"
+import { type TxPayeeInput, Transactions } from "#server/services/transactions"
 import { createHarness, type Harness } from "./harness"
 
 type Side = { id: string; accountId: string; amount: number; date: string; transferId: string | null; categoryId: string | null; payeeAccount: string | null }
