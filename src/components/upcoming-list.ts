@@ -16,16 +16,16 @@ export const UpcomingList = <M>(
   const { items, today, limit } = options
   if (!items || !today) return h.span.class("skeleton mt-2 h-3 w-1/2")
   if (items.length === 0) return h.span.class("text-muted").children("Rien de prévu.")
-  return h.ul.class("flex flex-col").children(
+  return h.ul.class("@container flex flex-col").children(
     items.slice(0, limit).map((u, i) =>
       h.li
         .key(`${u.scheduleId ?? "tx"}-${u.date}-${i}`)
-        .class("grid h-7 grid-cols-[72px_minmax(0,1fr)_auto_96px] items-center gap-2")
+        .class("grid h-7 grid-cols-[72px_minmax(0,1fr)_auto_auto] items-center gap-2")
         .children(
           h.span.class("num text-[12px]", u.overdue ? "text-warning" : "text-muted").children(dayLabel(u.date, today, u.overdue)),
           h.span.class("truncate").attr("title", u.name).children(u.name),
-          u.source === "schedule" ? Chip(h).children("Échéance") : h.span,
-          Money(h, u.amount, { sign: "always", colored: true, class: "text-right text-[12px]" }),
+          u.source === "schedule" ? Chip(h, "neutral", "@max-[360px]:hidden").children("Échéance") : h.span,
+          Money(h, u.amount, { sign: "always", colored: true, class: "min-w-[72px] text-right text-[12px]" }),
         ),
     ),
     items.length > limit

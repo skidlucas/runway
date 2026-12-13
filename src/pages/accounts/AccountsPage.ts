@@ -85,7 +85,7 @@ const accountList = (h: Html.H<AccountsMessage>, list: ReadonlyArray<AccountItem
       .children(h.span.class("text-muted").children("Total des comptes ouverts"), Money(h, total, { class: "text-[24px] max-md:text-[28px]" })),
     h.a
       .attr("href", AppRoute.Register.href({ params: { accountId: "all" } }))
-      .class("flex items-center justify-between border-y border-line py-3 pl-5 pr-[4.5rem] hover:bg-hover")
+      .class("flex items-center justify-between border-y border-line py-3 pl-5 pr-[4.5rem] hover:bg-hover max-md:pr-[calc(4.25rem+22px)]")
       .children(h.span("Toutes les opérations"), Icon(h, ChevronRight, { size: 14, class: "text-faint" })),
     sections.map(([title, items], si) =>
       items.length === 0
@@ -117,7 +117,7 @@ const accountList = (h: Html.H<AccountsMessage>, list: ReadonlyArray<AccountItem
                         Money(h, a.balance, { class: cx("text-[13px]", a.balance < 0 && "text-negative") }),
                         Icon(h, ChevronRight, { size: 14, class: "text-faint" }),
                       ),
-                    h.span.class(cx("flex items-center gap-1", revealOnHover)).children(
+                    h.span.class(cx("flex items-center gap-1 max-md:gap-[22px]", revealOnHover)).children(
                       IconButton(h, { label: "Monter", icon: ArrowUp, size: "sm", disabled: i === 0 }).on("click", moved(si, i, -1)),
                       IconButton(h, { label: "Descendre", icon: ArrowDown, size: "sm", disabled: i === items.length - 1 }).on("click", moved(si, i, 1)),
                     ),

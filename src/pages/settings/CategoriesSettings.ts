@@ -227,7 +227,7 @@ const groupSection = (h: H, tree: ReadonlyArray<CategoryGroup>, g: CategoryGroup
       inlineName(h, { key: `name:${g.id}`, value: g.name, onSave: (name) => Message.RenamedGroup({ id: g.id, name }) }),
       g.isIncome ? h.span.class("text-[11px] font-normal text-faint").children("revenus") : null,
       g.hidden ? h.span.class("text-[11px] font-normal text-faint").children("masqué") : null,
-      h.span.class(cx("ml-auto flex items-center gap-1", revealOnHover)).children(
+      h.span.class(cx("ml-auto flex items-center gap-1 max-md:gap-[22px]", revealOnHover)).children(
         moveButtons(h, moves, (delta) => Message.MovedGroup({ id: g.id, delta })),
         Menu(h, {
           id: `group-${g.id}`,
@@ -253,7 +253,7 @@ const groupSection = (h: H, tree: ReadonlyArray<CategoryGroup>, g: CategoryGroup
           onSave: (name) => Message.RenamedCategory({ id: c.id, name }),
         }),
         c.hidden ? h.span.class("text-[11px] text-faint").children("masquée") : null,
-        h.span.class(cx("ml-auto flex items-center gap-1", revealOnHover)).children(
+        h.span.class(cx("ml-auto flex items-center gap-1 max-md:gap-[22px]", revealOnHover)).children(
           moveButtons(h, { up: ci > 0, down: ci < g.categories.length - 1 }, (delta) => Message.MovedCategory({ id: c.id, delta })),
           IconButton(h, { label: c.hidden ? "Afficher" : "Masquer", icon: c.hidden ? Eye : EyeOff, size: "sm", iconSize: 13 }).on(
             "click",

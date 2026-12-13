@@ -202,7 +202,7 @@ const ruleRow = (h: H, rule: RuleItem, i: number, total: number, names: RuleName
       .on("click", Message.OpenedEditor({ editing: rule }))
       .children(h.span.class(cx("truncate", rule.enabled && "text-fg-2")).children(`${text.conditions},`), h.span.class("truncate").children(`${text.actions}.`)),
     rule.origin !== "manual" ? Chip(h).children(rule.origin === "imported" ? "importée" : "suggérée") : null,
-    h.span.class(cx("flex items-center gap-1", revealOnHover)).children(
+    h.span.class(cx("flex items-center gap-1 max-md:gap-[22px]", revealOnHover)).children(
       IconButton(h, { label: "Monter", icon: ArrowUp, size: "sm", iconSize: 13, disabled: i === 0 }).on("click", Message.Moved({ id: rule.id, delta: -1 })),
       IconButton(h, { label: "Descendre", icon: ArrowDown, size: "sm", iconSize: 13, disabled: i === total - 1 }).on("click", Message.Moved({ id: rule.id, delta: 1 })),
     ),

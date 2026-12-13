@@ -390,7 +390,7 @@ export const RegisterPage = Html.component({
     const onOverlay = (overlay: Overlay) => RegisterMessage.ChangedOverlay({ overlay })
     const search = SearchInput(h, {
       ...(mobile ? {} : { shortcut: "/" }),
-      class: "max-md:h-9 max-md:border-none max-md:bg-subtle",
+      class: "max-md:h-[44px] max-md:border-none max-md:bg-subtle",
       wrapperClass: "w-[280px] max-md:w-full",
     })
     const filterChip = (label: string, filter: "categoryId" | "month" | "uncategorized") =>

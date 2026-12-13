@@ -341,7 +341,7 @@ export const TransactionEntry = Html.component({
             ),
             h.label.class("flex items-center justify-between gap-3 px-3.5 py-[11px]").children(
               h.span.class("shrink-0 text-muted").children("Note"),
-              Input(h, "h-auto min-w-0 flex-1 border-0 px-0 text-right font-medium")
+              Input(h, "h-auto min-w-0 flex-1 border-0 px-0 text-right font-medium max-md:h-auto!")
                 .attr("placeholder", "Optionnel")
                 .value(m.notes)
                 .on("input", ({ value }) => Message.TypedNotes({ notes: value })),

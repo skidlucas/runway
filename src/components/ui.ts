@@ -74,7 +74,7 @@ export const buttonClass = ({ variant = "secondary", size = "md" }: { variant?: 
     size !== "lg" && touchHitArea,
     size === "sm" && "h-7 px-2.5 text-[12px]",
     size === "md" && "h-8 px-3",
-    size === "lg" && "h-11 px-4 text-[15px]",
+    size === "lg" && "h-11 px-4 text-[15px] max-md:h-[44px]",
     buttonVariants[variant],
   )
 
@@ -133,7 +133,7 @@ export const Kbd = <M>(h: H<M>, className?: string) =>
 // --- Inputs ------------------------------------------------------------------------
 
 export const inputClass =
-  "h-8 w-full rounded-[8px] border border-line-control bg-transparent px-2.5 text-fg outline-none transition-colors placeholder:text-faint focus:border-accent-line focus-visible:outline-none"
+  "h-8 w-full rounded-[8px] border border-line-control bg-transparent px-2.5 max-md:h-[44px] text-fg outline-none transition-colors placeholder:text-faint focus:border-accent-line focus-visible:outline-none"
 
 /**
  * A `contextmenu` event goes only to the innermost element with a handler for it. This one does
@@ -291,7 +291,7 @@ export const Tabs = <M, T extends string, R = never>(
                   .tab({
                     element: h.button
                       .key(item.value)
-                      .class("h-9 whitespace-nowrap px-2.5 outline-none focus-visible:text-fg max-md:h-11", active && "font-medium", item.action && "pr-1"),
+                      .class("h-9 whitespace-nowrap px-2.5 outline-none focus-visible:text-fg max-md:h-[44px]", active && "font-medium", item.action && "pr-1"),
                     value: item.value,
                   })
                   .children(item.label),

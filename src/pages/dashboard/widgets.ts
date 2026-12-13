@@ -242,7 +242,7 @@ export const WidgetBody = Html.component({
         if (!r) return pending(h, q.categories)
         if (r.rows.length === 0) return h.p.class("text-muted").children("Aucune dépense sur la période.")
         const top = r.rows[0]?.amount ?? 1
-        const rowClass = "grid h-7 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_88px] items-center gap-3 max-md:h-10"
+        const rowClass = "grid h-7 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_88px] items-center gap-3 max-md:h-[44px]"
         const months = widget.months ?? 1
         return h.div.class("contents").children(
           headline(h, r.total, "dépensés"),
@@ -288,7 +288,7 @@ export const WidgetBody = Html.component({
               h.a
                 .key(a.id)
                 .attr("href", AppRoute.Register.href({ params: { accountId: a.id } }))
-                .class("flex h-7 items-center justify-between gap-3 rounded-[4px] hover:bg-hover")
+                .class("flex h-7 items-center justify-between gap-3 rounded-[4px] hover:bg-hover max-md:h-[44px]")
                 .children(
                   h.span.class("truncate", a.offBudget && "text-muted").children(a.name),
                   Money(h, a.balanceToday, { class: cx("text-[12px]", a.balanceToday < 0 && "text-negative") }),
