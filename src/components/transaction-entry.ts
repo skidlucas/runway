@@ -16,8 +16,8 @@ import { Camera, Delete } from "./icons.ts"
 import { Dialog, Overlay, Sheet } from "./overlays.ts"
 import { AccountSelect, CategoryPicker, dataOf, PayeePicker, PayeeValue } from "./pickers.ts"
 import { toast, toastThen } from "./toast.ts"
-import { ClearedMark, payeeInputOf, recordedMessage } from "./transactions.ts"
-import { Button, ChipButton, DropZone, Field, Icon, Input, Segmented, Spinner, Switch, touchHitArea } from "./ui.ts"
+import { payeeInputOf, recordedMessage } from "./transactions.ts"
+import { Button, DropZone, Field, Icon, Input, Segmented, Spinner, Switch, touchHitArea } from "./ui.ts"
 
 const Kind = Schema.Literals(["expense", "income"])
 
@@ -255,8 +255,8 @@ export const TransactionEntry = Html.component({
     const remainingTone = remaining !== null && remaining < 0 ? "text-negative" : "text-positive"
 
     if (mobile) {
-      const chips = !future || readable
-      const row = "flex items-center justify-between gap-3 border-b border-line px-3.5 py-[11px]"
+      const chips = readable
+      const row = "flex items-center justify-between gap-3 border-b border-line px-3.5 py-[7px]"
       return Sheet(h, {
         open: true,
         onClose: Message.Cancelled(),
@@ -275,15 +275,6 @@ export const TransactionEntry = Html.component({
           kindPicker("mx-5"),
           chips
             ? h.div.class("mx-5 mt-2 flex justify-center gap-2").children(
-                future
-                  ? null
-                  : (() => {
-                      const chip = ChipButton(h, { class: m.cleared ? "border-positive text-positive" : "" })
-                      return chip.button
-                        .attr("aria-pressed", m.cleared ? "true" : "false")
-                        .on("click", Message.ToggledCleared({ cleared: !m.cleared }))
-                        .children(ClearedMark(h, { cleared: m.cleared, reconciled: false }), m.cleared ? "Pointée" : "Non pointée")
-                    })(),
                 readable
                   ? // A label opens its file input itself, which a phone allows from a tap.
                     h.label
@@ -302,7 +293,8 @@ export const TransactionEntry = Html.component({
                   : null,
               )
             : null,
-          // Every row above the keypad counts: on a phone browser the keypad's last row is the first to fall off screen.
+          // Every row above the keypad counts: on a phone browser the keypad's last row is the first to fall off
+          // screen. The rows stay at 38px so the keypad still fits in Safari on a 6.1" iPhone (667px of page).
           h.div
             .attr("aria-live", "polite")
             .class("num px-5 pb-4 text-center text-[52px] font-medium leading-[1.15] tracking-[-0.03em]", chips ? "pt-3" : "pt-8")
@@ -339,13 +331,19 @@ export const TransactionEntry = Html.component({
                   .on("change", ({ value }) => Message.PickedDate({ date: value })),
               ),
             ),
-            h.label.class("flex items-center justify-between gap-3 px-3.5 py-[11px]").children(
+            h.label.class("flex items-center justify-between gap-3 px-3.5 py-[7px]", !future && "border-b border-line").children(
               h.span.class("shrink-0 text-muted").children("Note"),
               Input(h, "h-auto min-w-0 flex-1 border-0 px-0 text-right font-medium max-md:h-auto!")
                 .attr("placeholder", "Optionnel")
                 .value(m.notes)
                 .on("input", ({ value }) => Message.TypedNotes({ notes: value })),
             ),
+            future
+              ? null
+              : h.div.class("flex items-center justify-between gap-3 px-3.5 py-[7px]").children(
+                  h.span.class("text-muted").children("Pointée"),
+                  Switch(h, { checked: m.cleared, onChange: (cleared) => Message.ToggledCleared({ cleared }), label: "Pointée" }),
+                ),
           ),
           future ? h.p.class("mx-5 mt-2 text-[12px] text-muted").children("Datée dans le futur : sera créée comme échéance.") : null,
           h.div.class("mt-auto grid grid-cols-3 gap-1.5 bg-subtle px-3 pb-[calc(34px+env(safe-area-inset-bottom))] pt-3").children(
