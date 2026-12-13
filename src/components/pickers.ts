@@ -374,12 +374,6 @@ export const PayeePicker = Html.component({
       const matches = parts.length === 0 ? indexed : indexed.filter((p) => parts.every((part) => p.key.includes(part)))
       const exact = needle !== "" && indexed.some((p) => p.key === needle)
       const items: Array<CommandItem<PickerMessage>> = []
-      if (search && !exact)
-        items.push({
-          key: "__create",
-          pick: pick({ kind: "name", name: search }),
-          children: [Icon(h, Plus, { size: 13, class: "text-muted" }), h.span.children("Créer « ", h.span.class("text-fg").children(search), " »")],
-        })
       for (const { payee } of matches.slice(0, MAX_PAYEE_OPTIONS))
         items.push({
           key: payee.id,
@@ -389,6 +383,13 @@ export const PayeePicker = Html.component({
             h.span.class("flex-1 truncate").children(payee.name),
             props.value.kind === "id" && props.value.id === payee.id ? Icon(h, Check, { size: 13, class: "text-accent-fg" }) : null,
           ],
+        })
+      // Last, so Enter after a few letters picks the payee they match rather than creating a new one.
+      if (search && !exact)
+        items.push({
+          key: "__create",
+          pick: pick({ kind: "name", name: search }),
+          children: [Icon(h, Plus, { size: 13, class: "text-muted" }), h.span.children("Créer « ", h.span.class("text-fg").children(search), " »")],
         })
       hidden = Math.max(0, matches.length - MAX_PAYEE_OPTIONS)
       groups.push({ items })

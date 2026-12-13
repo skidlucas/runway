@@ -64,6 +64,20 @@ test("Tab from the amount opens the payee search, then the category search while
   await page.keyboard.press("Escape")
 })
 
+test("Enter after a few letters picks the payee they match instead of creating one", async ({ page }) => {
+  await open(page, "/accounts")
+  await page.getByRole("main").getByRole("link", { name: /Compte joint/ }).click()
+  await page.getByRole("button", { name: "Opération", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Nouvelle opération" })
+  await dialog.getByLabel("Montant").fill("3")
+  await page.keyboard.press("Tab")
+  await page.keyboard.type("Boulang")
+  await expect(page.getByRole("option").last()).toHaveText("Créer « Boulang »")
+  await page.keyboard.press("Enter")
+  await expect(dialog.getByRole("button", { name: "Boulangerie" })).toBeFocused()
+  await page.keyboard.press("Escape")
+})
+
 test("budgets a category from the month view", async ({ page }) => {
   await open(page, "/budget")
   const toBudget = visible(page.getByTestId("to-budget"))
