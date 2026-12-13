@@ -2,6 +2,7 @@ import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { RadioGroup, Tabs as KitTabs } from "effect/ui/kit"
 import { formatMoney } from "#domain/money"
+import { KeepFocusOnPage } from "./dom.ts"
 import { Check, Search, Upload, X } from "./icons.ts"
 import type { IconNode } from "./icons.ts"
 
@@ -460,6 +461,7 @@ export const ErrorState = <M>(h: H<M>, options: { readonly onRetry?: M; readonly
   h.div
     .attr("role", "alert")
     .class("flex flex-col items-start gap-2", options.class)
+    .onMount(KeepFocusOnPage({}))
     .children(
       h.p.class("text-muted").children("Impossible de charger ces données."),
       options.onRetry === undefined ? null : Button(h, { size: "sm" }).on("click", options.onRetry).children("Réessayer"),

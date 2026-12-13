@@ -150,7 +150,7 @@ export const RegisterPage = Html.component({
     },
     ClearedSearch: ($) => {
       const { accountId, ...search } = $.props
-      const cleared = $.evolve({ text: "", selected: [] })
+      const cleared = $.evolve({ text: "", selected: [] }).run(focusRef(SearchField))
       return isFiltered(search)
         ? cleared.run(AppNavigation.Register.push({ params: { accountId }, search: {} }).pipe(Command.asNoop))
         : cleared

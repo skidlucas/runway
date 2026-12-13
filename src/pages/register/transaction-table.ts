@@ -350,7 +350,7 @@ export const transactionTable = (
                       element: trigger(
                         h.div
                           .key(key)
-                          .attrs({ role: "row", "data-testid": "scheduled-row" })
+                          .attrs({ role: "row", "data-testid": "scheduled-row", ...(line.row.next ? { tabindex: "-1" } : {}) })
                           .class(columns, "group h-9 border-b border-line-subtle px-5 text-muted hover:bg-hover data-[popup-open]:bg-hover"),
                         key,
                       ),

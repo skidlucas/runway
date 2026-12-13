@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { Dialog as KitDialog, Menu as KitMenu, Popover as KitPopover, Select as KitSelect } from "effect/ui/kit"
+import { ReturnFocusToOpener } from "./dom.ts"
 import { Check, ChevronDown, ChevronRight, X } from "./icons.ts"
 import type { IconNode } from "./icons.ts"
 import { Button, cx, Icon, IconButton, Kbd } from "./ui.ts"
@@ -55,7 +56,8 @@ export const Dialog = <M, R = never>(
               .class(
                 "animate-pop fixed left-1/2 top-[12vh] z-50 flex max-h-[80vh] w-[calc(100vw-24px)] -translate-x-1/2 flex-col rounded-[12px] border border-line-control bg-elevated shadow-[var(--shadow-modal)] outline-none",
               )
-              .style({ maxWidth: `${options.width ?? 520}px` }),
+              .style({ maxWidth: `${options.width ?? 520}px` })
+              .onMount(ReturnFocusToOpener({})),
           )
           .children(
             h.div.class("flex items-start gap-3 border-b border-line px-5 pb-3.5 pt-[18px]").children(
@@ -118,7 +120,7 @@ export const Sheet = <M, R = never>(h: H<M>, options: { readonly key?: string; r
     onEmit: { RequestedOpen: () => undefined, RequestedClose: () => options.onClose, Settled: () => undefined },
     view: (dialog) =>
       (dialog.portal(h.div) ?? h.div.class("hidden")).children(
-        dialog.popup(h.div.class("animate-pop fixed inset-0 z-50 flex flex-col bg-bg outline-none")).children(
+        dialog.popup(h.div.class("animate-pop fixed inset-0 z-50 flex flex-col bg-bg outline-none").onMount(ReturnFocusToOpener({}))).children(
           dialog.title(h.h2.class("sr-only")).children(options.title),
           options.children,
         ),

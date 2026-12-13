@@ -62,6 +62,7 @@ export const LoginPageNoDeps = Html.component({
         .on("submit", LoginPageMessage.SubmittedLoginForm())
         .children(
           Logo(h, { size: 48 }),
+          h.h1.class("sr-only").children("Connexion à runway"),
           h.div.class("flex flex-col gap-2").children(
             h.label.attr("for", "password").class("text-[12px] text-muted").children("Mot de passe"),
             Input(h, "h-10")

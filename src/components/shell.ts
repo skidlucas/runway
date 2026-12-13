@@ -268,10 +268,11 @@ export const PageHeader = <M, R = never>(
       h.h1.class("flex min-w-0 items-center gap-2.5 max-md:text-[22px] max-md:font-semibold max-md:tracking-[-0.02em]").children(
         options.crumb !== undefined && options.crumb !== null
           ? [
-              h.span.class("text-muted max-md:hidden").children(options.title),
+              h.span.class("text-muted max-md:sr-only").children(options.title),
               h.span.attr("aria-hidden", "true").class("text-ghost max-md:hidden").children("/"),
+              // Only text is truncated: the hidden overflow would also cut the touch area of a button.
               h.span
-                .class("min-w-0 truncate font-medium")
+                .class("min-w-0 font-medium", typeof options.crumb === "string" ? "truncate" : "flex items-center")
                 .attrs(options.crumbTitle ? { title: options.crumbTitle } : {})
                 .children(options.crumb),
             ]
