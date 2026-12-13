@@ -32,7 +32,12 @@ export const Swipe = Schema.NullOr(
 export type Swipe = typeof Swipe.Type
 
 /** The editable cell of the desktop register whose field is drawn for real; the others are drawn as plain buttons. */
-export const ActiveCell = Schema.NullOr(Schema.Struct({ id: Schema.String, field: Schema.Literals(["date", "payee", "category", "amount", "menu"]) }))
+export const ActiveCell = Schema.NullOr(Schema.Struct({
+    id: Schema.String,
+    field: Schema.Literals(["date", "payee", "category", "amount", "menu"]),
+    /** Until the field has mounted: it opens as it mounts, and only then. */
+    opening: Schema.Boolean,
+  }),)
 export type ActiveCell = typeof ActiveCell.Type
 
 export const RemovableFilter = Schema.Literals(["categoryId", "month", "uncategorized"])
@@ -50,6 +55,7 @@ export const RegisterMessage = UiSchema.TaggedEnum({
   ToggledExpanded: { id: Schema.String },
   ChangedOverlay: { overlay: Overlay },
   ActivatedCell: { cell: ActiveCell },
+  OpenedCell: {},
   OpenedDialog: { dialog: RegisterDialog },
   ClosedDialog: {},
   Scrolled: { last: Schema.Number, atEnd: Schema.Boolean },

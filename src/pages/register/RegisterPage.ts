@@ -159,6 +159,7 @@ export const RegisterPage = Html.component({
     // The row's actions button opens its menu as it mounts it; it stays mounted once closed, so
     // that the focus goes back to it.
     ActivatedCell: ($, { cell }) => $.evolve(cell?.field === "menu" ? { cell, overlay: { id: `menu:${cell.id}`, sub: null } } : { cell }),
+    OpenedCell: ($) => ($.model.cell?.opening ? $.evolve({ cell: { ...$.model.cell, opening: false } }) : $.model),
     OpenedDialog: ($, { dialog }) => $.evolve({ dialog, overlay: null, swipe: null }),
     ClosedDialog: ($) => $.evolve({ dialog: null }),
     Scrolled: ($, { last, atEnd }) => {

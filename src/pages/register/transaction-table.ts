@@ -1,3 +1,6 @@
+import { Effect } from "effect"
+import { Mount } from "effect/ui"
+import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { VirtualList } from "effect/ui/kit"
 import { InlineEdit } from "#components/dates"
@@ -39,7 +42,17 @@ type Field = NonNullable<ActiveCell>["field"]
 // that loading the page pays for. Until a cell is pressed it is drawn as a plain button that looks
 // the same; pressing it mounts the real one, already open.
 const isActive = (ctx: RowContext, id: string, field: Field) => ctx.cell?.id === id && ctx.cell.field === field
-const activate = (id: string, field: Field) => RegisterMessage.ActivatedCell({ cell: { id, field } })
+const activate = (id: string, field: Field) => RegisterMessage.ActivatedCell({ cell: { id, field, opening: true } })
+
+const CellMounted = Mount.make("register/CellMounted", {}, () => Effect.succeed(true))
+
+/**
+ * The real field of the pressed cell. It opens only as it first mounts: once mounted, the cell
+ * stops asking, so a row the list draws again after scrolling away comes back closed.
+ */
+const liveCell = <R>(h: H, field: View.Input<RegisterMessage, R>) =>
+  h.div.class("contents").onMount(Mount.map(CellMounted({}), () => RegisterMessage.OpenedCell())).children(field)
+const opening = (ctx: RowContext) => ctx.cell?.opening ?? false
 
 /** The scheduled line's category, or what it is instead. */
 export const scheduledCategory = (row: ScheduledRow, ctx: RowContext) =>
@@ -81,11 +94,14 @@ const inlineCategory = (h: H, tx: TxRow, ctx: RowContext) => {
   const triggerClass = cx("truncate", !tx.categoryId && "text-warning")
   return h.span.class("flex min-w-0 items-center gap-1.5").children(
     isActive(ctx, tx.id, "category")
-      ? CategoryPicker(h, {
-          key: `category:${tx.id}`,
-          props: { value: tx.categoryId, variant: "inline", class: "min-w-0", triggerClass, placeholder: "À catégoriser", autoOpen: true },
-          onEmit: ({ value }) => RegisterMessage.ChangedCategory({ id: tx.id, categoryId: value }),
-        })
+      ? liveCell(
+          h,
+          CategoryPicker(h, {
+            key: `category:${tx.id}`,
+            props: { value: tx.categoryId, variant: "inline", class: "min-w-0", triggerClass, placeholder: "À catégoriser", autoOpen: opening(ctx) },
+            onEmit: ({ value }) => RegisterMessage.ChangedCategory({ id: tx.id, categoryId: value }),
+          }),
+        )
       : DormantPicker(h, {
           class: "min-w-0",
           triggerClass,
@@ -183,11 +199,14 @@ export const transactionTable = (
         label: `Sélectionner ${describe}`,
       }),
       isActive(ctx, tx.id, "date")
-        ? InlineDate(h, {
-            key: `date:${tx.id}`,
-            props: { date: tx.date, disabled: !!tx.parentId, autoOpen: true },
-            onEmit: ({ day }) => RegisterMessage.ChangedDate({ id: tx.id, day }),
-          })
+        ? liveCell(
+            h,
+            InlineDate(h, {
+              key: `date:${tx.id}`,
+              props: { date: tx.date, disabled: !!tx.parentId, autoOpen: opening(ctx) },
+              onEmit: ({ day }) => RegisterMessage.ChangedDate({ id: tx.id, day }),
+            }),
+          )
         : h.div.class("contents").children(
             h.button
               .attrs({ type: "button", title: formatDayLong(tx.date), "aria-haspopup": "dialog", "aria-expanded": "false" })
@@ -198,19 +217,22 @@ export const transactionTable = (
           ),
       h.span.class("flex min-w-0 items-center gap-1.5").children(
         isActive(ctx, tx.id, "payee")
-          ? PayeePicker(h, {
-              key: `payee:${tx.id}`,
-              props: {
-                value: payeeValueOf(tx),
-                currentAccountId: tx.accountId,
-                variant: "inline",
-                class: "min-w-0 flex-1",
-                triggerClass: "truncate",
-                placeholder: "—",
-                autoOpen: true,
-              },
-              onEmit: ({ value }) => RegisterMessage.ChangedPayee({ id: tx.id, payee: value }),
-            })
+          ? liveCell(
+              h,
+              PayeePicker(h, {
+                key: `payee:${tx.id}`,
+                props: {
+                  value: payeeValueOf(tx),
+                  currentAccountId: tx.accountId,
+                  variant: "inline",
+                  class: "min-w-0 flex-1",
+                  triggerClass: "truncate",
+                  placeholder: "—",
+                  autoOpen: opening(ctx),
+                },
+                onEmit: ({ value }) => RegisterMessage.ChangedPayee({ id: tx.id, payee: value }),
+              }),
+            )
           : DormantPicker(h, {
               class: "min-w-0 flex-1",
               triggerClass: "truncate",
@@ -234,20 +256,23 @@ export const transactionTable = (
             : inlineCategory(h, tx, ctx),
       showAccount ? h.span.class("truncate text-muted").attr("title", tx.accountName).children(tx.accountName) : null,
       isActive(ctx, tx.id, "amount")
-        ? InlineEdit(h, {
-            key: `amount:${tx.id}`,
-            props: {
-              value: amountInput(tx.amount),
-              label: "Montant",
-              inputMode: "decimal",
-              disabled: tx.isParent || !!tx.parentId,
-              class: "text-right",
-              inputClass: "num w-full text-right text-[12px]",
-              autoStart: true,
-            },
-            onEmit: ({ text }) => RegisterMessage.ChangedAmount({ id: tx.id, text }),
-            slots: { content: amount },
-          })
+        ? liveCell(
+            h,
+            InlineEdit(h, {
+              key: `amount:${tx.id}`,
+              props: {
+                value: amountInput(tx.amount),
+                label: "Montant",
+                inputMode: "decimal",
+                disabled: tx.isParent || !!tx.parentId,
+                class: "text-right",
+                inputClass: "num w-full text-right text-[12px]",
+                autoStart: opening(ctx),
+              },
+              onEmit: ({ text }) => RegisterMessage.ChangedAmount({ id: tx.id, text }),
+              slots: { content: amount },
+            }),
+          )
         : h.button
             .attrs({ type: "button" })
             .disabled(tx.isParent || !!tx.parentId)
