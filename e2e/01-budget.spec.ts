@@ -42,6 +42,28 @@ test("enters an expense and updates the balance", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("group", { name: "Aujourd'hui" })).toContainText("1 457,50 €")
 })
 
+test("Tab from the amount opens the payee search, then the category search while it is empty", async ({ page }) => {
+  await open(page, "/accounts")
+  await page.getByRole("main").getByRole("link", { name: /Compte joint/ }).click()
+  await page.getByRole("button", { name: "Opération", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Nouvelle opération" })
+  await dialog.getByLabel("Montant").fill("7")
+  await page.keyboard.press("Tab")
+  await page.keyboard.type("Primeur")
+  await page.getByRole("option", { name: "Créer « Primeur »" }).click()
+  await expect(dialog.getByRole("button", { name: "Primeur" })).toBeFocused()
+  await page.keyboard.press("Tab")
+  await page.keyboard.type("Courses")
+  await page.keyboard.press("Enter")
+  await expect(dialog.getByRole("button", { name: "Courses" })).toBeFocused()
+  // The category is filled: Tab moves on instead of opening it again.
+  await page.keyboard.press("Shift+Tab")
+  await page.keyboard.press("Tab")
+  await expect(page.getByRole("option")).toHaveCount(0)
+  await expect(dialog.getByRole("button", { name: "Courses" })).toBeFocused()
+  await page.keyboard.press("Escape")
+})
+
 test("budgets a category from the month view", async ({ page }) => {
   await open(page, "/budget")
   const toBudget = visible(page.getByTestId("to-budget"))

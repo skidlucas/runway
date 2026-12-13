@@ -25,6 +25,7 @@ const Message = UiSchema.TaggedEnum({
   PickedKind: { kind: Kind },
   TypedAmount: { amount: Schema.String },
   PressedKey: { key: Schema.String },
+  TabbedTo: { picker: Schema.Literals(["payee", "category"]) },
   PickedPayee: { payee: PayeeValue },
   PickedCategory: { categoryId: Schema.NullOr(Schema.String) },
   PickedAccount: { accountId: Schema.String },
@@ -105,6 +106,9 @@ export const TransactionEntry = Html.component({
     /** From a dropped file until the form is filled from it, or the reading fails. */
     reading: Schema.Boolean,
     saving: Schema.Boolean,
+    /** Tab opens the next picker: each count mounts a fresh picker that starts open. */
+    payeeOpens: Schema.Number,
+    categoryOpens: Schema.Number,
   }),
   message: Message,
   events: UiSchema.TaggedEnum({ Closed: {} }),
@@ -130,11 +134,15 @@ export const TransactionEntry = Html.component({
     over: false,
     reading: false,
     saving: false,
+    payeeOpens: 0,
+    categoryOpens: 0,
   }),
   update: {
     PickedKind: ($, { kind }) => $.evolve({ kind }),
     TypedAmount: ($, { amount }) => $.evolve({ amount }),
     PressedKey: ($, { key }) => $.evolve({ amount: pressKey($.model.amount, key) }),
+    TabbedTo: ($, { picker }) =>
+      $.evolve(picker === "payee" ? { payeeOpens: $.model.payeeOpens + 1 } : { categoryOpens: $.model.categoryOpens + 1 }),
     PickedPayee: ($, { payee }) => $.evolve(withPayee($.model, payee, dataOf($.queries.payees) ?? [])),
     PickedCategory: ($, { categoryId }) => $.evolve({ categoryId, categoryTouched: true }),
     PickedAccount: ($, { accountId }) => $.evolve({ accountId }),
@@ -234,9 +242,10 @@ export const TransactionEntry = Html.component({
       })
     const payeePicker = (inline: boolean) =>
       PayeePicker(h, {
-        key: "payee",
+        key: inline ? "payee" : `payee:${m.payeeOpens}`,
         props: {
           value: m.payee,
+          ...(inline ? {} : { triggerId: "entry-payee", autoOpen: m.payeeOpens > 0 }),
           ...(accountId ? { currentAccountId: accountId } : {}),
           ...(inline ? { variant: "inline", class: "min-w-0 flex-1", triggerClass: "justify-end text-right font-medium", placeholder: "Choisir" } : {}),
         },
@@ -244,9 +253,10 @@ export const TransactionEntry = Html.component({
       })
     const categoryPicker = (inline: boolean) =>
       CategoryPicker(h, {
-        key: "category",
+        key: inline ? "category" : `category:${m.categoryOpens}`,
         props: {
           value: m.categoryId,
+          ...(inline ? {} : { triggerId: "entry-category", autoOpen: m.categoryOpens > 0 }),
           available,
           ...(inline ? { variant: "inline", class: "min-w-0", triggerClass: "justify-end text-right font-medium", placeholder: "Choisir" } : {}),
         },
@@ -393,11 +403,24 @@ export const TransactionEntry = Html.component({
               .style({ outline: "none" })
               .class("num w-[260px] bg-transparent text-center text-[40px] font-medium tracking-[-0.03em] placeholder:text-ghost")
               .value(m.amount)
-              .on("input", ({ value }) => Message.TypedAmount({ amount: value })),
+              .on("input", ({ value }) => Message.TypedAmount({ amount: value }))
+              .on("keydown", ({ key, shift }) => (key === "Tab" && !shift ? Message.TabbedTo({ picker: "payee" }) : undefined), {
+                preventDefault: true,
+              }),
             h.span.class("num text-[28px] text-faint").children("€"),
           ),
           h.div.class("grid grid-cols-2 gap-3").children(
-            Field(h, { label: "Bénéficiaire", group: true, children: payeePicker(false) }),
+            Field(h, {
+              label: "Bénéficiaire",
+              group: true,
+              // Only the closed trigger reaches this listener: the open picker's search field handles its own keys.
+              children: h.div
+                .on("keydown", ({ key, shift }) =>
+                  key === "Tab" && !shift && m.categoryId === null ? Message.TabbedTo({ picker: "category" }) : undefined,
+                  { preventDefault: true },
+                )
+                .children(payeePicker(false)),
+            }),
             h.div.attrs({ role: "group", "aria-label": "Catégorie" }).class("flex flex-col gap-1.5").children(
               h.span.class("text-[12px] text-muted").children("Catégorie"),
               categoryPicker(false),

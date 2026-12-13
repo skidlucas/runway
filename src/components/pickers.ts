@@ -7,10 +7,10 @@ import { formatMoney } from "#domain/money"
 import { normalizeText } from "#domain/rules"
 import { GetAccounts, GetCategories, GetPayeeNames } from "#data/queries"
 import type { AccountItem, CategoryGroup, PayeeName } from "#data/types"
-import { scrollToId } from "./dom.ts"
+import { focusRef, scrollToId } from "./dom.ts"
 import { ArrowLeftRight, Check, ChevronDown, Plus } from "./icons.ts"
 import { Popover, Select } from "./overlays.ts"
-import type { Overlay } from "./overlays.ts"
+import type { Overlay, PopoverCloseReason } from "./overlays.ts"
 import { cx, Icon } from "./ui.ts"
 
 type H<M> = Html.H<M>
@@ -147,11 +147,15 @@ const PickerMessage = UiSchema.TaggedEnum({
   TypedQuery: { query: Schema.String },
   MovedActive: { index: Schema.Number },
   Picked: { value: Schema.Unknown },
+  Escaped: {},
 })
 type PickerMessage = typeof PickerMessage.Type
 
+const PickerTrigger = Html.ref("PickerTrigger", "button")
+
 const pickerOverlay = (open: boolean): Overlay => (open ? { id: "picker", sub: null } : null)
 const onPickerOverlay = (overlay: Overlay) => PickerMessage.ChangedOpen({ open: overlay !== null })
+const onPickerClose = (reason: PopoverCloseReason) => (reason === "escape-key" ? PickerMessage.Escaped() : undefined)
 
 const trigger = <M, R = never>(h: H<M>, variant: "field" | "inline", className: string | undefined, label: string, placeholder: string, icon?: Content<M, R>) =>
   h.button
@@ -199,7 +203,9 @@ const pickerUpdate = <E>(toEvent: (value: unknown) => E) => ({
   ChangedOpen: ($: any, { open }: { open: boolean }) => $.evolve(open ? { open, query: "", active: 0 } : closed),
   TypedQuery: ($: any, { query }: { query: string }) => $.evolve({ query, active: 0 }),
   MovedActive: ($: any, { index }: { index: number }) => $.evolve({ active: index }).run(showActive("picker", index)),
-  Picked: ($: any, { value }: { value: unknown }) => $.evolve(closed).emit(toEvent(value)),
+  // In a dialog, removing the list drops the focus on the dialog before the kit can return it.
+  Picked: ($: any, { value }: { value: unknown }) => $.evolve(closed).emit(toEvent(value)).run(focusRef(PickerTrigger)),
+  Escaped: ($: any) => $.evolve(closed).run(focusRef(PickerTrigger)),
 })
 
 // --- Category ------------------------------------------------------------------------
@@ -217,6 +223,8 @@ const CategoryPickerProps = Schema.Struct({
   class: Schema.optional(Schema.String),
   triggerClass: Schema.optional(Schema.String),
   autoOpen: Schema.optional(Schema.Boolean),
+  /** Needed with `autoOpen`, so closing the picker gives the focus back to its trigger. */
+  triggerId: Schema.optional(Schema.String),
   variant: Schema.optional(Schema.Literals(["field", "inline"])),
   ariaLabel: Schema.optional(Schema.String),
 })
@@ -274,10 +282,13 @@ export const CategoryPicker = Html.component({
         id: "picker",
         overlay: pickerOverlay(model.open),
         onOverlay: onPickerOverlay,
+        onClose: onPickerClose,
         class: "w-[300px]",
-        trigger: trigger(h, variant, props.triggerClass, selected?.name ?? "", props.placeholder ?? "Catégorie").attrs(
-          props.ariaLabel ? { "aria-label": props.ariaLabel } : {},
-        ),
+        ...(props.triggerId === undefined ? {} : { triggerId: props.triggerId }),
+        trigger: trigger(h, variant, props.triggerClass, selected?.name ?? "", props.placeholder ?? "Catégorie").ref(PickerTrigger).attrs({
+          ...(props.ariaLabel ? { "aria-label": props.ariaLabel } : {}),
+          ...(props.triggerId === undefined ? {} : { id: props.triggerId }),
+        }),
         children: model.open
           ? CommandList(h, {
               id: "picker",
@@ -335,6 +346,8 @@ export const PayeePicker = Html.component({
     transfers: Schema.optional(Schema.Boolean),
     ariaLabel: Schema.optional(Schema.String),
     autoOpen: Schema.optional(Schema.Boolean),
+    /** Needed with `autoOpen`, so closing the picker gives the focus back to its trigger. */
+    triggerId: Schema.optional(Schema.String),
   }),
   model: PickerState,
   message: PickerMessage,
@@ -402,7 +415,9 @@ export const PayeePicker = Html.component({
         id: "picker",
         overlay: pickerOverlay(model.open),
         onOverlay: onPickerOverlay,
+        onClose: onPickerClose,
         class: "w-[320px]",
+        ...(props.triggerId === undefined ? {} : { triggerId: props.triggerId }),
         trigger: trigger(
           h,
           variant,
@@ -410,7 +425,12 @@ export const PayeePicker = Html.component({
           label,
           props.placeholder ?? "Bénéficiaire",
           props.value.kind === "transfer" ? Icon(h, ArrowLeftRight, { size: 13, class: "shrink-0 text-muted" }) : undefined,
-        ).attrs(props.ariaLabel ? { "aria-label": props.ariaLabel } : {}),
+        )
+          .ref(PickerTrigger)
+          .attrs({
+            ...(props.ariaLabel ? { "aria-label": props.ariaLabel } : {}),
+            ...(props.triggerId === undefined ? {} : { id: props.triggerId }),
+          }),
         children: model.open
           ? CommandList(h, {
               id: "picker",

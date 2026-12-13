@@ -141,6 +141,11 @@ export const Popover = <M, B extends View.PartTarget<"button">, R = never>(
     readonly trigger: B
     readonly align?: "start" | "center" | "end"
     readonly class?: string
+    /**
+     * The trigger's `id`, for a popover the app opens by itself: the kit only knows which trigger
+     * to give the focus back to when one was pressed.
+     */
+    readonly triggerId?: string
     /** Told apart from the other ways to close, such as Escape from a click outside. */
     readonly onClose?: (reason: PopoverCloseReason) => M | undefined
     readonly children: Content<M, R>
@@ -148,7 +153,12 @@ export const Popover = <M, B extends View.PartTarget<"button">, R = never>(
 ) =>
   KitPopover(h, {
     key: options.id,
-    props: { open: options.overlay?.id === options.id, align: options.align ?? "start", sideOffset: 6 },
+    props: {
+      open: options.overlay?.id === options.id,
+      align: options.align ?? "start",
+      sideOffset: 6,
+      ...(options.triggerId === undefined ? {} : { triggerId: options.triggerId }),
+    },
     onEmit: {
       RequestedOpen: () => options.onOverlay(opened(options.id)),
       RequestedClose: ({ reason }) => options.onClose?.(reason) ?? options.onOverlay(null),
