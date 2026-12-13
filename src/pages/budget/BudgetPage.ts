@@ -42,7 +42,7 @@ import { AppNavigation } from "#navigation"
 import { AppRoute } from "#routes"
 import type { BudgetMonthDto } from "#server/services/budget"
 import { budgetTable } from "./budget-table.ts"
-import { BudgetDialog, BudgetInput, BudgetMessage, BudgetTrigger } from "./messages.ts"
+import { AvailableTrigger, BudgetDialog, BudgetInput, BudgetMessage, BudgetTrigger } from "./messages.ts"
 import { MobileBudgetDialog, mobileBudget } from "./mobile-budget.ts"
 import { MoveMoneyDialog } from "./MoveMoneyDialog.ts"
 
@@ -90,7 +90,11 @@ export const BudgetPage = Html.component({
       ToggledHidden: ($) => $.evolve({ showHidden: !$.model.showHidden }),
       ChangedOverlay: ($, { overlay }) => $.evolve({ overlay, livePopover: overlay?.id ?? $.model.livePopover }),
       OpenedDialog: ($, { dialog }) => $.evolve({ dialog, overlay: null }),
-      ClosedDialog: ($) => $.evolve({ dialog: null }),
+      // The move dialog opens from an item of the available popover, which is gone by the time it closes.
+      ClosedDialog: ($) =>
+        $.model.dialog?.kind === "move"
+          ? $.evolve({ dialog: null }).run(focusRef(AvailableTrigger.at($.model.dialog.categoryId)))
+          : $.evolve({ dialog: null }),
       StartedEdit: ($, { target }) =>
     target === null
       ? $.evolve({ editing: null })

@@ -113,7 +113,8 @@ export const Confirm = <M, R = never>(
 export const Sheet = <M, R = never>(h: H<M>, options: { readonly key?: string; readonly open: boolean; readonly onClose: M; readonly title: string; readonly children: Content<M, R> }) =>
   KitDialog(h, {
     key: options.key ?? "sheet",
-    props: { open: options.open },
+    // Focuses the sheet itself, so a tap doesn't land the focus ring on its first button.
+    props: { open: options.open, initialFocus: false },
     onEmit: { RequestedOpen: () => undefined, RequestedClose: () => options.onClose, Settled: () => undefined },
     view: (dialog) =>
       (dialog.portal(h.div) ?? h.div.class("hidden")).children(
@@ -303,7 +304,7 @@ export const Menu = <M, B extends View.PartTarget<"button">>(
 
 /**
  * Marks a row as the target of a context menu, under the id its actions are looked up by. The kit only
- * takes a `<div>`: give it `tabindex="-1"` when a link inside already takes the focus.
+ * takes a `<div>`: give it `tabindex="-1"` when a control inside already takes the focus.
  */
 export type RowTrigger = <B extends View.PartTarget<"div">>(element: B, rowId: string) => ReturnType<B["attr"]>
 

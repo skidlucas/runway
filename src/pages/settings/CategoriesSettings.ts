@@ -7,8 +7,8 @@ import { ArrowDown, ArrowUp, Eye, EyeOff, MoreHorizontal, Plus, Trash2 } from "#
 import { ContextMenu, Menu, type MenuEntry, Overlay, type RowTrigger } from "#components/overlays"
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
-import { Button, cx, Icon, IconButton, Input, revealOnHover, SkeletonRows } from "#components/ui"
-import { act, fire, CreateCategory, ReorderCategories, UpdateCategory, UpdateCategoryGroup } from "#data/commands"
+import { Button, cx, ErrorState, Icon, IconButton, Input, revealOnHover, SkeletonRows } from "#components/ui"
+import { act, fire, CreateCategory, RefreshData, ReorderCategories, UpdateCategory, UpdateCategoryGroup } from "#data/commands"
 import { GetCategories } from "#data/queries"
 import type { CategoryGroup } from "#data/types"
 
@@ -40,6 +40,7 @@ const deletingCategory = (c: { readonly id: string; readonly name: string }): De
 })
 
 const Message = UiSchema.TaggedEnum({
+  Retried: {},
   ChangedOverlay: { overlay: Overlay },
   MovedGroup: { id: Schema.String, delta: Schema.Number },
   MovedCategory: { id: Schema.String, delta: Schema.Number },
@@ -98,6 +99,7 @@ export const CategoriesSettings = Html.component({
 }).make({
   init: () => ({ overlay: null, deleting: null, newGroup: false, adding: null, name: "" }),
   update: {
+    Retried: ($) => $.run(RefreshData.make({ kinds: ["categories"] })),
     ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
     MovedGroup: ($, { id, delta }) => {
       const order = reordered(dataOf($.queries.categories) ?? [], { kind: "group", id, delta })
@@ -141,7 +143,9 @@ export const CategoriesSettings = Html.component({
             itemsFor: (rowId) => menuFor(tree, rowId),
             rows: (trigger) => h.div.class("max-w-[860px]").children(tree.map((g, gi) => groupSection(h, tree, g, gi, m, trigger))),
           })
-        : SkeletonRows(h),
+        : h.queries.categories._tag === "Failure"
+            ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-4" })
+            : SkeletonRows(h),
       m.newGroup ? NewGroupDialog(h, { key: "new-group", onEmit: () => Message.ClosedNewGroup() }) : null,
       m.deleting ? DeleteCategoriesDialog(h, { key: `delete:${m.deleting.id}`, props: m.deleting, onEmit: () => Message.ClosedDelete() }) : null,
     )
@@ -216,6 +220,7 @@ const groupSection = (h: H, tree: ReadonlyArray<CategoryGroup>, g: CategoryGroup
     trigger(
       h.div
         .key(`g:${g.id}`)
+        .attr("tabindex", "-1")
         .class("group flex h-[34px] items-center gap-2 border-b border-line-subtle bg-row-group px-5 font-medium text-fg-2 data-[popup-open]:bg-hover"),
       `g:${g.id}`,
     ).children(
@@ -237,7 +242,7 @@ const groupSection = (h: H, tree: ReadonlyArray<CategoryGroup>, g: CategoryGroup
       trigger(
         h.div
           .key(`c:${c.id}`)
-          .attr("data-testid", "category-settings-row")
+          .attrs({ "data-testid": "category-settings-row", tabindex: "-1" })
           .class("group flex h-9 items-center gap-2 border-b border-line-subtle pl-9 pr-5 hover:bg-hover data-[popup-open]:bg-hover"),
         `c:${c.id}`,
       ).children(

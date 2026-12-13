@@ -1,11 +1,11 @@
 import { Layer, Schema, Stream } from "effect"
-import { Command, Component, Router, Subscription, UiSchema } from "effect/ui"
+import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui"
 import { Html, HtmlSubscription } from "effect/ui/html"
 import { AppContext } from "#components/app-context"
 import { AppUi, AppUiCommands, EntryDefaults } from "#components/app-ui"
 import { TransactionEntry } from "#components/transaction-entry"
 import { CommandPalette } from "#components/command-palette"
-import { NoClickAfterLongPress } from "#components/dom"
+import { FocusAnchorOnClick, NoClickAfterLongPress } from "#components/dom"
 import { Fab, Sidebar, TabBar } from "#components/shell"
 import { shortcutBlocked } from "#components/keys"
 import { followSystemTheme } from "#components/theme"
@@ -13,6 +13,7 @@ import { ToastCommands, Toaster, Toasts } from "#components/toast"
 import { CommandsLive, RefreshData, SyncSchedules } from "#data/commands"
 import { QueriesLive } from "#data/queries"
 import { browserTimeZone, localToday } from "#lib/local-time"
+import { pageTransition } from "#lib/page-transitions"
 import { Pages } from "#pages/Pages"
 import { LoginPage } from "#pages/login/LoginPage"
 import { AppRoute } from "#routes"
@@ -36,6 +37,31 @@ export const AppProps = Schema.Struct({
   mobile: Schema.Boolean,
   today: Schema.String,
 })
+
+const PAGE_TITLES: Record<AppRoute["_tag"], string | null> = {
+  Index: null,
+  Login: "Connexion",
+  Budget: "Budget",
+  Accounts: "Comptes",
+  Register: "Opérations",
+  Dashboard: "Tableau de bord",
+  Forecast: "Prévision",
+  Insights: "Insights",
+  Schedules: "Échéances",
+  Wealth: "Patrimoine",
+  More: "Plus",
+  Settings: "Réglages",
+  SettingsCategories: "Catégories · Réglages",
+  SettingsRules: "Règles · Réglages",
+  SettingsPayees: "Bénéficiaires · Réglages",
+  SettingsData: "Données · Réglages",
+  NotFound: "Page introuvable",
+}
+
+const pageTitle = (route: AppRoute) => {
+  const title = PAGE_TITLES[route._tag]
+  return title ? `${title} · runway` : "runway"
+}
 
 const syncSchedules = () =>
   SyncSchedules.make({ timeZone: browserTimeZone() }).pipe(
@@ -62,7 +88,8 @@ const AppNoDeps = Html.component({
   update: {
     ChangedRoute: ($, { route }) => {
       if (route._tag === "Index") return $.run(Router.replace(AppRoute, AppRoute.Budget({ search: {} })).pipe(Command.asNoop))
-      const next = $.evolve({ route })
+      const transition = pageTransition($.model.route, route, $.model.mobile)
+      const next = transition ? $.evolve({ route }).viewTransition([transition]) : $.evolve({ route })
       // Signing in leads here without a page load: the day's sync, skipped on the login page, runs now.
       const signedIn = $.model.route._tag === "Login" && route._tag !== "Login"
       return signedIn && $.model.syncedOn !== $.model.today ? next.evolve({ syncedOn: $.model.today }).run(syncSchedules()) : next
@@ -88,6 +115,7 @@ const AppNoDeps = Html.component({
     ChangedSystemTheme: ($) => $.run(followSystemTheme()),
     ReloadedData: ($) => $.run(RefreshData.make({ kinds: ["everything"] }).pipe(Command.asNoop)),
   },
+  head: ({ model }) => [Head.title(pageTitle(model.route))],
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
     HtmlSubscription.onMediaQuery("(max-width: 767px)", (mobile) => AppMessage.ChangedMobile({ mobile })),
@@ -131,6 +159,7 @@ const AppNoDeps = Html.component({
             : [
                 h.a
                   .attr("href", "#main")
+                  .onMount(FocusAnchorOnClick({}))
                   .class(
                     "sr-only rounded-[6px] border border-line bg-panel px-3 py-2 focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50",
                   )
@@ -141,7 +170,7 @@ const AppNoDeps = Html.component({
                     h.div.class("max-md:hidden").children(Sidebar(h, { key: "sidebar", props: { route: model.route } })),
                     h.main
                       .attrs({ id: "main", tabindex: "-1" })
-                      .class("flex min-w-0 flex-col outline-none max-md:pb-[100px]")
+                      .class("flex min-w-0 flex-col outline-none max-md:pb-[calc(148px+env(safe-area-inset-bottom))]")
                       .children(Pages(h, model.route)),
                   ),
                 TabBar(h, model.route),

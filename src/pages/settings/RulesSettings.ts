@@ -7,8 +7,8 @@ import { dataOf } from "#components/pickers"
 import { RuleEditor, ruleNames } from "#components/rule-editor"
 import { PageHeader } from "#components/shell"
 import { toast } from "#components/toast"
-import { Button, Chip, cx, EmptyState, Icon, IconButton, revealOnHover, SectionTitle, SkeletonRows, Switch } from "#components/ui"
-import { act, ApplyRule, CreateRule, DeleteRule, fire, ReorderRules, UpdateRule } from "#data/commands"
+import { Button, Chip, cx, EmptyState, ErrorState, Icon, IconButton, revealOnHover, SectionTitle, SkeletonRows, Switch } from "#components/ui"
+import { act, ApplyRule, CreateRule, DeleteRule, fire, RefreshData, ReorderRules, UpdateRule } from "#data/commands"
 import { GetAccounts, GetCategories, GetPayeeNames, GetRules, GetRuleSuggestions } from "#data/queries"
 import type { RuleItem, RuleSuggestionItem } from "#data/types"
 import { dto } from "#domain/rpc"
@@ -18,6 +18,7 @@ import { count, plural } from "#domain/text"
 const Editing = Schema.NullOr(Schema.Union([Schema.Literal("new"), dto<RuleItem>()]))
 
 const Message = UiSchema.TaggedEnum({
+  Retried: {},
   ChangedOverlay: { overlay: Overlay },
   OpenedEditor: { editing: Editing },
   ClosedEditor: {},
@@ -55,6 +56,7 @@ export const RulesSettings = Html.component({
 }).make({
   init: () => ({ overlay: null, editing: null, deleting: null, creating: null }),
   update: {
+    Retried: ($) => $.run(RefreshData.make({ kinds: ["rules"] })),
     ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
     OpenedEditor: ($, { editing }) => $.evolve({ editing, overlay: null }),
     ClosedEditor: ($) => $.evolve({ editing: null }),
@@ -119,7 +121,9 @@ export const RulesSettings = Html.component({
         : null,
       SectionTitle(h, "Règles actives"),
       !rules
-        ? SkeletonRows(h, { rows: 5 })
+        ? h.queries.rules._tag === "Failure"
+          ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-4" })
+          : SkeletonRows(h, { rows: 5 })
         : rules.length === 0
           ? EmptyState(h, { title: "Aucune règle. Crée-en une, ou utilise « Toujours catégoriser ainsi » depuis une opération." })
           : ContextMenu(h, {
@@ -182,7 +186,7 @@ const ruleRow = (h: H, rule: RuleItem, i: number, total: number, names: RuleName
   return trigger(
     h.div
       .key(rule.id)
-      .attr("data-testid", "rule-row")
+      .attrs({ "data-testid": "rule-row", tabindex: "-1" })
       .class(
         cx(
           "group flex items-center gap-3 border-t border-line-subtle px-5 py-2.5 hover:bg-hover data-[popup-open]:bg-hover",

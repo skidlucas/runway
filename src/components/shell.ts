@@ -40,6 +40,9 @@ const NAV: ReadonlyArray<NavItem> = [
   { href: AppRoute.Schedules.href(), label: "Échéances", icon: CalendarClock, active: is("Schedules") },
 ]
 
+/** Only in the narrow sidebar, which hides the account sections that lead there otherwise. */
+const ACCOUNTS: NavItem = { href: AppRoute.Accounts.href(), label: "Comptes", icon: Landmark, active: is("Accounts", "Register") }
+
 const SETTINGS: NavItem = {
   href: AppRoute.Settings.href(),
   label: "Réglages",
@@ -50,7 +53,7 @@ const SETTINGS: NavItem = {
 const sidebarLink = <M>(h: H<M>, item: NavItem, active: boolean) =>
   h.a
     .key(item.href)
-    .attrs({ href: item.href, title: item.label })
+    .attrs({ href: item.href, title: item.label, ...(active ? { "aria-current": "page" } : {}) })
     .class(
       "flex items-center gap-2 rounded-[6px] px-2 py-1.5 transition-colors duration-[120ms] max-[1100px]:justify-center",
       active ? "bg-active font-medium text-fg" : "text-fg-3 hover:bg-hover hover:text-fg",
@@ -124,7 +127,7 @@ export const Sidebar = Html.component({
           .class("group/row rounded-[6px] outline-none")
           .children(
             h.a
-              .attr("href", AppRoute.Register.href({ params: { accountId: a.id } }))
+              .attrs({ href: AppRoute.Register.href({ params: { accountId: a.id } }), ...(activeAccount === a.id ? { "aria-current": "page" } : {}) })
               .class(
                 "flex items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 transition-colors duration-[120ms]",
                 activeAccount === a.id ? "bg-active text-fg" : "text-fg-2 hover:bg-hover group-data-[popup-open]/row:bg-hover",
@@ -155,7 +158,13 @@ export const Sidebar = Html.component({
             .on("click", SidebarMessage.ClickedPalette())
             .children(Kbd(h).children("⌘K")),
         ),
-        h.nav.attr("aria-label", "Navigation principale").class("flex flex-col gap-px").children(NAV.map((item) => sidebarLink(h, item, item.active(route)))),
+        h.nav
+          .attr("aria-label", "Navigation principale")
+          .class("flex flex-col gap-px")
+          .children(
+            NAV.map((item) => sidebarLink(h, item, item.active(route))),
+            h.div.key("accounts").class("hidden max-[1100px]:block").children(sidebarLink(h, ACCOUNTS, ACCOUNTS.active(route))),
+          ),
         ContextMenu(h, {
           id: "accounts",
           overlay: model.overlay,
@@ -181,7 +190,7 @@ export const Sidebar = Html.component({
                 const active = route._tag === "Wealth" && route.search.type === t.type
                 return h.a
                   .key(t.type)
-                  .attr("href", AppRoute.Wealth.href({ search: { type: t.type } }))
+                  .attrs({ href: AppRoute.Wealth.href({ search: { type: t.type } }), ...(active ? { "aria-current": "page" } : {}) })
                   .class(
                     "flex items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 transition-colors duration-[120ms]",
                     active ? "bg-active text-fg" : "text-fg-2 hover:bg-hover",
@@ -229,7 +238,7 @@ export const TabBar = <M>(h: H<M>, route: AppRoute) => {
       TABS.map((tab) =>
         h.a
           .key(tab.href)
-          .attr("href", tab.href)
+          .attrs({ href: tab.href, ...(tab === current ? { "aria-current": "page" } : {}) })
           .class("flex h-[52px] flex-col items-center gap-1 text-[11px]", tab === current ? "font-semibold text-fg" : "text-faint")
           .children(Icon(h, tab.icon, { size: 20 }), tab.label),
       ),
@@ -256,11 +265,11 @@ export const PageHeader = <M, R = never>(
       options.class,
     )
     .children(
-      h.div.class("flex min-w-0 items-center gap-2.5 max-md:text-[22px] max-md:font-semibold max-md:tracking-[-0.02em]").children(
+      h.h1.class("flex min-w-0 items-center gap-2.5 max-md:text-[22px] max-md:font-semibold max-md:tracking-[-0.02em]").children(
         options.crumb !== undefined && options.crumb !== null
           ? [
               h.span.class("text-muted max-md:hidden").children(options.title),
-              h.span.class("text-ghost max-md:hidden").children("/"),
+              h.span.attr("aria-hidden", "true").class("text-ghost max-md:hidden").children("/"),
               h.span
                 .class("min-w-0 truncate font-medium")
                 .attrs(options.crumbTitle ? { title: options.crumbTitle } : {})

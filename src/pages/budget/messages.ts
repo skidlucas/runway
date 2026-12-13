@@ -34,6 +34,9 @@ export const BudgetInput = Html.ref("BudgetInput", "input")
 /** The budget of each category, as a button, keyed by category id: the focus goes back to it after an edit. */
 export const BudgetTrigger = Html.ref("BudgetTrigger", "button")
 
+/** The available amount of each category, as a button, keyed by category id: the focus goes back to it after moving money. */
+export const AvailableTrigger = Html.ref("AvailableTrigger", "button")
+
 export const BudgetMessage = UiSchema.TaggedEnum({
   ChangedMonth: { month: Schema.String },
   SteppedMonth: { delta: Schema.Number },

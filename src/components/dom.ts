@@ -62,3 +62,20 @@ export const NoClickAfterLongPress = Mount.make("components/NoClickAfterLongPres
     ),
   )
 })
+
+/**
+ * A link that moves the focus to the element its `#id` names. The router takes over in-page links,
+ * so the browser's own move to the anchor never happens.
+ */
+export const FocusAnchorOnClick = Mount.make("components/FocusAnchorOnClick", {}, (node: HTMLAnchorElement) => {
+  const onClick = (event: MouseEvent) => {
+    const target = document.getElementById(node.hash.slice(1))
+    if (!target) return
+    event.preventDefault()
+    target.focus()
+  }
+  return Effect.sync(() => node.addEventListener("click", onClick)).pipe(
+    Effect.andThen(Effect.never),
+    Effect.ensuring(Effect.sync(() => node.removeEventListener("click", onClick))),
+  )
+})

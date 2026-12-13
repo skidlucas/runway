@@ -205,7 +205,7 @@ const scheduleRow = (h: H, s: ScheduleItem, busy: Busy, trigger: RowTrigger) => 
   return trigger(
     h.div
       .key(s.id)
-      .attr("data-testid", "schedule-row")
+      .attrs({ "data-testid": "schedule-row", tabindex: "-1" })
       .class(
         "grid grid-cols-[90px_minmax(0,1fr)_170px_120px_190px] items-center gap-3 border-b border-line-subtle px-5 py-2 hover:bg-hover data-[popup-open]:bg-hover max-md:grid-cols-[minmax(0,1fr)_auto]",
         !s.active && "text-muted",
@@ -232,7 +232,7 @@ const scheduleRow = (h: H, s: ScheduleItem, busy: Busy, trigger: RowTrigger) => 
         h.span
           .class("max-md:hidden")
           .children(
-            s.categoryName ? Chip(h).children(s.categoryName) : Chip(h, "warning").children("Hors budget"),
+            s.categoryName ? Chip(h).children(s.categoryName) : Chip(h, "warning").children("Sans catégorie"),
             s.autoPost ? h.span.class("ml-2 text-[11px] text-faint").children("auto") : null,
           ),
         Money(h, s.amount, { class: "text-right text-[12px]", colored: true }),
