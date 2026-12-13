@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import tailwindcss from "@tailwindcss/vite"
 import { plugin as effectUi } from "effect/ui/html/HtmlServerVite"
@@ -82,6 +82,11 @@ export default defineConfig({
         for (const fileName of atLoad) {
           const file = join(options.dir ?? "", fileName)
           writeFileSync(file, `//# allFunctionsCalledOnLoad\n${readFileSync(file, "utf8")}`)
+          // The source map moves down by the line added above.
+          if (existsSync(`${file}.map`)) {
+            const map = JSON.parse(readFileSync(`${file}.map`, "utf8"))
+            writeFileSync(`${file}.map`, JSON.stringify({ ...map, mappings: `;${map.mappings}` }))
+          }
         }
       },
     },
