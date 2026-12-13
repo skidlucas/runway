@@ -307,16 +307,16 @@ const mobileView = <M>(h: Html.H<M>, f: Forecast) =>
       .class("mx-5 mt-6 grid grid-cols-2 gap-2.5")
       .children(
         h.div
-          .class("flex flex-col gap-1 rounded-[12px] border border-line p-3.5")
+          .class("flex min-w-0 flex-col gap-1 rounded-[12px] border border-line p-3.5")
           .children(
             h.span.class("text-[12px] text-muted").children(f.isFuture ? `Au ${formatDayShort(firstDay(f.month))}` : "Aujourd'hui"),
-            Money(h, f.balanceToday, { class: "text-[20px]" }),
+            Money(h, f.balanceToday, { class: "text-[20px] leading-tight [overflow-wrap:anywhere]" }),
           ),
         h.div
-          .class("flex flex-col gap-1 rounded-[12px] border border-line p-3.5")
+          .class("flex min-w-0 flex-col gap-1 rounded-[12px] border border-line p-3.5")
           .children(
             h.span.class("text-[12px] text-muted").children(f.isFuture ? "Échéances du mois" : "Échéances à venir"),
-            Money(h, f.scheduledUpcoming, { class: "text-[20px]" }),
+            Money(h, f.scheduledUpcoming, { class: "text-[20px] leading-tight [overflow-wrap:anywhere]" }),
           ),
       ),
     h.div.class("px-5 pb-2 pt-6 text-[13px] text-muted").children(f.isFuture ? "Échéances du mois" : "Prochaines échéances"),

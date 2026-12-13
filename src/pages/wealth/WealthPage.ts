@@ -11,8 +11,8 @@ import { Confirm, ContextMenu, Menu, type MenuEntry, Overlay, type RowTrigger, S
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
 import { ShowToast, toast } from "#components/toast"
-import { Button, Chip, cx, EmptyState, heroAmountClass, Icon, IconButton, Money, SectionTitle, SkeletonRows, Tabs } from "#components/ui"
-import { act, DeleteAsset, fire, RefreshValuations, UpdateAsset } from "#data/commands"
+import { Button, Chip, cx, EmptyState, ErrorState, heroAmountClass, Icon, IconButton, Money, SectionTitle, SkeletonRows, Tabs, touchHitArea } from "#components/ui"
+import { act, DeleteAsset, fire, RefreshData, RefreshValuations, UpdateAsset } from "#data/commands"
 import { GetWealth } from "#data/queries"
 import type { RefreshResult, WealthItem, WealthOverview } from "#data/types"
 import { type Day, formatDayLong, formatDayShort, formatMonthLong, type Month } from "#domain/dates"
@@ -76,6 +76,7 @@ const MOBILE_FILTERS: ReadonlyArray<{ value: Filter; label: string }> = [
 const ROWS = "assets"
 
 const Message = UiSchema.TaggedEnum({
+  Retried: {},
   ChangedOverlay: { overlay: Overlay },
   ChangedRowMenu: { overlay: Overlay },
   Selected: { id: Schema.String },
@@ -124,6 +125,7 @@ export const WealthPage = Html.component({
 }).make({
   init: () => ({ selectedId: null, dialog: null, overlay: null, deleting: null, loan: null, filter: "all", autoRefreshed: false }),
   update: {
+    Retried: ($) => $.run(RefreshData.make({ kinds: ["assets"] })),
     ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
     // On desktop, a right click on a row also selects it, as the detail then shows what the menu acts on.
     // Not on mobile, where the selected row is the one open in a sheet.
@@ -219,11 +221,13 @@ export const WealthPage = Html.component({
           Button(h, { variant: "ghost", disabled: refreshing, class: "max-md:hidden" })
             .on("click", Message.Refreshed({ ids: items.filter((i) => isAutomaticSource(i.source)).map((i) => i.id) }))
             .children(Icon(h, RefreshCw, { size: 14, class: cx(refreshing && "animate-spin") }), "Mettre à jour"),
-          Button(h, { icon: Plus, class: "max-md:ml-auto" }).on("click", Message.OpenedDialog({ id: null })).children("Ajouter un bien"),
+          Button(h, { icon: Plus }).on("click", Message.OpenedDialog({ id: null })).children("Ajouter un bien"),
         ],
       }),
       !data
-        ? SkeletonRows(h, { rows: 10, height: 46 })
+        ? h.queries.wealth._tag === "Failure"
+          ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-4" })
+          : SkeletonRows(h, { rows: 10, height: 46 })
         : mobile
           ? mobileWealth(h, data, items, allExcluded, m, ctx)
           : desktopWealth(h, data, items, allExcluded, h.props.type, m.selectedId, ctx),
@@ -438,7 +442,7 @@ const assetTable = (h: H, label: string, items: ReadonlyArray<WealthItem>, selec
               .class(COLUMNS, "h-[24px] border-b border-line-subtle text-[11px] text-faint")
               .children(h.span.class("col-start-4 flex justify-end").children(TrendLabels(h)))
           : null,
-        trigger(h.div.key(item.id).class("data-[popup-open]:bg-hover"), item.id).children(
+        trigger(h.div.key(item.id).attr("tabindex", "-1").class("data-[popup-open]:bg-hover"), item.id).children(
           h.button
             .attrs({ type: "button", "aria-pressed": selectedId === item.id ? "true" : "false", "data-testid": "asset-row" })
             .class(COLUMNS, ROW, selectedId === item.id && "bg-hover")
@@ -492,7 +496,7 @@ const cryptoTable = (h: H, items: ReadonlyArray<WealthItem>, selectedId: string 
     items.map((item) => {
       const unit = item.estimate?.unitPrice ?? null
       const caption = estimateCaption(item, today)
-      return trigger(h.div.key(item.id).class("data-[popup-open]:bg-hover"), item.id).children(
+      return trigger(h.div.key(item.id).attr("tabindex", "-1").class("data-[popup-open]:bg-hover"), item.id).children(
         h.button
           .attrs({ type: "button", "aria-pressed": selectedId === item.id ? "true" : "false", "data-testid": "asset-row" })
           .class(CRYPTO_COLUMNS, ROW, selectedId === item.id && "bg-hover")
@@ -680,12 +684,13 @@ const mobileWealth = (h: H, data: WealthOverview, items: ReadonlyArray<WealthIte
     h.span.class(heroAmountClass, "px-5 pt-1").children(euros(data.netWorth)),
     Change(h, data.change, data.months, "px-5 pt-1 text-[13px]"),
     allocationBar(h, data.allocation, "mx-5 mt-4"),
-    h.div.class("mt-4 flex gap-1.5 overflow-x-auto px-5 text-[13px]").children(
+    // The padding gives each filter its full touch area, which the scrolling row would otherwise clip.
+    h.div.class("-mb-[7px] mt-[9px] flex gap-1.5 overflow-x-auto px-5 py-[7px] text-[13px]").children(
       MOBILE_FILTERS.filter((f) => f.value === "all" || present.has(f.value)).map((f) =>
         h.button
           .key(f.value)
-          .attr("type", "button")
-          .class("shrink-0 rounded-[7px] px-2.5 py-1.5", m.filter === f.value ? "bg-fg text-bg" : "bg-subtle")
+          .attrs({ type: "button", "aria-pressed": m.filter === f.value ? "true" : "false" })
+          .class("shrink-0 rounded-[7px] px-2.5 py-1.5", touchHitArea, m.filter === f.value ? "bg-fg text-bg" : "bg-subtle")
           .on("click", Message.PickedFilter({ filter: f.value }))
           .children(f.label),
       ),

@@ -9,8 +9,13 @@ type H<M> = Html.H<M>
 
 export const cx = Html.classNames
 
-/** Widens a small control's tap area on touch screens without moving the layout. Not for absolutely positioned elements. */
-export const touchHitArea = "relative max-md:after:absolute max-md:after:-inset-3"
+/**
+ * Widens a small control's tap area on touch screens to at least 44px each way, centred on it,
+ * without moving the layout. In px, not rem: the root font is smaller on phones. Not for
+ * absolutely positioned elements.
+ */
+export const touchHitArea =
+  "relative max-md:after:absolute max-md:after:left-1/2 max-md:after:top-1/2 max-md:after:h-[max(100%,44px)] max-md:after:w-[max(100%,44px)] max-md:after:-translate-x-1/2 max-md:after:-translate-y-1/2"
 
 /** The headline amount at the top of a page. */
 export const heroAmountClass = "num text-[30px] font-medium tracking-[-0.02em] max-md:text-[36px]"
@@ -65,9 +70,9 @@ const buttonVariants: Record<ButtonVariant, string> = {
 export const buttonClass = ({ variant = "secondary", size = "md" }: { variant?: ButtonVariant; size?: ButtonSize } = {}) =>
   cx(
     "relative inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] transition-colors duration-[120ms] disabled:pointer-events-none disabled:opacity-50",
-    // On touch screens the tap area grows to 40px without moving the layout.
-    size === "sm" && "h-7 px-2.5 text-[12px] max-md:after:absolute max-md:after:-inset-1.5",
-    size === "md" && "h-8 px-3 max-md:after:absolute max-md:after:-inset-1",
+    size !== "lg" && touchHitArea,
+    size === "sm" && "h-7 px-2.5 text-[12px]",
+    size === "md" && "h-8 px-3",
     size === "lg" && "h-11 px-4 text-[15px]",
     buttonVariants[variant],
   )
@@ -114,8 +119,9 @@ export const IconButton = <M>(
     .attrs({ type: "button", "aria-label": options.label, title: options.label })
     .disabled(options.disabled ?? false)
     .class(
-      "relative inline-flex items-center justify-center rounded-[6px] text-muted transition-colors duration-[120ms] hover:bg-hover hover:text-fg disabled:opacity-40 max-md:after:absolute",
-      options.size === "sm" ? "h-6 w-6 max-md:after:-inset-2" : "h-8 w-8 max-md:after:-inset-1",
+      "inline-flex items-center justify-center rounded-[6px] text-muted transition-colors duration-[120ms] hover:bg-hover hover:text-fg disabled:opacity-40",
+      touchHitArea,
+      options.size === "sm" ? "h-6 w-6" : "h-8 w-8",
       options.class,
     )
     .children(Icon(h, options.icon, { size: options.iconSize ?? (options.size === "sm" ? 13 : 15) }))
@@ -220,7 +226,8 @@ export const Switch = <M>(
     .attr("data-checked", options.checked ? "" : undefined)
     .disabled(options.disabled ?? false)
     .class(
-      "relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full bg-control-off transition-colors duration-[120ms] data-[checked]:bg-accent disabled:opacity-50",
+      touchHitArea,
+      "inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full bg-control-off transition-colors duration-[120ms] data-[checked]:bg-accent disabled:opacity-50",
     )
     .on("click", options.onChange(!options.checked))
     .children(
@@ -238,6 +245,7 @@ export const Checkbox = <M>(
     .attrs({ type: "button", role: "checkbox", "aria-checked": options.checked ? "true" : "false", ...(options.label ? { "aria-label": options.label } : {}) })
     .disabled(options.disabled ?? false)
     .class(
+      touchHitArea,
       "flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border disabled:opacity-50",
       options.checked ? "border-accent bg-accent" : "border-control-off",
     )
@@ -282,7 +290,7 @@ export const Tabs = <M, T extends string, R = never>(
                   .tab({
                     element: h.button
                       .key(item.value)
-                      .class("h-9 whitespace-nowrap px-2.5 outline-none focus-visible:text-fg", active && "font-medium", item.action && "pr-1"),
+                      .class("h-9 whitespace-nowrap px-2.5 outline-none focus-visible:text-fg max-md:h-11", active && "font-medium", item.action && "pr-1"),
                     value: item.value,
                   })
                   .children(item.label),
@@ -332,6 +340,7 @@ export const Segmented = <M, T extends string, R = never>(
                   .key(o.value)
                   .class(
                     "rounded-[6px] px-2.5 py-1 transition-colors duration-[120ms]",
+                    touchHitArea,
                     options.value === o.value ? "bg-elevated font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,0.12)]" : "text-muted hover:text-fg",
                   ),
                 value: o.value,
@@ -392,7 +401,7 @@ const chipControlClass = "flex h-7 shrink-0 items-center gap-1.5 rounded-[6px] b
 
 /** A chip that opens a menu or a picker; `label` names what the chip sets. Chain its children. */
 export const ChipButton = <M>(h: H<M>, options: { readonly label?: string; readonly class?: string } = {}) => ({
-  button: h.button.attr("type", "button").class(chipControlClass, "hover:border-line-strong focus-visible:border-accent-line", options.class),
+  button: h.button.attr("type", "button").class(chipControlClass, touchHitArea, "hover:border-line-strong focus-visible:border-accent-line", options.class),
   label: options.label ? h.span.class("text-faint").children(options.label) : null,
 })
 
@@ -434,6 +443,10 @@ export const Dot = <M>(h: H<M>, color: string, className?: string) =>
 
 // --- States ------------------------------------------------------------------------
 
+/** Gives each child of a table row the cell role, so a screen reader names the column of what it reads. */
+export const asCells = <M, C extends ReadonlyArray<unknown>>(h: H<M>, role: "cell" | "columnheader", children: C): C =>
+  children.map((child) => (child === null ? null : h.div.class("contents").attr("role", role).children(child as never))) as never
+
 export const EmptyState = <M, R = never>(
   h: H<M>,
   options: { readonly title: View.Input<M, R>; readonly action?: View.Input<M, R>; readonly class?: string; readonly children?: View.Input<M, R> },
@@ -445,6 +458,7 @@ export const EmptyState = <M, R = never>(
 /** In place of data that failed to load, so a failed query never looks like an endless load. */
 export const ErrorState = <M>(h: H<M>, options: { readonly onRetry?: M; readonly class?: string } = {}) =>
   h.div
+    .attr("role", "alert")
     .class("flex flex-col items-start gap-2", options.class)
     .children(
       h.p.class("text-muted").children("Impossible de charger ces données."),

@@ -81,11 +81,11 @@ const accountList = (h: Html.H<AccountsMessage>, list: ReadonlyArray<AccountItem
   }
   return h.div.class("flex flex-col").children(
     h.div
-      .class("flex items-baseline justify-between px-5 py-4")
+      .class("flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-4")
       .children(h.span.class("text-muted").children("Total des comptes ouverts"), Money(h, total, { class: "text-[24px] max-md:text-[28px]" })),
     h.a
       .attr("href", AppRoute.Register.href({ params: { accountId: "all" } }))
-      .class("flex items-center justify-between border-y border-line px-5 py-3 hover:bg-hover")
+      .class("flex items-center justify-between border-y border-line py-3 pl-5 pr-[4.5rem] hover:bg-hover")
       .children(h.span("Toutes les opérations"), Icon(h, ChevronRight, { size: 14, class: "text-faint" })),
     sections.map(([title, items], si) =>
       items.length === 0

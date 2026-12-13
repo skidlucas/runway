@@ -66,7 +66,7 @@
   --highlight-card-text-2: #c3c6cc;
   --highlight-card-muted: #8a8f98;
   /* Forecast bars of the days to come: plain, or with a schedule due. */
-  --forecast-projected: color-mix(in oklch, var(--accent) 45%, transparent);
+  --forecast-projected: color-mix(in oklch, var(--accent) 65%, transparent);
   --forecast-scheduled: color-mix(in oklch, var(--accent) 85%, transparent);
   --key-bg: rgba(255, 255, 255, 0.06);
   --overlay: rgba(5, 6, 8, 0.6);
@@ -92,7 +92,7 @@
   --text-2: #2c2e33;
   --text-3: #55585f;
   --text-muted: #5f636b;
-  --text-faint: #6b707a;
+  --text-faint: #646973;
   --text-ghost: #b4b7be;
   --accent: oklch(0.55 0.18 275);
   --accent-soft-bg: oklch(0.62 0.17 275 / 0.1);
@@ -101,9 +101,9 @@
   --accent-strong-text: #17181b;
   --positive: oklch(0.5 0.13 155);
   --positive-bg: oklch(0.72 0.14 155 / 0.14);
-  --negative: oklch(0.55 0.17 25);
+  --negative: oklch(0.52 0.17 25);
   --negative-bg: oklch(0.68 0.16 25 / 0.12);
-  --warning: oklch(0.55 0.13 70);
+  --warning: oklch(0.5 0.13 70);
   --warning-bg: oklch(0.75 0.14 70 / 0.14);
   --warning-border: oklch(0.75 0.14 70 / 0.35);
   --neutral-pill-bg: #f0f0f3;
@@ -182,6 +182,17 @@ body {
   html,
   body {
     font-size: 15px;
+  }
+}
+
+/* iOS zooms into a focused field whose text is under 16px. A field that sets its own size keeps it. */
+@layer base {
+  @media (max-width: 767px) {
+    input,
+    textarea,
+    select {
+      font-size: max(16px, 1em);
+    }
   }
 }
 
