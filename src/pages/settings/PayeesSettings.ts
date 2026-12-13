@@ -7,7 +7,7 @@ import { Confirm, Dialog, Overlay, Select } from "#components/overlays"
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
 import { toast, toastThen } from "#components/toast"
-import { Button, Checkbox, ErrorState, Field, SearchInput, SkeletonRows } from "#components/ui"
+import { Button, Checkbox, EmptyState, ErrorState, Field, SearchInput, SkeletonRows } from "#components/ui"
 import { act, DeleteUnusedPayees, fire, MergePayees, RefreshData, RenamePayee } from "#data/commands"
 import { GetCategories, GetPayees } from "#data/queries"
 import type { CategoryGroup, Payee } from "#data/types"
@@ -103,7 +103,7 @@ export const PayeesSettings = Html.component({
     const selected = new Set(m.selected)
     const chosen = list.filter((p) => selected.has(p.id))
     const names = categoryNamesOf(dataOf(h.queries.categories) ?? [])
-    const search = SearchInput(h, { wrapperClass: "mx-5 my-3 w-[300px] max-md:w-auto" })
+    const search = SearchInput(h, { class: "max-md:h-[44px]", wrapperClass: "mx-5 my-3 w-[300px] max-md:w-auto" })
     return h.div.class("contents").children(
       PageHeader(h, {
         title: "Réglages",
@@ -125,7 +125,11 @@ export const PayeesSettings = Html.component({
         ? h.queries.payees._tag === "Failure"
           ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-4" })
           : SkeletonRows(h)
-        : h.div.children(
+        : list.length === 0
+          ? EmptyState(h, {
+              title: m.filter.trim() === "" ? "Aucun bénéficiaire pour l'instant : ils apparaissent avec vos opérations." : `Aucun bénéficiaire ne correspond à « ${m.filter.trim()} ».`,
+            })
+          : h.div.children(
             h.div
               .class(COLUMNS, "h-[34px] border-y border-line text-[12px] text-faint")
               .children(

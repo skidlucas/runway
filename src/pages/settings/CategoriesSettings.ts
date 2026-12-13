@@ -7,7 +7,7 @@ import { ArrowDown, ArrowUp, Eye, EyeOff, MoreHorizontal, Plus, Trash2 } from "#
 import { ContextMenu, Menu, type MenuEntry, Overlay, type RowTrigger } from "#components/overlays"
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
-import { Button, cx, ErrorState, Icon, IconButton, Input, revealOnHover, SkeletonRows } from "#components/ui"
+import { Button, cx, EmptyState, ErrorState, Icon, IconButton, Input, revealOnHover, SkeletonRows } from "#components/ui"
 import { act, fire, CreateCategory, RefreshData, ReorderCategories, UpdateCategory, UpdateCategoryGroup } from "#data/commands"
 import { GetCategories } from "#data/queries"
 import type { CategoryGroup } from "#data/types"
@@ -135,7 +135,12 @@ export const CategoriesSettings = Html.component({
         crumb: "Catégories",
         right: Button(h, { icon: Plus }).on("click", Message.OpenedNewGroup()).children("Nouveau groupe"),
       }),
-      tree
+      tree?.length === 0
+        ? EmptyState(h, {
+            title: "Aucune catégorie pour l'instant.",
+            action: Button(h, { icon: Plus }).on("click", Message.OpenedNewGroup()).children("Nouveau groupe"),
+          })
+        : tree
         ? ContextMenu(h, {
             id: "categories",
             overlay: m.overlay,
