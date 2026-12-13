@@ -62,6 +62,8 @@ const saveBudget = (month: string, categoryId: string, budgeted: number, amount:
 const BudgetModel = Schema.Struct({
   showHidden: Schema.Boolean,
   overlay: Overlay,
+  /** The last row popover opened, which stays drawn once closed. */
+  livePopover: Schema.NullOr(Schema.String),
   dialog: BudgetDialog,
   editing: Schema.NullOr(Schema.String),
   editText: Schema.String,
@@ -81,12 +83,12 @@ export const BudgetPage = Html.component({
     categories: { query: GetCategories, args: () => ({}) },
   },
 }).make({
-  init: () => ({ showHidden: false, overlay: null, dialog: null, editing: null, editText: "", editInvalid: false }),
+  init: () => ({ showHidden: false, overlay: null, livePopover: null, dialog: null, editing: null, editText: "", editInvalid: false }),
   update: {
       ChangedMonth: ($, { month }) => $.run(goTo(month)),
       SteppedMonth: ($, { delta }) => $.run(goTo(addMonths(monthIn($), delta))),
       ToggledHidden: ($) => $.evolve({ showHidden: !$.model.showHidden }),
-      ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
+      ChangedOverlay: ($, { overlay }) => $.evolve({ overlay, livePopover: overlay?.id ?? $.model.livePopover }),
       OpenedDialog: ($, { dialog }) => $.evolve({ dialog, overlay: null }),
       ClosedDialog: ($) => $.evolve({ dialog: null }),
       StartedEdit: ($, { target }) =>

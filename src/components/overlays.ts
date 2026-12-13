@@ -160,6 +160,28 @@ export const Popover = <M, B extends View.PartTarget<"button">, R = never>(
       ),
   })
 
+/**
+ * A popover repeated on every row of a table. Each popover is a component that loading the page
+ * pays for, so until it is opened it is drawn as its plain trigger. `live` names the last one
+ * opened, which stays mounted once closed: the focus can only go back to a trigger still there.
+ */
+export const RowPopover = <M, R = never>(
+  h: H<M>,
+  options: {
+    readonly id: string
+    readonly live: string | null
+    readonly overlay: Overlay
+    readonly onOverlay: (overlay: Overlay) => M
+    readonly trigger: Html.Element<M, never, Html.EventsOf<"button">, HTMLButtonElement, "button">
+    readonly align?: "start" | "center" | "end"
+    readonly class?: string
+    readonly children: Content<M, R>
+  },
+) =>
+  options.live === options.id || options.overlay?.id === options.id
+    ? Popover(h, options)
+    : options.trigger.attrs({ "aria-haspopup": "dialog", "aria-expanded": "false" }).on("click", options.onOverlay(opened(options.id)))
+
 // --- Menus -------------------------------------------------------------------------
 
 /** An entry of a menu, with the message that picking it sends. */

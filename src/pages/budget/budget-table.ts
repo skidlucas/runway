@@ -1,7 +1,7 @@
 import type { FillMode } from "#domain/rpcs/BudgetRpcs"
 import type { Html } from "effect/ui/html"
 import { MoreHorizontal, Plus } from "#components/icons"
-import { ContextMenu, Menu, Overlay, Popover, type RowTrigger } from "#components/overlays"
+import { ContextMenu, Menu, Overlay, RowPopover, type RowTrigger } from "#components/overlays"
 import { AmountPill, Button, cx, Icon, IconButton, keepNativeMenu, revealOnHover, Switch } from "#components/ui"
 import { formatSpent } from "#components/budget/spent"
 import type { CategoryGroup } from "#data/types"
@@ -18,6 +18,7 @@ const GRID = "grid grid-cols-[minmax(0,1fr)_140px_140px_140px_140px] max-lg:grid
 
 export type TableState = {
   readonly overlay: Overlay
+  readonly livePopover: string | null
   readonly editing: string | null
   readonly editText: string
   readonly editInvalid: boolean
@@ -179,10 +180,10 @@ const categoryRow = (
             .on("click", BudgetMessage.AddedTransaction({ categoryId: c.id }))
             .children(Icon(h, Plus, { size: 13 })),
         ),
-        plannedCell(h, c, options.state.overlay),
+        plannedCell(h, c, options.state),
         budgetedCell(h, options),
         h.span.class("num text-right text-[12px] text-muted").children(formatSpent(c.spent)),
-        h.span.class("flex justify-end").children(availableMenu(h, c, options.state.overlay)),
+        h.span.class("flex justify-end").children(availableMenu(h, c, options.state)),
       ),
     `c:${c.id}`,
   )
@@ -231,13 +232,14 @@ const budgetedCell = (
     .children(formatMoney(c.budgeted))
 }
 
-const plannedCell = (h: H, c: BudgetCategoryRow, overlay: Overlay) => {
+const plannedCell = (h: H, c: BudgetCategoryRow, { overlay, livePopover }: TableState) => {
   const planned = c.planned
   if (!planned) return h.span.class("num text-right text-[12px] text-faint").children("—")
   const status = statusOf(c)
   return h.span.class("flex justify-end").children(
-    Popover(h, {
+    RowPopover(h, {
       id: `planned:${c.id}`,
+      live: livePopover,
       overlay,
       onOverlay,
       align: "end",
@@ -264,9 +266,10 @@ const plannedCell = (h: H, c: BudgetCategoryRow, overlay: Overlay) => {
 
 const menuButtonClass = "rounded-[6px] px-2 py-1.5 text-left text-fg-2 hover:bg-hover hover:text-fg"
 
-const availableMenu = (h: H, c: BudgetCategoryRow, overlay: Overlay) =>
-  Popover(h, {
+const availableMenu = (h: H, c: BudgetCategoryRow, { overlay, livePopover }: TableState) =>
+  RowPopover(h, {
     id: `available:${c.id}`,
+    live: livePopover,
     overlay,
     onOverlay,
     align: "end",
