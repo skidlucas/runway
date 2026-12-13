@@ -1,14 +1,13 @@
 /// <reference types="effect/ui/html/HtmlServerViteDocument" />
 import { Context, Effect, Layer, Option, Scope } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
-import { RpcSerialization } from "effect/rpc"
 import { Router } from "effect/ui"
 import { HtmlServer } from "effect/ui/html"
 import { document } from "virtual:effect/ui/document"
 import { App } from "./App.ts"
 import { DEFAULT_TIME_ZONE, todayIn } from "./domain/dates.ts"
 import { AppRoute } from "./routes.ts"
-import { ApiRoutes, InProcessHttpClient, signedIn } from "./server/http.ts"
+import { ApiRoutes, InProcessRpc, signedIn } from "./server/http.ts"
 
 const MOBILE_AGENT = /Mobi|Android|iPhone/i
 
@@ -21,7 +20,7 @@ const redirect = (location: string) => HttpServerResponse.redirect(location, { s
  */
 const Pages = HttpRouter.use(
   Effect.fnUntraced(function* (router) {
-    const services = Context.omit(Scope.Scope)(yield* Effect.context<Layer.Success<typeof InProcessHttpClient> | RpcSerialization.RpcSerialization>())
+    const services = Context.omit(Scope.Scope)(yield* Effect.context<Layer.Success<typeof InProcessRpc>>())
     yield* router.add("GET", "*", (request) =>
       Effect.gen(function* () {
         const resolved = AppRoute.resolve(request.url)
@@ -49,7 +48,7 @@ const Pages = HttpRouter.use(
       }),
     )
   }),
-).pipe(Layer.provide([InProcessHttpClient, RpcSerialization.layerJson]))
+).pipe(Layer.provide(InProcessRpc))
 
 export default Layer.mergeAll(ApiRoutes, Pages)
 

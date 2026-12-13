@@ -1,6 +1,7 @@
-import { Effect, Layer } from "effect"
-import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { RpcSerialization, RpcServer } from "effect/rpc"
+import { Context, Effect, Layer, Scope } from "effect"
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { RpcSerialization, RpcServer, RpcTest } from "effect/rpc"
+import { RpcConnect } from "#data/Api"
 import { Schema } from "effect"
 import { loadEnv } from "./env.ts"
 import { AppHandlers, AppRpcs } from "./rpc-server.ts"
@@ -117,32 +118,14 @@ const AuthRoutes = HttpRouter.addAll([
 export const ApiRoutes = Layer.mergeAll(RpcRoute, AuthRoutes, securityHeaders)
 
 /**
- * The browser's HTTP client, for the queries a page runs while it renders on the server: their
- * RPCs are served in the same isolate, with no network hop. The page was only rendered after
- * its session was checked, so the RPC endpoint's guard is skipped.
- *
- * Built on `makeWith` rather than `make`: `make` rejects the relative `/rpc` URL the RPC clients
- * share with the browser before any request mapping could make it absolute.
+ * The RPC client of a page rendering on the server: its calls run the handlers directly, with no
+ * HTTP request and no JSON in between. The page was only rendered after its session was checked.
+ * Each render makes its own client: workerd refuses I/O started by one request from another.
  */
-export const InProcessHttpClient = Layer.effect(
-  HttpClient.HttpClient,
-  Effect.gen(function* () {
-    const services = yield* Effect.context<RpcSerialization.RpcSerialization | Layer.Success<typeof AppHandlers>>()
-    const serve = Effect.scoped(Effect.flatten(RpcServer.toHttpEffect(AppRpcs))).pipe(Effect.provide(services))
-    return HttpClient.makeWith<never, never, HttpClientError.HttpClientError, never>(
-      Effect.flatMap((request: HttpClientRequest.HttpClientRequest) => {
-        const body = request.body._tag === "Uint8Array" || request.body._tag === "Raw" ? (request.body.body as BodyInit) : null
-        const web = new Request(new URL(request.url, "http://runway.internal"), {
-          method: request.method,
-          headers: request.headers as Record<string, string>,
-          body,
-        })
-        return serve.pipe(
-          Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromWeb(web)),
-          Effect.map((response) => HttpClientResponse.fromWeb(request, HttpServerResponse.toWeb(response))),
-        )
-      }),
-      Effect.succeed,
-    )
+export const InProcessRpc = Layer.effect(
+  RpcConnect,
+  Effect.map(Effect.context<Layer.Success<typeof AppHandlers>>(), (context) => {
+    const handlers = Context.omit(Scope.Scope)(context) as Context.Context<Layer.Success<typeof AppHandlers>>
+    return RpcTest.makeClient(AppRpcs).pipe(Effect.provideContext(handlers))
   }),
-).pipe(Layer.provide([AppHandlers, RpcSerialization.layerJson]))
+).pipe(Layer.provide(AppHandlers))

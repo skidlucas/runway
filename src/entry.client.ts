@@ -5,6 +5,7 @@ import { RpcSerialization } from "effect/rpc"
 import { Router } from "effect/ui"
 import { BrowserRouter, HtmlHydrate } from "effect/ui/html"
 import { App } from "./App.ts"
+import { RpcConnect } from "./data/Api.ts"
 import { preloadPages } from "./pages/Pages.ts"
 import { DEFAULT_TIME_ZONE, todayIn } from "./domain/dates.ts"
 import { AppRoute } from "./routes.ts"
@@ -42,6 +43,8 @@ const Main = Layer.effectDiscard(
     const whenIdle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 0))
     setTimeout(() => whenIdle(() => void preloadPages()), 1000)
   }),
-).pipe(Layer.provide([BrowserRouter.layer({ routes: AppRoute }), SignedInHttpClient, RpcSerialization.layerJson]))
+).pipe(
+  Layer.provide([BrowserRouter.layer({ routes: AppRoute }), SignedInHttpClient, RpcConnect.http.pipe(Layer.provide([SignedInHttpClient, RpcSerialization.layerJson]))]),
+)
 
 Layer.launch(Main).pipe(Effect.runFork)
