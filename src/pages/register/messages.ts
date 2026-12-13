@@ -48,6 +48,7 @@ export const RegisterMessage = UiSchema.TaggedEnum({
   TypedSearch: { text: Schema.String },
   FocusedSearch: {},
   RemovedFilter: { filter: RemovableFilter },
+  ClearedSearch: {},
   ChangedFilters: {},
   ToggledRow: { id: Schema.String, checked: Schema.Boolean },
   ToggledAll: { checked: Schema.Boolean },

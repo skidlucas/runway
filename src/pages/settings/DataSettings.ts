@@ -149,9 +149,12 @@ export const DataSettings = Html.component({
               ),
             footer: [
               h.span,
-              Button(h, { variant: "danger", disabled: m.wipe !== "SUPPRIMER", loading: h.isRunning(WipeAllData) })
-                .on("click", Message.ConfirmedWipe())
-                .children("Effacer"),
+              h.div.class("flex gap-2").children(
+                Button(h).on("click", Message.ClosedWipe()).children("Annuler"),
+                Button(h, { variant: "danger", disabled: m.wipe !== "SUPPRIMER", loading: h.isRunning(WipeAllData) })
+                  .on("click", Message.ConfirmedWipe())
+                  .children("Effacer"),
+              ),
             ],
           }),
     )

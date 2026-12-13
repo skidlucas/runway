@@ -6,8 +6,8 @@ import { ArrowLeft, ArrowRight, Check, ChevronDown, MoreHorizontal, Pencil, Plus
 import { Confirm, Dialog, Menu, type MenuEntry, Overlay } from "#components/overlays"
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
-import { Button, cx, EmptyState, Field, Icon, IconButton, Input } from "#components/ui"
-import { CreateDashboard, DeleteDashboard, fire, SaveDashboard } from "#data/commands"
+import { Button, cx, EmptyState, ErrorState, Field, Icon, IconButton, Input, SkeletonRows } from "#components/ui"
+import { CreateDashboard, DeleteDashboard, fire, RefreshData, SaveDashboard } from "#data/commands"
 import { GetDashboards, GetSavedViews } from "#data/queries"
 import type { Dashboard, SavedView } from "#data/types"
 import { DashboardWidget } from "#domain/inputs"
@@ -61,6 +61,7 @@ const MoveArrow = Html.ref("DashboardMoveArrow", "button")
 const NewWidget = Schema.Struct({ kind: DashboardWidget.fields.kind, viewId: Schema.optional(Schema.String) })
 
 const Message = UiSchema.TaggedEnum({
+  Retried: {},
   ChangedOverlay: { overlay: Overlay },
   Went: { id: Schema.NullOr(Schema.String) },
   ToggledEditing: {},
@@ -119,6 +120,7 @@ export const DashboardPage = Html.component({
 }).make({
   init: () => ({ editing: false, naming: null, name: "", overlay: null, moved: null, deleting: false, pending: false }),
   update: {
+    Retried: ($) => $.run(RefreshData.make({ kinds: ["dashboards", "savedViews"] })),
     ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
     Went: ($, { id }) => $.evolve({ overlay: null }).run(go(id)),
     ToggledEditing: ($) => $.evolve({ editing: !$.model.editing, overlay: null }),
@@ -189,7 +191,15 @@ export const DashboardPage = Html.component({
     const list = dataOf(h.queries.dashboards) ?? []
     const views = dataOf(h.queries.views) ?? []
     const current = currentOf(list, h.props.id)
-    if (!current) return h.div.class("contents")
+    if (!current)
+      return h.div.class("contents").children(
+        PageHeader(h, { title: "Tableau de bord" }),
+        h.queries.dashboards._tag === "Failure"
+          ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-4" })
+          : h.queries.dashboards._tag === "Success"
+            ? null
+            : SkeletonRows(h, { rows: 8, height: 46 }),
+      )
     const onOverlay = (overlay: Overlay) => Message.ChangedOverlay({ overlay })
     const addItems: Array<MenuEntry<Message>> = [
       ...(Object.keys(DEFAULTS) as Array<keyof typeof DEFAULTS>).map((kind) => ({ label: TITLES[kind], msg: Message.Added({ widget: { kind } }) })),
@@ -215,7 +225,7 @@ export const DashboardPage = Html.component({
           overlay: m.overlay,
           onOverlay,
           align: "start",
-          trigger: Button(h, { variant: "ghost", size: "sm", class: "-ml-2.5" })
+          trigger: Button(h, { variant: "ghost", size: "sm", class: "-ml-2.5 max-md:h-auto max-md:text-[22px] max-md:font-semibold max-md:text-fg" })
             .attr("title", "Changer de tableau de bord")
             .children(current.name, Icon(h, ChevronDown, { size: 13 })),
           items: [

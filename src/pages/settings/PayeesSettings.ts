@@ -7,8 +7,8 @@ import { Confirm, Dialog, Overlay, Select } from "#components/overlays"
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
 import { toast, toastThen } from "#components/toast"
-import { Button, Checkbox, Field, SearchInput, SkeletonRows } from "#components/ui"
-import { act, DeleteUnusedPayees, fire, MergePayees, RenamePayee } from "#data/commands"
+import { Button, Checkbox, ErrorState, Field, SearchInput, SkeletonRows } from "#components/ui"
+import { act, DeleteUnusedPayees, fire, MergePayees, RefreshData, RenamePayee } from "#data/commands"
 import { GetCategories, GetPayees } from "#data/queries"
 import type { CategoryGroup, Payee } from "#data/types"
 import { formatDayShort } from "#domain/dates"
@@ -19,6 +19,7 @@ import { AppRoute } from "#routes"
 const MergeOption = Schema.Struct({ id: Schema.String, name: Schema.String, transactionCount: Schema.Number })
 
 const Message = UiSchema.TaggedEnum({
+  Retried: {},
   Filtered: { filter: Schema.String },
   Toggled: { id: Schema.String, checked: Schema.Boolean },
   Renamed: { id: Schema.String, name: Schema.String },
@@ -81,6 +82,7 @@ export const PayeesSettings = Html.component({
 }).make({
   init: () => ({ filter: "", selected: [], merging: null, cleaning: false }),
   update: {
+    Retried: ($) => $.run(RefreshData.make({ kinds: ["payees"] })),
     Filtered: ($, { filter }) => $.evolve({ filter }),
     Toggled: ($, { id, checked }) => $.evolve({ selected: checked ? [...$.model.selected, id] : $.model.selected.filter((s) => s !== id) }),
     Renamed: ($, { id, name }) => (name.trim() === "" ? $.model : $.run(fire(RenamePayee.make({ id, name })))),
@@ -120,7 +122,9 @@ export const PayeesSettings = Html.component({
           .on("input", ({ value }) => Message.Filtered({ filter: value })),
       ),
       !payees
-        ? SkeletonRows(h)
+        ? h.queries.payees._tag === "Failure"
+          ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-4" })
+          : SkeletonRows(h)
         : h.div.children(
             h.div
               .class(COLUMNS, "h-[34px] border-y border-line text-[12px] text-faint")
