@@ -62,13 +62,21 @@ export const LoginPageNoDeps = Html.component({
         .on("submit", LoginPageMessage.SubmittedLoginForm())
         .children(
           Logo(h, { size: 48 }),
+          h.h1.class("sr-only").children("Connexion à runway"),
           h.div.class("flex flex-col gap-2").children(
             h.label.attr("for", "password").class("text-[12px] text-muted").children("Mot de passe"),
             Input(h, "h-10")
-              .attrs({ id: "password", type: "password", autofocus: "", autocomplete: "current-password", maxlength: "256" })
+              .attrs({
+                id: "password",
+                type: "password",
+                autofocus: "",
+                autocomplete: "current-password",
+                maxlength: "256",
+                ...(model.error !== null ? { "aria-invalid": "true", "aria-describedby": "password-error" } : {}),
+              })
               .value(model.password)
               .on("input", ({ value }) => LoginPageMessage.UpdatedPassword({ password: value })),
-            model.error !== null && h.p.class("text-[12px] text-negative").children(model.error),
+            model.error !== null && h.p.attrs({ id: "password-error", role: "alert" }).class("text-[12px] text-negative").children(model.error),
           ),
           Button(h, { type: "submit", variant: "primary", size: "lg", loading: h.isRunning(SubmitLogin) }).children("Entrer"),
         ),

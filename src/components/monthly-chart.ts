@@ -14,7 +14,7 @@ import { chartHost, chartMount } from "./chart.ts"
 const Bar = Schema.Struct({ month: Schema.String, value: Schema.Number, average: Schema.NullOr(Schema.Number), current: Schema.Boolean })
 type Bar = typeof Bar.Type
 
-const barColor = (b: Bar) => (b.current ? "var(--accent)" : "var(--bar-inactive)")
+const barColor = (b: Bar) => (b.current ? "var(--accent)" : "var(--control-off)")
 
 const MonthlyBars = chartMount(
   "MonthlyChart",

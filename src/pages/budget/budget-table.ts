@@ -2,14 +2,14 @@ import type { FillMode } from "#domain/rpcs/BudgetRpcs"
 import type { Html } from "effect/ui/html"
 import { MoreHorizontal, Plus } from "#components/icons"
 import { ContextMenu, Menu, Overlay, RowPopover, type RowTrigger } from "#components/overlays"
-import { AmountPill, Button, cx, Icon, IconButton, keepNativeMenu, revealOnHover, Switch } from "#components/ui"
+import { AmountPill, asCells, Button, cx, Icon, IconButton, keepNativeMenu, revealOnHover, Switch } from "#components/ui"
 import { formatSpent } from "#components/budget/spent"
 import type { CategoryGroup } from "#data/types"
 import { amountInput, formatMoney } from "#domain/money"
 import { AppRoute } from "#routes"
 import type { BudgetCategoryRow, BudgetGroupRow, BudgetMonthDto } from "#server/services/budget"
 import { rowActions } from "./category-actions.ts"
-import { BudgetInput, BudgetMessage, BudgetTrigger, type EditTarget } from "./messages.ts"
+import { AvailableTrigger, BudgetInput, BudgetMessage, BudgetTrigger, type EditTarget } from "./messages.ts"
 import { PlannedDetail, PlannedStatusNote, StatusIcon, statusOf } from "./planned.ts"
 
 type H = Html.H<BudgetMessage>
@@ -91,11 +91,13 @@ export const budgetTable = (
           .attr("role", "row")
           .class(GRID, "h-[34px] items-center border-b border-line-subtle bg-row-group px-5 font-medium text-fg-2 data-[popup-open]:bg-hover")
           .children(
-            h.span(g.name),
-            h.span,
-            h.span,
-            h.span.class("num text-right text-[12px] text-muted").children("Reçu"),
-            h.span.class("num text-right text-[12px]").children(formatMoney(g.spent)),
+            ...asCells(h, "cell", [
+              h.span(g.name),
+              h.span,
+              h.span,
+              h.span.class("num text-right text-[12px] text-muted").children("Reçu"),
+              h.span.class("num text-right text-[12px]").children(formatMoney(g.spent)),
+            ]),
           ),
         `g:${g.id}`,
       ),
@@ -103,14 +105,16 @@ export const budgetTable = (
         trigger(
           h.div
             .key(`i:${c.id}`)
-            .attr("role", "row")
+            .attrs({ role: "row", tabindex: "-1" })
             .class(GRID, "h-9 items-center border-b border-line-subtle pl-9 pr-5 hover:bg-hover data-[popup-open]:bg-hover")
             .children(
-              categoryLink(h, c, month),
-              h.span,
-              h.span,
-              h.span,
-              h.span.class("num text-right text-[12px] text-positive").children(formatMoney(c.spent)),
+              ...asCells(h, "cell", [
+                categoryLink(h, c, month),
+                h.span,
+                h.span,
+                h.span,
+                h.span.class("num text-right text-[12px] text-positive").children(formatMoney(c.spent)),
+              ]),
             ),
           `i:${c.id}`,
         ),
@@ -137,11 +141,13 @@ const groupRow = (h: H, trigger: RowTrigger, g: BudgetGroupRow) =>
       .attr("role", "row")
       .class(GRID, "h-[34px] items-center border-b border-line-subtle bg-row-group px-5 font-medium text-fg-2 data-[popup-open]:bg-hover")
       .children(
-        h.span.class("truncate").attr("title", g.name).children(g.name),
-        h.span.class("num text-right text-[12px] text-faint").children(g.plannedTotal ? formatMoney(g.plannedTotal) : "—"),
-        h.span.class("num text-right text-[12px]").children(formatMoney(g.budgeted)),
-        h.span.class("num text-right text-[12px] text-muted").children(formatSpent(g.spent)),
-        h.span.class("num text-right text-[12px]").children(formatMoney(g.available)),
+        ...asCells(h, "cell", [
+          h.span.class("truncate").attr("title", g.name).children(g.name),
+          h.span.class("num text-right text-[12px] text-faint").children(g.plannedTotal ? formatMoney(g.plannedTotal) : "—"),
+          h.span.class("num text-right text-[12px]").children(formatMoney(g.budgeted)),
+          h.span.class("num text-right text-[12px] text-muted").children(formatSpent(g.spent)),
+          h.span.class("num text-right text-[12px]").children(formatMoney(g.available)),
+        ]),
       ),
     `g:${g.id}`,
   )
@@ -168,22 +174,24 @@ const categoryRow = (
   return trigger(
     h.div
       .key(`c:${c.id}`)
-      .attrs({ role: "row", "data-testid": `category-row-${c.name}` })
+      .attrs({ role: "row", "data-testid": `category-row-${c.name}`, tabindex: "-1" })
       .class(GRID, "group h-9 items-center border-b border-line-subtle pl-9 pr-5 hover:bg-hover data-[popup-open]:bg-hover")
       .children(
-        h.span.class("flex min-w-0 items-center gap-2").children(
-          categoryLink(h, c, options.month),
-          c.carryover ? h.span.class("text-[11px] text-faint").attr("title", "Le dépassement est reporté sur le mois suivant").children("↻") : null,
-          h.button
-            .attrs({ type: "button", "aria-label": `Ajouter une opération dans ${c.name}` })
-            .class(cx("text-faint hover:text-fg", revealOnHover))
-            .on("click", BudgetMessage.AddedTransaction({ categoryId: c.id }))
-            .children(Icon(h, Plus, { size: 13 })),
-        ),
-        plannedCell(h, c, options.state),
-        budgetedCell(h, options),
-        h.span.class("num text-right text-[12px] text-muted").children(formatSpent(c.spent)),
-        h.span.class("flex justify-end").children(availableMenu(h, c, options.state)),
+        ...asCells(h, "cell", [
+          h.span.class("flex min-w-0 items-center gap-2").children(
+            categoryLink(h, c, options.month),
+            c.carryover ? h.span.class("text-[11px] text-faint").attr("title", "Le dépassement est reporté sur le mois suivant").children("↻") : null,
+            h.button
+              .attrs({ type: "button", "aria-label": `Ajouter une opération dans ${c.name}` })
+              .class(cx("text-faint hover:text-fg", revealOnHover))
+              .on("click", BudgetMessage.AddedTransaction({ categoryId: c.id }))
+              .children(Icon(h, Plus, { size: 13 })),
+          ),
+          plannedCell(h, c, options.state),
+          budgetedCell(h, options),
+          h.span.class("num text-right text-[12px] text-muted").children(formatSpent(c.spent)),
+          h.span.class("flex justify-end").children(availableMenu(h, c, options.state)),
+        ]),
       ),
     `c:${c.id}`,
   )
@@ -275,7 +283,8 @@ const availableMenu = (h: H, c: BudgetCategoryRow, { overlay, livePopover }: Tab
     align: "end",
     class: "w-[260px] p-1",
     trigger: h.button
-      .attrs({ type: "button", "aria-label": `Disponible ${c.name}` })
+      .ref(AvailableTrigger.at(c.id))
+      .attrs({ type: "button", "aria-label": `Disponible ${c.name} : ${formatMoney(c.available)}` })
       .class("rounded-[5px]")
       .children(AmountPill(h, c.available)),
     children: h.div.class("flex flex-col").children(

@@ -62,3 +62,92 @@ export const NoClickAfterLongPress = Mount.make("components/NoClickAfterLongPres
     ),
   )
 })
+
+/**
+ * A link that moves the focus to the element its `#id` names. The router takes over in-page links,
+ * so the browser's own move to the anchor never happens.
+ */
+export const FocusAnchorOnClick = Mount.make("components/FocusAnchorOnClick", {}, (node: HTMLAnchorElement) => {
+  const onClick = (event: MouseEvent) => {
+    const target = document.getElementById(node.hash.slice(1))
+    if (!target) return
+    event.preventDefault()
+    target.focus()
+  }
+  return Effect.sync(() => node.addEventListener("click", onClick)).pipe(
+    Effect.andThen(Effect.never),
+    Effect.ensuring(Effect.sync(() => node.removeEventListener("click", onClick))),
+  )
+})
+
+// The last few elements focused outside a menu, most recent first. A context menu closes as soon
+// as one of its items is picked, so a dialog opened by that item mounts after its trigger is no
+// longer marked open, and it may already have focused one of its own fields.
+const recentFocus: Array<HTMLElement> = []
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "focusin",
+    (event) => {
+      if (!(event.target instanceof HTMLElement) || event.target.closest("[role=menu]") !== null) return
+      recentFocus.unshift(event.target)
+      recentFocus.length = Math.min(recentFocus.length, 4)
+    },
+    true,
+  )
+}
+
+/**
+ * Puts the focus back where a dialog was opened from when that was an item of a menu or a popover:
+ * the item is gone by the time the dialog closes, so the dialog alone would drop the focus on the
+ * page. The return target is the menu's or popover's trigger, which the kit marks with
+ * `data-popup-open` while its popup is open, or else the last element focused outside a menu.
+ * Mount it on the dialog's popup.
+ */
+export const ReturnFocusToOpener = Mount.make("components/ReturnFocusToOpener", {}, (node: HTMLElement) => {
+  const opener =
+    [...document.querySelectorAll<HTMLElement>("[data-popup-open]")].find((el) => !node.contains(el)) ??
+    recentFocus.find((el) => el.isConnected && !node.contains(el))
+  return Effect.never.pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        if (!opener) return
+        setTimeout(() => {
+          const active = document.activeElement
+          if ((active === null || active === document.body) && opener.isConnected) opener.focus({ preventScroll: true })
+        }, 0)
+      }),
+    ),
+  )
+})
+
+/**
+ * Moves the focus to the page's main region when its element goes away while holding the focus,
+ * such as an error message whose retry button succeeds: the browser would drop it on the page.
+ */
+export const KeepFocusOnPage = Mount.make("components/KeepFocusOnPage", {}, (node: HTMLElement) => {
+  let focused = false
+  const onFocusIn = () => {
+    focused = true
+  }
+  // The browser also reports a focusout, with no next target, when it removes the focused element.
+  const onFocusOut = (event: FocusEvent) => {
+    if (event.relatedTarget !== null) focused = node.contains(event.relatedTarget as Node)
+  }
+  return Effect.sync(() => {
+    node.addEventListener("focusin", onFocusIn)
+    node.addEventListener("focusout", onFocusOut)
+  }).pipe(
+    Effect.andThen(Effect.never),
+    Effect.ensuring(
+      Effect.sync(() => {
+        node.removeEventListener("focusin", onFocusIn)
+        node.removeEventListener("focusout", onFocusOut)
+        if (!focused) return
+        setTimeout(() => {
+          const active = document.activeElement
+          if (active === null || active === document.body) document.getElementById("main")?.focus({ preventScroll: true })
+        }, 0)
+      }),
+    ),
+  )
+})

@@ -90,7 +90,7 @@ export const Pages = <M>(h: Html.H<M>, route: AppRoute) =>
       h.div
         .class("flex flex-col items-start gap-3 p-8")
         .children(
-          h.p.class("font-medium").children("Page introuvable."),
+          h.h1.class("font-medium").children("Page introuvable."),
           h.a.attr("href", AppRoute.Budget.href()).class("text-accent-fg").children("Retour au budget"),
         ),
   })

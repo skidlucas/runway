@@ -7,8 +7,8 @@ import { ArrowDown, ArrowUp, Eye, EyeOff, MoreHorizontal, Plus, Trash2 } from "#
 import { ContextMenu, Menu, type MenuEntry, Overlay, type RowTrigger } from "#components/overlays"
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
-import { Button, cx, Icon, IconButton, Input, revealOnHover, SkeletonRows } from "#components/ui"
-import { act, fire, CreateCategory, ReorderCategories, UpdateCategory, UpdateCategoryGroup } from "#data/commands"
+import { Button, cx, EmptyState, ErrorState, Icon, IconButton, Input, revealOnHover, SkeletonRows } from "#components/ui"
+import { act, fire, CreateCategory, RefreshData, ReorderCategories, UpdateCategory, UpdateCategoryGroup } from "#data/commands"
 import { GetCategories } from "#data/queries"
 import type { CategoryGroup } from "#data/types"
 
@@ -40,6 +40,7 @@ const deletingCategory = (c: { readonly id: string; readonly name: string }): De
 })
 
 const Message = UiSchema.TaggedEnum({
+  Retried: {},
   ChangedOverlay: { overlay: Overlay },
   MovedGroup: { id: Schema.String, delta: Schema.Number },
   MovedCategory: { id: Schema.String, delta: Schema.Number },
@@ -98,6 +99,7 @@ export const CategoriesSettings = Html.component({
 }).make({
   init: () => ({ overlay: null, deleting: null, newGroup: false, adding: null, name: "" }),
   update: {
+    Retried: ($) => $.run(RefreshData.make({ kinds: ["categories"] })),
     ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
     MovedGroup: ($, { id, delta }) => {
       const order = reordered(dataOf($.queries.categories) ?? [], { kind: "group", id, delta })
@@ -133,7 +135,12 @@ export const CategoriesSettings = Html.component({
         crumb: "Catégories",
         right: Button(h, { icon: Plus }).on("click", Message.OpenedNewGroup()).children("Nouveau groupe"),
       }),
-      tree
+      tree?.length === 0
+        ? EmptyState(h, {
+            title: "Aucune catégorie pour l'instant.",
+            action: Button(h, { icon: Plus }).on("click", Message.OpenedNewGroup()).children("Nouveau groupe"),
+          })
+        : tree
         ? ContextMenu(h, {
             id: "categories",
             overlay: m.overlay,
@@ -141,7 +148,9 @@ export const CategoriesSettings = Html.component({
             itemsFor: (rowId) => menuFor(tree, rowId),
             rows: (trigger) => h.div.class("max-w-[860px]").children(tree.map((g, gi) => groupSection(h, tree, g, gi, m, trigger))),
           })
-        : SkeletonRows(h),
+        : h.queries.categories._tag === "Failure"
+            ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-4" })
+            : SkeletonRows(h),
       m.newGroup ? NewGroupDialog(h, { key: "new-group", onEmit: () => Message.ClosedNewGroup() }) : null,
       m.deleting ? DeleteCategoriesDialog(h, { key: `delete:${m.deleting.id}`, props: m.deleting, onEmit: () => Message.ClosedDelete() }) : null,
     )
@@ -216,13 +225,14 @@ const groupSection = (h: H, tree: ReadonlyArray<CategoryGroup>, g: CategoryGroup
     trigger(
       h.div
         .key(`g:${g.id}`)
+        .attr("tabindex", "-1")
         .class("group flex h-[34px] items-center gap-2 border-b border-line-subtle bg-row-group px-5 font-medium text-fg-2 data-[popup-open]:bg-hover"),
       `g:${g.id}`,
     ).children(
       inlineName(h, { key: `name:${g.id}`, value: g.name, onSave: (name) => Message.RenamedGroup({ id: g.id, name }) }),
       g.isIncome ? h.span.class("text-[11px] font-normal text-faint").children("revenus") : null,
       g.hidden ? h.span.class("text-[11px] font-normal text-faint").children("masqué") : null,
-      h.span.class(cx("ml-auto flex items-center gap-1", revealOnHover)).children(
+      h.span.class(cx("ml-auto flex items-center gap-1 max-md:gap-[22px]", revealOnHover)).children(
         moveButtons(h, moves, (delta) => Message.MovedGroup({ id: g.id, delta })),
         Menu(h, {
           id: `group-${g.id}`,
@@ -237,7 +247,7 @@ const groupSection = (h: H, tree: ReadonlyArray<CategoryGroup>, g: CategoryGroup
       trigger(
         h.div
           .key(`c:${c.id}`)
-          .attr("data-testid", "category-settings-row")
+          .attrs({ "data-testid": "category-settings-row", tabindex: "-1" })
           .class("group flex h-9 items-center gap-2 border-b border-line-subtle pl-9 pr-5 hover:bg-hover data-[popup-open]:bg-hover"),
         `c:${c.id}`,
       ).children(
@@ -248,7 +258,7 @@ const groupSection = (h: H, tree: ReadonlyArray<CategoryGroup>, g: CategoryGroup
           onSave: (name) => Message.RenamedCategory({ id: c.id, name }),
         }),
         c.hidden ? h.span.class("text-[11px] text-faint").children("masquée") : null,
-        h.span.class(cx("ml-auto flex items-center gap-1", revealOnHover)).children(
+        h.span.class(cx("ml-auto flex items-center gap-1 max-md:gap-[22px]", revealOnHover)).children(
           moveButtons(h, { up: ci > 0, down: ci < g.categories.length - 1 }, (delta) => Message.MovedCategory({ id: c.id, delta })),
           IconButton(h, { label: c.hidden ? "Afficher" : "Masquer", icon: c.hidden ? Eye : EyeOff, size: "sm", iconSize: 13 }).on(
             "click",

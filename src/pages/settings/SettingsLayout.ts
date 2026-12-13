@@ -29,7 +29,7 @@ export const SettingsLayout = <M, R>(h: Html.H<M>, current: SettingsRoute, page:
             .attrs({ href: item.href, ...(item.route === current ? { "aria-current": "page" } : {}) })
             .class(
               cx(
-                "whitespace-nowrap rounded-[6px] px-2 py-1.5",
+                "whitespace-nowrap rounded-[6px] px-2 py-1.5 max-md:flex max-md:h-[44px] max-md:items-center",
                 item.route === current ? "bg-active font-medium text-fg" : "text-fg-3 hover:bg-hover hover:text-fg",
               ),
             )

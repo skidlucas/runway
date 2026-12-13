@@ -238,7 +238,7 @@ export const InsightsPage = Html.component({
           })
         : null,
       h.div
-        .class("flex h-12 items-center gap-1.5 overflow-x-auto border-b border-line px-5 max-md:h-11 max-md:border-none")
+        .class("flex h-12 items-center gap-1.5 overflow-x-auto overflow-y-hidden border-b border-line px-5 max-md:h-[52px] max-md:border-none")
         .children(
           Menu(h, {
             id: "measure",

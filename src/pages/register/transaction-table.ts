@@ -8,7 +8,7 @@ import { CalendarClock, Check, ChevronDown, ChevronRight, MoreHorizontal, X } fr
 import { ContextMenu, Menu, type Overlay } from "#components/overlays"
 import { CategoryPicker, DormantPicker, payeeLabel, PayeePicker } from "#components/pickers"
 import { ClearedMark, needsCategory, payeeValueOf } from "#components/transactions"
-import { Button, Checkbox, Chip, cx, Icon, IconButton, Money, revealOnHover } from "#components/ui"
+import { asCells, Button, Checkbox, Chip, cx, Icon, IconButton, Money, revealOnHover } from "#components/ui"
 import type { ScheduledRow, TxRow } from "#data/types"
 import { formatDayLong, formatDayShort } from "#domain/dates"
 import { amountInput, formatMoney } from "#domain/money"
@@ -56,7 +56,7 @@ const opening = (ctx: RowContext) => ctx.cell?.opening ?? false
 
 /** The scheduled line's category, or what it is instead. */
 export const scheduledCategory = (row: ScheduledRow, ctx: RowContext) =>
-  (row.categoryId ? ctx.categoryName(row.categoryId) : undefined) ?? (row.transferAccountId ? "Virement" : "Hors budget")
+  (row.categoryId ? ctx.categoryName(row.categoryId) : undefined) ?? (row.transferAccountId ? "Virement" : "Sans catégorie")
 
 export const scheduledDate = (row: ScheduledRow) => (row.overdue ? "en retard" : formatDayShort(row.date))
 
@@ -148,7 +148,7 @@ export const transactionTable = (
       h.span.class("num text-[12px]", row.overdue && "text-warning").children(scheduledDate(row)),
       h.span.class("flex min-w-0 items-center gap-2").children(
         h.span.class("truncate italic").attr("title", row.name).children(row.name),
-        Chip(h).children("Échéance"),
+        Chip(h, "neutral", "shrink-0 max-[1100px]:hidden").children("Échéance"),
         row.next
           ? h.span.class("ml-auto flex shrink-0 gap-1", revealOnHover).children(
               Button(h, { size: "sm", variant: "ghost" })
@@ -324,15 +324,17 @@ export const transactionTable = (
               .attrs({ role: "row", "aria-rowindex": "1" })
               .class(columns, "h-[34px] border-b border-line px-5 text-[12px] text-faint")
               .children(
-                Checkbox(h, { checked: allSelected, onChange: (checked) => RegisterMessage.ToggledAll({ checked }), label: "Tout sélectionner" }),
-                h.span.children("Date"),
-                h.span.children("Bénéficiaire"),
-                h.span.children("Catégorie"),
-                showAccount ? h.span.children("Compte") : null,
-                h.span.class("text-right").children("Montant"),
-                showBalance ? h.span.class("text-right").children("Solde") : null,
-                h.span,
-                h.span,
+                asCells(h, "columnheader", [
+                  Checkbox(h, { checked: allSelected, onChange: (checked) => RegisterMessage.ToggledAll({ checked }), label: "Tout sélectionner" }),
+                  h.span.children("Date"),
+                  h.span.children("Bénéficiaire"),
+                  h.span.children("Catégorie"),
+                  showAccount ? h.span.children("Compte") : null,
+                  h.span.class("text-right").children("Montant"),
+                  showBalance ? h.span.class("text-right").children("Solde") : null,
+                  h.span.children(h.span.class("sr-only").children("Pointage")),
+                  h.span.children(h.span.class("sr-only").children("Actions")),
+                ]),
               ),
             list.list(h.div.attr("role", "rowgroup")).children(
               list.items.map((index) => {
@@ -341,27 +343,27 @@ export const transactionTable = (
                 if (line.kind === "split")
                   return list
                     .item({ element: h.div.key(key).attr("role", "row").class(columns, "h-8 border-b border-line-subtle px-5 text-[12px] text-muted"), index })
-                    .children(splitLine(line.tx))
+                    .children(asCells(h, "cell", splitLine(line.tx)))
                 if (line.kind === "scheduled")
                   return list
                     .item({
                       element: trigger(
                         h.div
                           .key(key)
-                          .attrs({ role: "row", "data-testid": "scheduled-row" })
+                          .attrs({ role: "row", "data-testid": "scheduled-row", ...(line.row.next ? { tabindex: "-1" } : {}) })
                           .class(columns, "group h-9 border-b border-line-subtle px-5 text-muted hover:bg-hover data-[popup-open]:bg-hover"),
                         key,
                       ),
                       index,
                     })
-                    .children(scheduledLine(line.row))
+                    .children(asCells(h, "cell", scheduledLine(line.row)))
                 const isSelected = selected.has(line.tx.id)
                 return list
                   .item({
                     element: trigger(
                       h.div
                         .key(key)
-                        .attrs({ role: "row", "data-testid": "tx-row" })
+                        .attrs({ role: "row", "data-testid": "tx-row", tabindex: "-1" })
                         .class(
                           columns,
                           "group h-9 border-b border-line-subtle px-5 hover:bg-hover data-[popup-open]:bg-hover",
@@ -372,7 +374,7 @@ export const transactionTable = (
                     ),
                     index,
                   })
-                  .children(transactionLine(line.tx))
+                  .children(asCells(h, "cell", transactionLine(line.tx)))
               }),
             ),
           ),

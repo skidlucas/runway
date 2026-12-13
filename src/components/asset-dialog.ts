@@ -401,7 +401,7 @@ export const AssetDialog = Html.component({
         }),
       ),
       footer: [
-        h.span.class("text-[12px] text-negative").children("error" in parsed && d.name.trim() ? parsed.error : ""),
+        h.span.attr("aria-live", "polite").class("text-[12px] text-negative").children("error" in parsed && d.name.trim() ? parsed.error : ""),
         h.div.class("flex gap-2").children(
           Button(h).on("click", Message.Cancelled()).children("Annuler"),
           Button(h, { variant: "primary", disabled: d.name.trim() === "" || "error" in parsed, loading: m.saving })

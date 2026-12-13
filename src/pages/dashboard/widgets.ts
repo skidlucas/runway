@@ -37,7 +37,7 @@ const Message = UiSchema.TaggedEnum({ Retried: {} })
 type Message = typeof Message.Type
 type H = Html.H<Message>
 
-const FLOW_COLOR = { Revenus: "var(--positive)", Dépenses: "var(--bar-inactive)" } as const
+const FLOW_COLOR = { Revenus: "var(--positive)", Dépenses: "var(--control-off)" } as const
 type FlowBar = { month: string; kind: keyof typeof FLOW_COLOR; value: number }
 
 const CashFlowBars = chartMount(
@@ -189,12 +189,12 @@ export const WidgetBody = Html.component({
             )
         return h.div.class("contents").children(
           headline(h, r.net, "solde net", r.net < 0),
-          h.div.class("flex gap-4 pb-3 text-[12px]").children(legend("bg-positive", "Revenus", r.income), legend("bg-bar", "Dépenses", r.expenses)),
+          h.div.class("flex flex-wrap gap-x-4 gap-y-1 pb-3 text-[12px]").children(legend("bg-positive", "Revenus", r.income), legend("bg-control-off", "Dépenses", r.expenses)),
           (widget.months ?? 1) === 1
             ? h.div.class("mt-auto flex flex-col gap-2").children(
                 [
                   { label: "Revenus", value: r.income, color: "var(--positive)" },
-                  { label: "Dépenses", value: r.expenses, color: "var(--bar-inactive)" },
+                  { label: "Dépenses", value: r.expenses, color: "var(--control-off)" },
                 ].map((b) =>
                   h.div
                     .key(b.label)
@@ -242,7 +242,7 @@ export const WidgetBody = Html.component({
         if (!r) return pending(h, q.categories)
         if (r.rows.length === 0) return h.p.class("text-muted").children("Aucune dépense sur la période.")
         const top = r.rows[0]?.amount ?? 1
-        const rowClass = "grid h-7 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_88px] items-center gap-3"
+        const rowClass = "grid h-7 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_88px] items-center gap-3 max-md:h-[44px]"
         const months = widget.months ?? 1
         return h.div.class("contents").children(
           headline(h, r.total, "dépensés"),
@@ -288,7 +288,7 @@ export const WidgetBody = Html.component({
               h.a
                 .key(a.id)
                 .attr("href", AppRoute.Register.href({ params: { accountId: a.id } }))
-                .class("flex h-7 items-center justify-between gap-3 rounded-[4px] hover:bg-hover")
+                .class("flex h-7 items-center justify-between gap-3 rounded-[4px] hover:bg-hover max-md:h-[44px]")
                 .children(
                   h.span.class("truncate", a.offBudget && "text-muted").children(a.name),
                   Money(h, a.balanceToday, { class: cx("text-[12px]", a.balanceToday < 0 && "text-negative") }),

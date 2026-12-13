@@ -100,7 +100,7 @@ export const HistoryBars = <M>(h: Html.H<M>, values: ReadonlyArray<number>, mont
             .class("rounded-[2px]")
             .style({
               height: `${Math.max(2, ((Math.abs(v) - floor) / (max - floor)) * 100)}%`,
-              background: i === values.length - 1 ? "var(--accent)" : "var(--bar-inactive)",
+              background: i === values.length - 1 ? "var(--accent)" : "var(--control-off)",
             }),
         ),
       ),

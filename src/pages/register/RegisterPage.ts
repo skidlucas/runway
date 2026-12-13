@@ -148,6 +148,13 @@ export const RegisterPage = Html.component({
       const { [filter]: _removed, ...kept } = search
       return $.run(AppNavigation.Register.push({ params: { accountId }, search: kept }).pipe(Command.asNoop))
     },
+    ClearedSearch: ($) => {
+      const { accountId, ...search } = $.props
+      const cleared = $.evolve({ text: "", selected: [] }).run(focusRef(SearchField))
+      return isFiltered(search)
+        ? cleared.run(AppNavigation.Register.push({ params: { accountId }, search: {} }).pipe(Command.asNoop))
+        : cleared
+    },
     ChangedFilters: ($) => $.evolve({ selected: [], suggestions: [] }),
     ToggledRow: ($, { id, checked }) =>
       $.evolve({ selected: checked ? [...$.model.selected.filter((s) => s !== id), id] : $.model.selected.filter((s) => s !== id) }),
@@ -383,7 +390,7 @@ export const RegisterPage = Html.component({
     const onOverlay = (overlay: Overlay) => RegisterMessage.ChangedOverlay({ overlay })
     const search = SearchInput(h, {
       ...(mobile ? {} : { shortcut: "/" }),
-      class: "max-md:h-9 max-md:border-none max-md:bg-subtle",
+      class: "max-md:h-[44px] max-md:border-none max-md:bg-subtle",
       wrapperClass: "w-[280px] max-md:w-full",
     })
     const filterChip = (label: string, filter: "categoryId" | "month" | "uncategorized") =>
@@ -446,10 +453,15 @@ export const RegisterPage = Html.component({
           ? ErrorState(h, { onRetry: RegisterMessage.Retried(), class: "px-5 py-6" })
           : SkeletonRows(h, { rows: 14 })
         : rows.length === 0 && scheduled.length === 0
-          ? EmptyState(h, {
-              title: filtered || m.text.trim() ? "Aucune opération ne correspond." : "Aucune opération sur ce compte.",
-              action: Button(h, { variant: "primary" }).on("click", RegisterMessage.AddedTransaction()).children("Ajouter"),
-            })
+          ? filtered || m.text.trim()
+            ? EmptyState(h, {
+                title: "Aucune opération ne correspond.",
+                action: Button(h).on("click", RegisterMessage.ClearedSearch()).children(filtered ? "Effacer la recherche et les filtres" : "Effacer la recherche"),
+              })
+            : EmptyState(h, {
+                title: "Aucune opération sur ce compte.",
+                action: Button(h, { variant: "primary" }).on("click", RegisterMessage.AddedTransaction()).children("Ajouter"),
+              })
           : mobile
             ? mobileList(h, { lines, swipe: m.swipe, ctx })
             : transactionTable(h, {

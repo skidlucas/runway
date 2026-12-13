@@ -341,7 +341,7 @@ export const TransactionEntry = Html.component({
             ),
             h.label.class("flex items-center justify-between gap-3 px-3.5 py-[11px]").children(
               h.span.class("shrink-0 text-muted").children("Note"),
-              Input(h, "h-auto min-w-0 flex-1 border-0 px-0 text-right font-medium")
+              Input(h, "h-auto min-w-0 flex-1 border-0 px-0 text-right font-medium max-md:h-auto!")
                 .attr("placeholder", "Optionnel")
                 .value(m.notes)
                 .on("input", ({ value }) => Message.TypedNotes({ notes: value })),
@@ -388,10 +388,12 @@ export const TransactionEntry = Html.component({
               })
             : null,
           kindPicker("w-full"),
-          h.div.class("flex items-baseline justify-center gap-1 py-2").children(
+          // The focus ring goes around the amount and its "€" together, not the borderless field alone.
+          h.div.class("mx-auto flex items-baseline justify-center gap-1 rounded-[10px] px-3 py-2 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-[var(--accent)] has-[input:focus-visible]:outline-solid").children(
             h.input
               .attrs({ "aria-label": "Montant", autofocus: "", inputmode: "decimal", placeholder: "0,00" })
-              .class("num w-[260px] bg-transparent text-center text-[40px] font-medium tracking-[-0.03em] outline-none placeholder:text-ghost")
+              .style({ outline: "none" })
+              .class("num w-[260px] bg-transparent text-center text-[40px] font-medium tracking-[-0.03em] placeholder:text-ghost")
               .value(m.amount)
               .on("input", ({ value }) => Message.TypedAmount({ amount: value })),
             h.span.class("num text-[28px] text-faint").children("€"),
