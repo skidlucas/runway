@@ -1,4 +1,4 @@
-import { Cause, Context, Effect, Layer, Scope } from "effect"
+import { Cause, Context, Effect, Layer, Scope, Semaphore } from "effect"
 import type { HttpClient } from "effect/http"
 import { RpcClient, type RpcClientError, type RpcSerialization } from "effect/rpc"
 import { AppRpcs } from "#domain/rpcs/AppRpcs"
@@ -48,13 +48,30 @@ const reporting = (api: Client, report: (error: unknown) => Effect.Effect<void>,
     },
   })
 
+// Writes to budgeted amounts reach the server one at a time, in the order they were made, whichever
+// screen made them: an amount typed just before "Tout remettre à zéro" or a move must be written
+// before it. A Command's `queue` mode can't do it, as it only orders the runs of one Command in one
+// component.
+const IN_ORDER = new Set<string | symbol>(["SetBudgetAmount", "MoveBudget", "FillBudget"])
+
+const inOrder = (api: Client, lane: Semaphore.Semaphore) =>
+  new Proxy(api, {
+    get: (target, tag) => {
+      const call = Reflect.get(target, tag)
+      return typeof call !== "function" || !IN_ORDER.has(tag)
+        ? call
+        : (...args: ReadonlyArray<unknown>) => lane.withPermit((call as (...args: ReadonlyArray<unknown>) => Effect.Effect<unknown, unknown>)(...args))
+    },
+  })
+
 /** Every server call, for the Commands. A failure is toasted here, so a page only handles successes. */
 export class Api extends Context.Service<Api, Client>()("data/Api") {
   static readonly layer = Layer.effect(
     Api,
     Effect.gen(function* () {
       const toasts = yield* Toasts
-      return reporting(yield* Connection, toasts.failed, REPORTED_INLINE)
+      const lane = yield* Semaphore.make(1)
+      return inOrder(reporting(yield* Connection, toasts.failed, REPORTED_INLINE), lane)
     }),
   ).pipe(Layer.provide(Connection.layer))
 }

@@ -55,3 +55,27 @@ export const openAccount = async (page: Page, name: string) => {
   await accountLink(page, name).click()
   await expect(page.getByRole("table", { name: "Opérations" }).or(page.getByText("Aucune opération sur ce compte."))).toBeVisible()
 }
+
+/**
+ * Holds back the server calls whose body names one of `commands`, the first `count` of them, until the returned
+ * `release` is called, which resolves once `answers` of them (held or sent after) have been answered.
+ */
+export const holdCommands = async (page: Page, commands: ReadonlyArray<string>, count = Number.POSITIVE_INFINITY) => {
+  let letThrough = () => {}
+  const held = new Promise<void>((resolve) => (letThrough = resolve))
+  let seen = 0
+  let answered = 0
+  const named = (body: string | null) => commands.some((command) => (body ?? "").includes(`"${command}"`))
+  page.on("requestfinished", (request) => {
+    if (/\/rpc\/?$/.test(request.url()) && named(request.postData())) answered++
+  })
+  await page.route(/\/rpc\/?$/, async (route) => {
+    if (named(route.request().postData()) && seen++ < count) await held
+    await route.continue()
+  })
+  return async (answers: number) => {
+    letThrough()
+    await expect.poll(() => answered).toBe(answers)
+    await page.unroute(/\/rpc\/?$/)
+  }
+}

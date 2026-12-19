@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test"
 import { firstDay, formatDayInput, formatDayLong, monthOf } from "../src/domain/dates"
-import { inDays, open, pickInCommand, visible, waitForToast } from "./helpers"
+import { holdCommands, hydrated, inDays, open, pickInCommand, visible, waitForToast } from "./helpers"
 
 test.describe.configure({ mode: "serial" })
 
@@ -106,6 +106,7 @@ test("budgets a category from the month view", async ({ page }) => {
   await saved
   await page.unroute(/\/rpc\/?$/)
   await page.reload()
+  await hydrated(page)
   await expect(available).toHaveText("157,50 €")
   await expect(toBudget).toContainText("1 300,00 €")
 
@@ -369,4 +370,49 @@ test("saves the short date typed just before pressing Enter", async ({ page }) =
   await dialog.getByLabel("Date").press("Enter")
   await expect(dialog).toHaveCount(0)
   await expect(page.getByTestId("tx-row").filter({ hasText: "Kiosque" }).getByTitle(formatDayLong(firstDay(monthOf(inDays(0)))))).toBeVisible()
+})
+
+test("keeps an amount on screen while another budget change refreshes the month before it is saved", async ({ page }) => {
+  await open(page, "/budget")
+  const budgeted = page.getByRole("button", { name: /^Budget Transport/ })
+  const release = await holdCommands(page, ["SetBudgetAmount"])
+  await budgeted.click()
+  await page.getByRole("textbox", { name: "Budget Transport" }).fill("80")
+  await page.getByRole("textbox", { name: "Budget Transport" }).press("Enter")
+  await expect(budgeted).toHaveText("80,00 €")
+
+  // Saved while the amount is held back: a refresh of the month now would read it without the amount.
+  const carried = page.waitForResponse((response) => /\/rpc\/?$/.test(response.url()) && (response.request().postData() ?? "").includes('"SetBudgetCarryover"'))
+  await page.getByRole("button", { name: /^Disponible Santé/ }).click()
+  await page.getByRole("switch", { name: "Reporter le dépassement" }).click()
+  await carried
+  await page.keyboard.press("Escape")
+  await expect(budgeted).toHaveText("80,00 €")
+
+  await release(1)
+  await open(page, "/budget")
+  await expect(budgeted).toHaveText("80,00 €")
+  const sante = page.getByRole("row").filter({ has: page.getByRole("link", { name: "Santé", exact: true }) })
+  await expect(sante.getByTitle("Le dépassement est reporté sur le mois suivant")).toBeVisible()
+})
+
+test("empties the month after the amounts typed just before, even while the server is slow", async ({ page }) => {
+  await open(page, "/budget")
+  const budgeted = page.getByRole("button", { name: /^Budget Transport/ })
+  const input = page.getByRole("textbox", { name: "Budget Transport" })
+
+  // The second amount waits behind the first one, which is held back: the reset must wait behind both.
+  const release = await holdCommands(page, ["SetBudgetAmount", "FillBudget"])
+  for (const amount of ["100", "150"]) {
+    await budgeted.click()
+    await input.fill(amount)
+    await input.press("Enter")
+  }
+  await page.getByRole("button", { name: "Remplir le budget" }).click()
+  await page.getByRole("menuitem", { name: "Tout remettre à zéro" }).click()
+  await release(3)
+  await waitForToast(page, /mises? à jour/)
+
+  await open(page, "/budget")
+  await expect(budgeted).toHaveText("0,00 €")
 })
