@@ -48,11 +48,20 @@ const reporting = (api: Client, report: (error: unknown) => Effect.Effect<void>,
     },
   })
 
-// Writes to budgeted amounts reach the server one at a time, in the order they were made, whichever
-// screen made them: an amount typed just before "Tout remettre à zéro" or a move must be written
-// before it. A Command's `queue` mode can't do it, as it only orders the runs of one Command in one
-// component.
-const IN_ORDER = new Set<string | symbol>(["SetBudgetAmount", "MoveBudget", "FillBudget"])
+// These writes change rows already on screen: they reach the server one at a time, in the order they
+// were made, whichever screen made them. Sent side by side, two calls can be handled in either order:
+// a double click on the cleared mark could leave the operation cleared. A Command's `queue` mode can't
+// do it, as it only orders the runs of one Command in one component: an amount typed just before
+// "Tout remettre à zéro" would then be written after it.
+const IN_ORDER = new Set<string | symbol>([
+  "SetBudgetAmount",
+  "MoveBudget",
+  "FillBudget",
+  "UpdateTransaction",
+  "SetTransactionsCleared",
+  "SetTransactionsCategory",
+  "DeleteTransactions",
+])
 
 const inOrder = (api: Client, lane: Semaphore.Semaphore) =>
   new Proxy(api, {

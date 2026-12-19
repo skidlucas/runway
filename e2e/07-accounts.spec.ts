@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test"
 import { amountInput, formatMoney, parseAmount } from "../src/domain/money"
-import { accountBalance, accountLink, open, openAccount, pickInCommand, waitForToast } from "./helpers"
+import { accountBalance, accountLink, holdCommands, open, openAccount, pickInCommand, waitForToast } from "./helpers"
 
 test.describe.configure({ mode: "serial" })
 
@@ -55,6 +55,24 @@ test("splits an operation across two categories", async ({ page }) => {
   await expect(lines.filter({ hasText: "part resto" })).toContainText("Restaurants")
   await expect(lines.filter({ hasText: "part resto" })).toContainText("−20,00 €")
   await expect(row).toContainText("−50,00 €")
+})
+
+test("a double click on the cleared mark leaves the operation as it was, even when the first click reaches the server late", async ({ page }) => {
+  await openAccount(page, "Compte courant")
+  const rows = page.getByRole("table", { name: "Opérations" }).getByTestId("tx-row")
+  const index = await rows.evaluateAll((all) => all.findIndex((row) => row.querySelector('button[aria-label="Non pointée"]:not([disabled])') !== null))
+  expect(index).toBeGreaterThanOrEqual(0)
+  const mark = rows.nth(index).getByRole("button", { name: /pointée$/i })
+
+  const release = await holdCommands(page, ["SetTransactionsCleared"], 1)
+  await mark.click()
+  await expect(mark).toHaveAccessibleName("Pointée")
+  await mark.click()
+  await expect(mark).toHaveAccessibleName("Non pointée")
+  await release(2)
+
+  await openAccount(page, "Compte courant")
+  await expect(mark).toHaveAccessibleName("Non pointée")
 })
 
 test("reconciles against a statement and books the difference", async ({ page }) => {
