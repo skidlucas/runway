@@ -34,7 +34,12 @@ export const clientKey = (ip: string | undefined): string => {
 // One upsert shape for both counters: inside an active lock nothing moves; once the window has
 // passed (or a lock has ended) counting restarts; otherwise the attempt is counted and the key
 // locks when it goes over its ceiling. `?1` key, `?2` now, `?3` ceiling, `?4` window, `?5` lock.
-const upsert = (guard: string) => `
+//
+// A client's window restarts at each attempt counted (`slides`), so its counter only resets after
+// 15 quiet minutes. With a fixed window, a client could make 9 guesses just before the window
+// ends and 10 more just after: 19 within a few milliseconds. The global window stays fixed: a
+// steady trickle from many addresses would otherwise keep it open and end up locking everyone.
+const upsert = (guard: string, slides: boolean) => `
   INSERT INTO login_attempts (key, attempts, window_start, locked_until)
   SELECT ?1, 1, ?2, 0 WHERE ${guard}
   ON CONFLICT(key) DO UPDATE SET
@@ -45,7 +50,7 @@ const upsert = (guard: string) => `
     window_start = CASE
       WHEN locked_until > ?2 THEN window_start
       WHEN window_start <= ?2 - ?4 OR locked_until > 0 THEN ?2
-      ELSE window_start END,
+      ELSE ${slides ? "?2" : "window_start"} END,
     locked_until = CASE
       WHEN locked_until > ?2 THEN locked_until
       WHEN window_start <= ?2 - ?4 OR locked_until > 0 THEN 0
@@ -56,10 +61,12 @@ const upsert = (guard: string) => `
 // the global counter over its ceiling and lock everyone out.
 const COUNT_GLOBAL = upsert(
   "NOT EXISTS (SELECT 1 FROM login_attempts WHERE key = ?6 AND locked_until > ?2)",
+  false,
 )
 // While the global lock holds no client row is created, which bounds the table's size.
 const COUNT_CLIENT = upsert(
   `NOT EXISTS (SELECT 1 FROM login_attempts WHERE key = '${GLOBAL_KEY}' AND locked_until > ?2)`,
+  true,
 )
 
 export class LoginGuard extends Context.Service<

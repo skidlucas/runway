@@ -48,6 +48,13 @@ describe("LoginGuard", () => {
     expect(await attempt("ip:2.2.2.2", 3_000_000 + MINUTES_15)).toBeNull()
   })
 
+  it("never lets a client make more than ten guesses within 15 minutes, even across the end of a window", async () => {
+    const start = 4_000_000
+    await attempt("ip:2.2.2.3", start)
+    await attempts("ip:2.2.2.3", start + MINUTES_15 - 1, 9)
+    expect(await attempt("ip:2.2.2.3", start + MINUTES_15)).toBe(start + MINUTES_15 + MINUTES_15)
+  })
+
   it("starts over after a successful login", async () => {
     await attempts("ip:3.3.3.3", 5_000_000, 9)
     await h.run(LoginGuard.use((g) => g.succeeded("ip:3.3.3.3")))
