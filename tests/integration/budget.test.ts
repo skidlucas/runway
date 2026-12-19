@@ -14,6 +14,7 @@ describe("Budget moves", () => {
   let a: string
   let b: string
   let c: string
+  let salary: string
   const rows = async (month: string) => (await h.run(Budget.use((s) => s.month(month)))).groups.flatMap((g) => g.categories)
   const budgeted = async (month: string, id: string) => (await rows(month)).find((x) => x.id === id)!.budgeted
   const toBudget = async (month: string) => (await h.run(Budget.use((s) => s.month(month)))).toBudget
@@ -23,6 +24,7 @@ describe("Budget moves", () => {
     await h.run(Categories.use((s) => s.createStarterSet))
     const tree = await h.run(Categories.use((s) => s.tree))
     ;[a, b, c] = tree.filter((g) => !g.isIncome).flatMap((g) => g.categories.map((x) => x.id)) as [string, string, string]
+    salary = tree.find((g) => g.isIncome)!.categories[0]!.id
   }, 60_000)
   afterAll(() => h?.dispose())
 
@@ -64,6 +66,23 @@ describe("Budget moves", () => {
       expect(error._tag, String(amount)).toBe("Invalid")
     }
     expect(await budgeted("2026-04", a)).toBe(0)
+  })
+
+  it("refuses to budget an income category, and writes nothing of a move that involves one", async () => {
+    const month = "2026-05"
+    const before = await toBudget(month)
+    const refused = [
+      Budget.use((s) => s.move(month, { kind: "toBudget" }, { kind: "category", id: salary }, 1_000)),
+      Budget.use((s) => s.move(month, { kind: "category", id: salary }, { kind: "category", id: a }, 1_000)),
+      Budget.use((s) => s.move(month, { kind: "category", id: a }, { kind: "category", id: salary }, 1_000)),
+      Budget.use((s) => s.setAmount(month, salary, 1_000)),
+      Budget.use((s) => s.setCarryover(month, salary, true)),
+    ]
+    for (const [i, effect] of refused.entries()) expect((await h.fail(effect))._tag, String(i)).toBe("Invalid")
+    expect(await budgeted(month, a)).toBe(0)
+    expect(await toBudget(month)).toBe(before)
+    const stored = await h.d1.prepare("SELECT count(*) AS n FROM budgets WHERE category_id = ?").bind(salary).first<{ n: number }>()
+    expect(stored?.n).toBe(0)
   })
 
   it("keeps the carryover a category inherits when money moves into a new month", async () => {
