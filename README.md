@@ -44,6 +44,7 @@ bun run typecheck
 bun run lint
 bun run test        # unit + integration with Vitest (not `bun test`, which runs bun's own runner)
 bun run test:e2e    # Playwright, desktop then mobile
+bun run test:models # model checking of the files in tla/ (below)
 bun run check       # all of the above
 ```
 
@@ -51,6 +52,21 @@ bun run check       # all of the above
 - `RUNWAY_LIVE_AI=1 bunx vitest run tests/integration/ai.test.ts tests/integration/receipts.test.ts` calls the real providers, with keys read from `.env`.
 - The e2e suite starts its own server on port 3100 (`scripts/e2e-server.mjs`), on the Alchemy stage `e2e`. That stage is destroyed and recreated on every run, so each run starts from an empty D1 database, with a known password and no AI key. Specs run in order (`01-` → `08-`, then mobile) and share the database, like a user moving from screen to screen.
 - First run: `bunx playwright install chromium`.
+
+### Model checking (`tla/`)
+
+The files in `tla/` are [TLA-ts](https://tla-ts.com) models: TypeScript that the `tla` checker runs through every reachable state, within small bounds, to prove properties a test would only sample (orderings of concurrent edits, refreshes and server answers; boundaries of the login counters). In a model, top-level `let`s are the state, exported functions are the actions, and exported functions with no argument that return a boolean are the properties that must hold in every state.
+
+| Model | Checks | Code |
+| --- | --- | --- |
+| `budget-engine.tla.ts` | No money appears or vanishes over two months of budgets, carryovers, spending and held income. | runs `computeBudget` itself |
+| `budget-patch.tla.ts` | The budget shown before the server answers a move or an amount matches what the server then computes; the budget calls never write a budget on an income category. | runs `computeBudget` and `withBudgetChanges`, transcribes the server checks |
+| `budget-edits.tla.ts` | Amounts typed in a cell, moves and "Tout remettre à zéro", with refreshes of the month from other actions, server answers in any order the code allows, and any write refused: the database ends with what the user did, in order, and the screen shows it. Setting `LANE` to `false` shows why the writes share one lane. | transcribes the budget Commands (`src/data/commands.ts`), their lane in `src/data/Api.ts` and effect/ui's patch rules |
+| `login-guard.tla.ts`, `login-guard-global.tla.ts` | A client never gets more than its ceiling of password checks within a window, and cannot set off the global lock alone. | transcribes the SQL of `login-guard.ts` (`login-guard-sql.ts`) |
+
+- `bun run test:models` runs them all in parallel (about a minute); `bun run test:models budget-edits` runs the ones whose name matches. A failure prints the shortest sequence of actions that breaks the property.
+- The models are typechecked and linted with the rest, so a model importing code that changed shape fails `typecheck`. A transcribed model does not follow the code it copies on its own: change it in the same commit as that code (the header of each model names the code it copies).
+- `-noTE` keeps the checker from writing trace files next to the models.
 
 ## Deploy to Cloudflare
 

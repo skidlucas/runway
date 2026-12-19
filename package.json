@@ -9,11 +9,12 @@
   "scripts": {
     "dev": "alchemy dev",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src tests e2e",
+    "lint": "oxlint src tests e2e tla",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "check": "bun run typecheck && bun run lint && bun run test && bun run test:e2e",
+    "test:models": "node scripts/check-models.mjs",
+    "check": "bun run typecheck && bun run lint && bun run test && bun run test:models && bun run test:e2e",
     "db:generate": "drizzle-kit generate",
     "fixtures:actual": "node scripts/make-actual-fixture.mjs",
     "plan": "ALCHEMY_STATE=cloudflare alchemy plan --stage prod --env-file .env.prod",
@@ -52,6 +53,7 @@
     "miniflare": "5.20261001.0-alpha",
     "oxlint": "1.87.0",
     "tailwindcss": "4.3.3",
+    "tla": "0.0.22",
     "typescript": "7.0.2",
     "vite": "8.3.2",
     "vitest": "5.0.3"

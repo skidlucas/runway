@@ -4,6 +4,7 @@
     "tests/**/*.ts",
     "e2e/**/*.ts",
     "scripts/**/*.ts",
+    "tla/**/*.ts",
     "*.ts"
   ],
   "compilerOptions": {
