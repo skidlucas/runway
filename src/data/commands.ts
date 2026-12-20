@@ -189,8 +189,8 @@ export class ReorderCategories extends UiRpc.CommandService<ReorderCategories>()
 export class SetBudgetAmount extends UiRpc.CommandService<SetBudgetAmount>()("data/SetBudgetAmount", {
   ...rpc,
   tag: "SetBudgetAmount",
-  // One after the other, in the order they were made: each patch shows on top of the previous one.
-  mode: "queue",
+  // Not `queue`: a queued run would only reach the server after a reset or a move made later. Budget
+  // writes are kept in order by `Api` instead.
   invalidates: () => writes("budgets"),
   optimistic: ({ month, categoryId, amount }) => [
     patchBudget(month, (budget) => {
@@ -212,7 +212,6 @@ export class FillBudget extends UiRpc.CommandService<FillBudget>()("data/FillBud
 export class MoveBudget extends UiRpc.CommandService<MoveBudget>()("data/MoveBudget", {
   ...rpc,
   tag: "MoveBudget",
-  mode: "queue",
   invalidates: () => writes("budgets"),
   optimistic: (move) => [patchBudget(move.month, () => moveChanges(move))],
 }) {}

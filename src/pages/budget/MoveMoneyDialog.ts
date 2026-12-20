@@ -56,6 +56,8 @@ export const MoveMoneyDialog = Html.component({
     const { mode, name, available, categoryId } = h.props
     const budget = dataOf(h.queries.budget)
     const availableById = Object.fromEntries((budget?.groups ?? []).flatMap((g) => g.categories.map((c) => [c.id, c.available] as const)))
+    // Income categories have no budget to take from or add to.
+    const income = (budget?.groups ?? []).filter((g) => g.isIncome).flatMap((g) => g.categories.map((c) => c.id))
     const cents = parseAmount(m.amount)
     const fromToBudget = m.other?.kind === "toBudget"
     return Dialog(h, {
@@ -95,7 +97,7 @@ export const MoveMoneyDialog = Html.component({
                 key: "other",
                 props: {
                   value: m.other?.kind === "category" ? m.other.id : null,
-                  exclude: [categoryId],
+                  exclude: [categoryId, ...income],
                   available: availableById,
                   allowNone: false,
                   placeholder: "Une catégorie",

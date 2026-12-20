@@ -330,6 +330,22 @@ export class Budget extends Context.Service<
         } satisfies BudgetMonthDto
       })
 
+      // The engine ignores the budget of an income category, so a row written there changes nothing
+      // shown, yet comes back to life if the category later moves to an expense group.
+      const checkExpense = (categoryIds: ReadonlyArray<string>) =>
+        db
+          .use((_, d1) =>
+            d1
+              .prepare("SELECT 1 FROM categories WHERE is_income = 1 AND id IN (SELECT value FROM json_each(?)) LIMIT 1")
+              .bind(JSON.stringify(categoryIds))
+              .first(),
+          )
+          .pipe(
+            Effect.flatMap((income) =>
+              income ? Effect.fail(new Invalid({ message: "Une catégorie de revenus n'a pas de budget" })) : Effect.void,
+            ),
+          )
+
       const upsertAmounts = (m: Month, amounts: ReadonlyArray<readonly [string, number]>) =>
         db.batch(
           amounts.length === 0
@@ -352,6 +368,7 @@ export class Budget extends Context.Service<
       const setAmount = Effect.fn("Budget.setAmount")(function* (m: Month, categoryId: string, amount: number) {
         yield* checkMonth(m)
         if (!Number.isInteger(amount)) return yield* new Invalid({ message: "Montant invalide" })
+        yield* checkExpense([categoryId])
         yield* upsertAmounts(m, [[categoryId, amount]])
       })
 
@@ -361,6 +378,7 @@ export class Budget extends Context.Service<
         carryover: boolean,
       ) {
         yield* checkMonth(m)
+        yield* checkExpense([categoryId])
         // Like Actual, the choice applies to this month and every later month already budgeted.
         yield* db.batch([
           db.d1
@@ -425,6 +443,7 @@ export class Budget extends Context.Service<
         const deltas: Array<readonly [string, number]> = []
         if (from.kind === "category") deltas.push([from.id, -amount])
         if (to.kind === "category") deltas.push([to.id, amount])
+        yield* checkExpense(deltas.map(([id]) => id))
         yield* db.batch(
           deltas.map(([categoryId, delta]) =>
             db.d1
