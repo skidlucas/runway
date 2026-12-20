@@ -1,8 +1,11 @@
 // Model checks the TLA-ts models in tla/ (see the README), all at once. A model passes only when the checker
 // explored every state and found no violated property: a run that skipped an action fails too.
-import { spawn } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { readdirSync } from "node:fs"
 
+// Run through bunx rather than installed: tla brings TypeScript 6, whose `tsc` could then take the place of
+// the project's TypeScript 7 in node_modules/.bin.
+const TLA = "tla@0.0.22"
 const TIMEOUT_MS = 10 * 60 * 1000
 const wanted = process.argv.slice(2)
 const models = readdirSync("tla")
@@ -14,11 +17,14 @@ if (models.length === 0) {
   process.exit(1)
 }
 
+// Fetches tla once, so the parallel runs below don't all download it at the same time.
+spawnSync("bunx", [TLA, "-version"], { stdio: "ignore" })
+
 const check = (model) =>
   new Promise((resolve) => {
     const started = Date.now()
     // -noTE: write no trace files next to the model.
-    const run = spawn("tla", [model, "-noTE"], { timeout: TIMEOUT_MS })
+    const run = spawn("bunx", [TLA, model, "-noTE"], { timeout: TIMEOUT_MS })
     let output = ""
     run.stdout.on("data", (chunk) => (output += chunk))
     run.stderr.on("data", (chunk) => (output += chunk))
