@@ -6,7 +6,7 @@ Runway follows Actual's budgeting model (envelopes, rollovers, "to budget") and 
 
 The interface is in French.
 
-Stack: TanStack Start (React) on Cloudflare Workers, D1 + Drizzle, Effect 4. Infrastructure is described and deployed with [Alchemy](https://alchemy.run) (`alchemy.run.ts`).
+Stack: Effect 4 end to end on Cloudflare Workers: `effect/ui` pages rendered by the Worker and hydrated in the browser (built with Vite and Tailwind), Effect RPC between the two, D1 + Drizzle for storage. Infrastructure is described and deployed with [Alchemy](https://alchemy.run) (`alchemy.run.ts`).
 
 ## Run locally
 
