@@ -610,3 +610,159 @@ describe("Coin histories", () => {
     }
   })
 })
+
+describe("Month-ends missed between two visits", () => {
+  const stock = (quantity: number, overrides: Partial<AssetInput> = {}) =>
+    manual({
+      name: "ETF Monde",
+      type: "investment",
+      purchase: null,
+      declared: null,
+      retained: "estimated",
+      source: { kind: "stock", symbol: "CW8.PA", quantity },
+      ...overrides,
+    })
+  // Closing prices: 90 € up to September, then 150 € in October and 180 € in November.
+  const closes = [
+    ...monthRange("2025-10", "2026-09").map((m) => ({ date: lastDay(m), price: 90 })),
+    { date: "2026-10-31", price: 150 },
+    { date: "2026-11-30", price: 180 },
+  ]
+  const VISIT = "2026-10-05T10:00:00Z"
+  const NEXT_VISIT = "2026-12-20T10:00:00Z"
+
+  const setup = async () => {
+    const market = { price: 100, historyCalls: 0, history: Effect.sync(() => closes) as Effect.Effect<typeof closes, ExternalError> }
+    const h = await createHarness({
+      now: VISIT,
+      market: {
+        quotes: (symbols) => Effect.sync(() => new Map(symbols.map((s) => [s, Result.succeed(market.price)]))),
+        quoteHistory: () =>
+          Effect.suspend(() => {
+            market.historyCalls++
+            return market.history
+          }),
+      },
+    })
+    const refresh = () => h.run(Wealth.use((w) => w.refresh()))
+    /** The asset's value at the end of September, October and November, then today. */
+    const lastMonths = async () => (await h.run(Wealth.use((w) => w.overview))).items[0]!.history.slice(-4)
+    return { h, market, refresh, lastMonths }
+  }
+
+  it("are priced on the next visit, once", async () => {
+    const { h, market, refresh, lastMonths } = await setup()
+    try {
+      await h.run(Wealth.use((w) => w.create(stock(1))))
+      expect(market.historyCalls).toBe(1)
+
+      h.setNow(NEXT_VISIT)
+      market.price = 200
+      await refresh()
+      expect(await lastMonths()).toEqual([90_00, 150_00, 180_00, 200_00])
+      expect(market.historyCalls).toBe(2)
+
+      h.setNow("2026-12-21T10:00:00Z")
+      await refresh()
+      expect(market.historyCalls).toBe(2)
+    } finally {
+      await h.dispose()
+    }
+  })
+
+  it("keep the quantity held then when it was edited since", async () => {
+    const { h, market, lastMonths } = await setup()
+    try {
+      const id = await h.run(Wealth.use((w) => w.create(stock(1))))
+      h.setNow(NEXT_VISIT)
+      market.price = 200
+      await h.run(Wealth.use((w) => w.update(id, stock(3))))
+      expect(await lastMonths()).toEqual([90_00, 150_00, 180_00, 600_00])
+    } finally {
+      await h.dispose()
+    }
+  })
+
+  it("are tried again on the following visits while their prices are unavailable", async () => {
+    const { h, market, refresh, lastMonths } = await setup()
+    try {
+      await h.run(Wealth.use((w) => w.create(stock(1))))
+      const available = market.history
+      h.setNow(NEXT_VISIT)
+      market.price = 200
+      market.history = Effect.fail(new ExternalError({ service: "Yahoo Finance", message: "Yahoo Finance injoignable" }))
+      await refresh()
+      expect(await lastMonths()).toEqual([90_00, 100_00, 100_00, 200_00])
+
+      // A history that stops before the last known price says nothing about the months after it.
+      h.setNow("2026-12-21T10:00:00Z")
+      market.history = Effect.sync(() => closes.filter((p) => p.date < "2026-10-01"))
+      await refresh()
+      expect(await lastMonths()).toEqual([90_00, 100_00, 100_00, 200_00])
+
+      h.setNow("2026-12-22T10:00:00Z")
+      market.history = available
+      await refresh()
+      expect(await lastMonths()).toEqual([90_00, 150_00, 180_00, 200_00])
+    } finally {
+      await h.dispose()
+    }
+  })
+
+  it("are priced for coins too, but not for homes, whose prices come out months late", async () => {
+    let price = 100
+    let dvfHistoryCalls = 0
+    const h = await createHarness({
+      now: VISIT,
+      market: {
+        cryptoMarkets: (ids) => Effect.sync(() => new Map(ids.map((id) => [id, coin(price)]))),
+        cryptoHistory: (_, days) =>
+          Effect.sync(() => {
+            const end = price === 100 ? "2026-10-05" : "2026-12-20"
+            return Array.from({ length: days }, (_, i) => addDays(end, i - days + 1)).map((date) => ({
+              date,
+              price: date < "2026-10-05" ? 90 : date < "2026-11-15" ? 150 : 180,
+            }))
+          }),
+        dvfPricePerM2: () => Effect.succeed({ pricePerM2: 4_000, sales: 100, from: "2025-01", to: "2025-12" }),
+        dvfHistory: () =>
+          Effect.sync(() => {
+            dvfHistoryCalls++
+            return [{ date: "2025-12-31", price: 4_000 }]
+          }),
+      },
+    })
+    try {
+      await h.run(Wealth.use((w) => w.create(stock(1, { name: "Bitcoin", type: "crypto", source: { kind: "crypto", coinId: "bitcoin", quantity: 2 } }))))
+      const home = { kind: "real_estate", inseeCode: "69387", propertyType: "apartment", surface: 50 } as const
+      await h.run(Wealth.use((w) => w.create(stock(1, { name: "Appartement", type: "real_estate", source: home }))))
+      expect(dvfHistoryCalls).toBe(1)
+
+      h.setNow(NEXT_VISIT)
+      price = 200
+      await h.run(Wealth.use((w) => w.refresh()))
+      const { items } = await h.run(Wealth.use((w) => w.overview))
+      expect(items.find((i) => i.name === "Bitcoin")!.history.slice(-4)).toEqual([180_00, 300_00, 360_00, 400_00])
+      expect(dvfHistoryCalls).toBe(1)
+    } finally {
+      await h.dispose()
+    }
+  })
+
+  it("take no more queries when more assets missed them", async () => {
+    const statements = async (assets: number) => {
+      const { h, market } = await setup()
+      try {
+        for (let i = 0; i < assets; i++) await h.run(Wealth.use((w) => w.create(stock(1, { name: `Titre ${i}` }))))
+        h.setNow(NEXT_VISIT)
+        market.price = 200
+        const missed = (await h.statementsOf(Wealth.use((w) => w.refresh()))).statements
+        h.setNow("2026-12-21T10:00:00Z")
+        return missed - (await h.statementsOf(Wealth.use((w) => w.refresh()))).statements
+      } finally {
+        await h.dispose()
+      }
+    }
+    expect(await statements(6)).toBe(await statements(1))
+  })
+})

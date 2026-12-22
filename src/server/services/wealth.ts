@@ -159,13 +159,24 @@ const refreshDue = (source: ValuationSource, lastAutomatic: Day | null, today: D
   isAutomaticSource(source) &&
   (lastAutomatic === null || (source.kind === "real_estate" ? diffDays(lastAutomatic, today) >= DVF_REFRESH_DAYS : lastAutomatic < today))
 
+/** An asset's last automatic value before this month. */
+type PastValue = { assetId: string; date: Day; amount: number; unitPrice: number | null }
+
+/** Past month-ends of an asset still to be priced, with the last value known before them. */
+type MissingMonthEnds = { asset: AssetRow; known: PastValue | undefined; days: Day[] }
+
 /**
- * Past month-ends are still to be priced while no automatic value predates this month, unless the
- * asset was bought this month. A history that failed or was postponed is retried next refresh.
+ * The past 12 month-ends while no automatic value predates this month, then those since the last
+ * one that does: nothing is priced on the days nobody opens the app. As this month's values do not
+ * count, a history that failed or was postponed is retried until the month ends.
  */
-const lacksHistory = (asset: { purchaseDate: string | null }, firstAutomatic: Day | null, today: Day) => {
-  const monthStart = firstDay(monthOf(today))
-  return (firstAutomatic === null || firstAutomatic >= monthStart) && (asset.purchaseDate === null || asset.purchaseDate < monthStart)
+const missingMonthEnds = (asset: AssetRow, known: PastValue | undefined, today: Day): Day[] => {
+  // DVF publishes its prices months late: nothing newer than the last estimate for a missed month.
+  if (known && asset.source.kind === "real_estate") return []
+  const current = monthOf(today)
+  return monthRange(addMonths(current, -HISTORY_MONTHS), addMonths(current, -1))
+    .map(lastDay)
+    .filter((day) => (!known || day > known.date) && (asset.purchaseDate === null || day >= asset.purchaseDate))
 }
 
 const groupBy = <T>(rows: ReadonlyArray<T>, key: (row: T) => string) => {
@@ -390,13 +401,19 @@ export class Wealth extends Context.Service<
         )
         .pipe(Effect.map(({ results }) => new Map(results.map((r) => [r.assetId, r.date]))))
 
-      const automaticSpans = db
-        .use((_, d1) =>
-          d1
-            .prepare("SELECT asset_id AS assetId, MIN(date) AS first, MAX(date) AS last FROM asset_valuations WHERE automatic = 1 GROUP BY asset_id")
-            .all<{ assetId: string; first: Day; last: Day }>(),
-        )
-        .pipe(Effect.map(({ results }) => new Map(results.map((r) => [r.assetId, r]))))
+      // SQLite reads the other columns from the row holding the MAX.
+      const lastValuesBefore = (day: Day) =>
+        db
+          .use((_, d1) =>
+            d1
+              .prepare(
+                `SELECT asset_id AS assetId, MAX(date) AS date, amount, unit_price AS unitPrice
+                 FROM asset_valuations WHERE automatic = 1 AND date < ? GROUP BY asset_id`,
+              )
+              .bind(day)
+              .all<PastValue>(),
+          )
+          .pipe(Effect.map(({ results }) => new Map(results.map((r) => [r.assetId, r]))))
 
       // Balances stop at today like the accounts pages; the monthly sums only cover the window.
       const accountRows = (since: Day, today: Day) =>
@@ -503,21 +520,19 @@ export class Wealth extends Context.Service<
 
       /**
        * The first time an asset gets a market price, its past 12 month-ends are priced too, so that
-       * the net worth trend means something from day one instead of jumping on the creation day.
+       * the net worth trend means something from day one instead of jumping on the creation day. The
+       * month-ends missed since are priced the same way.
        * Best effort: a source without history just leaves the past empty.
        */
       const backfillHistory = Effect.fn("Wealth.backfillHistory")(function* (
-        fresh: ReadonlyArray<AssetRow>,
-        today: Day,
+        missing: ReadonlyArray<MissingMonthEnds>,
         coinHistories: ReadonlyMap<string, PricePoint[]>,
       ) {
         const rows: Array<{ assetId: string; date: Day; amount: number; source: string; unitPrice: number }> = []
-        if (fresh.length === 0) return rows
-        const current = monthOf(today)
-        const monthEnds = monthRange(addMonths(current, -HISTORY_MONTHS), addMonths(current, -1)).map(lastDay)
+        if (missing.length === 0) return rows
         const keyOf = (s: ValuationSource) =>
           s.kind === "crypto" ? `crypto|${s.coinId}` : s.kind === "stock" ? `stock|${s.symbol}` : s.kind === "real_estate" ? `dvf|${s.inseeCode}|${s.propertyType}` : null
-        const keys = [...new Set(fresh.flatMap((a) => keyOf(a.source) ?? []))]
+        const keys = [...new Set(missing.flatMap(({ asset }) => keyOf(asset.source) ?? []))]
         const histories = new Map(
           yield* Effect.forEach(
             keys.filter((key) => !key.startsWith("crypto|")),
@@ -533,7 +548,7 @@ export class Wealth extends Context.Service<
           ),
         )
         for (const [coinId, points] of coinHistories) histories.set(`crypto|${coinId}`, points)
-        for (const asset of fresh) {
+        for (const { asset, known, days } of missing) {
           const s = asset.source
           const key = keyOf(s)
           if (!key || s.kind === "manual" || s.kind === "loan") continue
@@ -541,10 +556,12 @@ export class Wealth extends Context.Service<
           if (!points) continue
           const factor = s.kind === "real_estate" ? s.surface : s.quantity
           const source = s.kind === "crypto" ? "coingecko" : s.kind === "stock" ? "yahoo" : "dvf"
-          for (const day of monthEnds) {
-            if (asset.purchaseDate && day < asset.purchaseDate) continue
+          for (const day of days) {
             const point = latestOn(points, day)
-            if (point) rows.push({ assetId: asset.id, date: day, amount: Math.round(point.price * factor * 100), source, unitPrice: point.price })
+            if (!point || (known && point.date <= known.date)) continue
+            // The quantity may have been edited since: the last known value carries the one held then.
+            const amount = known?.unitPrice ? (known.amount * point.price) / known.unitPrice : point.price * factor * 100
+            rows.push({ assetId: asset.id, date: day, amount: Math.round(amount), source, unitPrice: point.price })
           }
         }
         return rows
@@ -566,10 +583,10 @@ export class Wealth extends Context.Service<
       /**
        * The daily prices of the last year for `coinIds`. A coin's history is fetched when it never
        * was, or when a day is missing since it last was (no refresh that day): one call covers the
-       * days since, however many are missing. The coins of `fresh` assets go first; those already
-       * complete are read back from D1 for their backfill.
+       * days since, however many are missing. The coins to `backfill` go first; those already
+       * complete are read back from D1.
        */
-      const coinHistories = Effect.fn("Wealth.coinHistories")(function* (coinIds: ReadonlyArray<string>, fresh: ReadonlySet<string>, today: Day) {
+      const coinHistories = Effect.fn("Wealth.coinHistories")(function* (coinIds: ReadonlyArray<string>, backfill: ReadonlySet<string>, today: Day) {
         const histories = new Map<string, PricePoint[]>()
         if (coinIds.length === 0) return histories
         const { results } = yield* db.use((_, d1) =>
@@ -586,7 +603,7 @@ export class Wealth extends Context.Service<
         const complete = new Set(
           results.filter((r) => r.historyDate !== null && r.daysSince >= diffDays(r.historyDate, today) - 1).map((r) => r.id),
         )
-        const rank = (id: string) => (fresh.has(id) ? 0 : known.get(id)?.historyDate ? 2 : 1)
+        const rank = (id: string) => (backfill.has(id) ? 0 : known.get(id)?.historyDate ? 2 : 1)
         const missing = coinIds.filter((id) => !complete.has(id)).toSorted((a, b) => rank(a) - rank(b))
         const writes: D1PreparedStatement[] = []
         let failures = 0
@@ -610,7 +627,7 @@ export class Wealth extends Context.Service<
         }
         if (writes.length > 0) yield* db.batch(writes)
         // A gap fill only brings the recent days: the backfill reads the whole year back from D1.
-        const stored = [...fresh].filter((id) => known.get(id)?.historyDate || histories.has(id))
+        const stored = [...backfill].filter((id) => known.get(id)?.historyDate || histories.has(id))
         if (stored.length > 0) {
           const byCoin = yield* readCoinPrices(stored, today)
           for (const [coinId, points] of byCoin) histories.set(coinId, points)
@@ -638,10 +655,12 @@ export class Wealth extends Context.Service<
 
       const refresh = Effect.fn("Wealth.refresh")(function* (options: { ids?: ReadonlyArray<string> } = {}) {
         const today = yield* settings.today
-        const [rows, spans] = yield* Effect.all([loadAssets, automaticSpans], { concurrency: "unbounded" })
+        const [rows, lastAuto, pastValues] = yield* Effect.all([loadAssets, lastAutomaticDates, lastValuesBefore(firstDay(monthOf(today)))], {
+          concurrency: "unbounded",
+        })
         const wanted = options.ids ? new Set(options.ids) : null
         const due = rows.filter((a) =>
-          wanted ? wanted.has(a.id) && isAutomaticSource(a.source) : refreshDue(a.source, spans.get(a.id)?.last ?? null, today),
+          wanted ? wanted.has(a.id) && isAutomaticSource(a.source) : refreshDue(a.source, lastAuto.get(a.id) ?? null, today),
         )
         const failures: RefreshResult["failures"] = []
         const estimates: Array<{ assetId: string; amount: number; source: string; unitPrice: number; asOf?: Month }> = []
@@ -703,10 +722,15 @@ export class Wealth extends Context.Service<
           }
         }
 
-        const fresh = due.filter((a) => lacksHistory(a, spans.get(a.id)?.first ?? null, today) && estimates.some((e) => e.assetId === a.id))
-        const freshCoins = new Set(fresh.flatMap((a) => (a.source.kind === "crypto" ? [a.source.coinId] : [])))
-        const histories = yield* coinHistories([...new Set([...freshCoins, ...markets.map(([id]) => id)])], freshCoins, today)
-        const backfill = yield* backfillHistory(fresh, today, histories)
+        const estimated = new Set(estimates.map((e) => e.assetId))
+        const missing = due.flatMap((asset): MissingMonthEnds[] => {
+          const known = pastValues.get(asset.id)
+          const days = estimated.has(asset.id) ? missingMonthEnds(asset, known, today) : []
+          return days.length > 0 ? [{ asset, known, days }] : []
+        })
+        const missingCoins = new Set(missing.flatMap(({ asset }) => (asset.source.kind === "crypto" ? [asset.source.coinId] : [])))
+        const histories = yield* coinHistories([...new Set([...missingCoins, ...markets.map(([id]) => id)])], missingCoins, today)
+        const backfill = yield* backfillHistory(missing, histories)
 
         const now = new Date(yield* Clock.currentTimeMillis).toISOString()
         const trends = [
@@ -734,15 +758,15 @@ export class Wealth extends Context.Service<
               .bind(newId(), e.assetId, today, e.amount, e.source, e.unitPrice, e.asOf ?? null),
           ]),
         ])
-        const backfilledDates = new Map<string, string[]>()
-        for (const b of backfill) backfilledDates.set(b.assetId, [...(backfilledDates.get(b.assetId) ?? []), b.date])
+        if (backfill.length === 0) return { updated: estimates.length, failures }
         yield* db.batch([
           // Two refreshes running together both see the history missing: the later one replaces it.
-          ...[...backfilledDates].map(([assetId, dates]) =>
-            db.d1
-              .prepare("DELETE FROM asset_valuations WHERE asset_id = ? AND automatic = 1 AND date IN (SELECT value FROM json_each(?))")
-              .bind(assetId, JSON.stringify(dates)),
-          ),
+          db.d1
+            .prepare(
+              `DELETE FROM asset_valuations WHERE automatic = 1
+               AND (asset_id, date) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))`,
+            )
+            .bind(JSON.stringify(backfill.map((b) => [b.assetId, b.date]))),
           ...bulkInsertStatements(
             db.d1,
             "asset_valuations",
