@@ -36,6 +36,8 @@ export type ExportMeta = {
   accounts: Array<typeof schema.accounts.$inferSelect>
   groups: Array<typeof schema.categoryGroups.$inferSelect>
   categories: Array<typeof schema.categories.$inferSelect>
+  /** Missing from older backups. */
+  startingBalanceCategoryId?: string | null | undefined
   payees: Array<typeof schema.payees.$inferSelect>
   budgets: Array<typeof schema.budgets.$inferSelect>
   budgetMonths: Array<typeof schema.budgetMonths.$inferSelect>
@@ -313,6 +315,7 @@ const scheduleWrites = (d1: D1Database, structure: BundleStructure, existing: Ex
         accountId,
         s.categoryId ? (maps.categories[s.categoryId] ?? null) : null,
         s.amount,
+        s.notes ?? null,
         JSON.stringify(s.recurrence),
         s.startDate,
         s.endDate,
@@ -325,7 +328,7 @@ const scheduleWrites = (d1: D1Database, structure: BundleStructure, existing: Ex
   return bulkInsertStatements(
     d1,
     "schedules",
-    ["id", "name", "payee_id", "account_id", "category_id", "amount", "recurrence", "start_date", "end_date", "next_date", "auto_post", "active"],
+    ["id", "name", "payee_id", "account_id", "category_id", "amount", "notes", "recurrence", "start_date", "end_date", "next_date", "auto_post", "active"],
     newSchedules,
   )
 }
@@ -422,8 +425,11 @@ export class ImportExport extends Context.Service<
           ...(include.schedules ? scheduleWrites(db.d1, structure, existing, maps) : []),
         ])
 
-        // Actual's "Starting Balances" becomes the category for new accounts' opening balances.
-        const starting = structure.categories.find((c) => c.isIncome && /starting balance|solde(s)? initia/i.test(c.name))
+        // The category for new accounts' opening balances. Actual and older backups don't say which
+        // one it is: it is then recognized by its name.
+        const starting =
+          structure.categories.find((c) => c.id === structure.startingBalanceCategoryId) ??
+          structure.categories.find((c) => c.isIncome && /starting balance|solde(s)? initia/i.test(c.name))
         if (starting && maps.categories[starting.id] && !(yield* settings.get("startingBalanceCategoryId"))) {
           yield* settings.set("startingBalanceCategoryId", maps.categories[starting.id]!)
         }
@@ -752,6 +758,7 @@ export class ImportExport extends Context.Service<
           accounts,
           groups,
           categories,
+          startingBalanceCategoryId: yield* settings.get("startingBalanceCategoryId"),
           payees,
           budgets,
           budgetMonths,

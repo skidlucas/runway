@@ -87,6 +87,8 @@ export const BundleImportDialog = Html.component({
     progress: Schema.NullOr(dto<ImportProgress>()),
     confirming: Schema.Boolean,
     running: Schema.Boolean,
+    /** The current data is gone: until the import completes, only part of the file is there. */
+    wiped: Schema.Boolean,
   }),
   message: BundleMessage,
   events: Closed,
@@ -107,6 +109,7 @@ export const BundleImportDialog = Html.component({
       progress: null,
       confirming: false,
       running: false,
+      wiped: false,
     }).run(
       CountBundleDuplicates.make({ bundle }).pipe(
         Command.match({ onSuccess: (duplicates) => BundleMessage.Counted({ duplicates }), onFailure: () => BundleMessage.CountFailed() }),
@@ -123,8 +126,13 @@ export const BundleImportDialog = Html.component({
     ConfirmedReplace: ($) => $.evolve({ confirming: false, running: true, progress: null }).run(runImport($.props.bundle, $.model)),
     CancelledReplace: ($) => $.evolve({ confirming: false }),
     Progressed: ($, { event }) =>
-      event._tag === "Progressed" ? $.evolve({ progress: event.progress }) : $.run(toastThen(event.message, BundleMessage.Announced())),
-    Failed: ($) => $.evolve({ running: false }),
+      event._tag === "Wiped"
+        ? $.evolve({ wiped: true })
+        : event._tag === "Progressed"
+          ? $.evolve({ progress: event.progress })
+          : $.run(toastThen(event.message, BundleMessage.Announced())),
+    // Trying again in replace mode would wipe what is already imported and start over.
+    Failed: ($) => $.evolve($.model.wiped ? { running: false, mode: "merge", duplicates: null } : { running: false }),
     Announced: ($) => $.emit(Closed.Closed()),
     Cancelled: ($) => ($.model.running ? $.model : $.emit(Closed.Closed())),
     Ignored: ($) => $.model,
@@ -181,6 +189,9 @@ export const BundleImportDialog = Html.component({
                 )
             }),
           ),
+          m.wiped && !m.running
+            ? warning(h).children("L'import s'est arrêté avant la fin. Relance-le pour ajouter ce qui manque : ce qui est déjà importé sera ignoré.")
+            : null,
           m.mode === "merge" && duplicates
             ? warning(h).children(
                 `${fmt.format(duplicates)} opération${duplicates > 1 ? "s existent" : " existe"} déjà (même date, montant et bénéficiaire). ${duplicates > 1 ? "Elles seront ignorées." : "Elle sera ignorée."}`,
@@ -227,7 +238,7 @@ export const BundleImportDialog = Html.component({
         onClose: BundleMessage.CancelledReplace(),
         onConfirm: BundleMessage.ConfirmedReplace(),
         title: "Effacer toutes les données actuelles avant l'import ?",
-        description: "C'est irréversible.",
+        description: "Une sauvegarde complète est d'abord téléchargée, pour pouvoir revenir en arrière.",
         confirmLabel: "Tout effacer et importer",
       }),
     )
@@ -305,7 +316,11 @@ export const BankImportDialog = Html.component({
       )
     },
     Progressed: ($, { event }) =>
-      event._tag === "Progressed" ? $.evolve({ progress: event.progress }) : $.run(toastThen(event.message, BankMessage.Announced())),
+      event._tag === "Finished"
+        ? $.run(toastThen(event.message, BankMessage.Announced()))
+        : event._tag === "Progressed"
+          ? $.evolve({ progress: event.progress })
+          : $.model,
     Failed: ($) => $.evolve({ running: false }),
     Announced: ($) => $.emit(Closed.Closed()),
     Cancelled: ($) => ($.model.running ? $.model : $.emit(Closed.Closed())),

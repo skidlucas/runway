@@ -20,8 +20,11 @@ export type ReadImport =
   | Extract<PendingImport, { kind: "bundle" }>
   | (Extract<PendingImport, { kind: "bank" }> & { readonly parsed: ParsedBankFile; readonly guessed: CsvPreview | null })
 
-/** What an import reports as it goes: its progress, then the toast that sums it up. */
-export type ImportEvent = { readonly _tag: "Progressed"; readonly progress: ImportProgress } | { readonly _tag: "Finished"; readonly message: string }
+/** What an import reports as it goes: the wipe before it if any, its progress, then the toast that sums it up. */
+export type ImportEvent =
+  | { readonly _tag: "Wiped" }
+  | { readonly _tag: "Progressed"; readonly progress: ImportProgress }
+  | { readonly _tag: "Finished"; readonly message: string }
 
 export type BundleInclude = ImportInclude & { readonly extras: boolean }
 
@@ -53,6 +56,17 @@ const importApi = (api: Api["Service"], call: Call): ImportApi => ({
   importStructure: (input) => call(api.ImportStructure(input)),
   importTransactions: (input) => call(api.ImportTransactions(input)),
 })
+
+const exportApi = (api: Api["Service"], call: Call): ExportApi => ({
+  exportMeta: () => call(api.ExportMeta({})),
+  exportTransactions: (input) => call(api.ExportTransactions(input)),
+})
+
+const downloadBackup = async (api: Api["Service"], call: Call, filename: string) => {
+  const { backupJson, fetchExport } = await import("#lib/export")
+  const { downloadFile } = await import("#lib/download")
+  downloadFile(backupJson(await fetchExport(exportApi(api, call))), filename, "application/json")
+}
 
 /** Reads a file dropped on the data page: an Actual export, a Runway backup or a bank statement. */
 export class ReadImportFile extends Command.Service<ReadImportFile>()("data/ReadImportFile", {
@@ -116,18 +130,28 @@ export class CountBundleDuplicates extends Command.Service<CountBundleDuplicates
  * Turns an import that reports its progress through a callback into a stream of `ImportEvent`.
  * The import runs apart from the dialog that follows it: if the dialog goes away, on a change of
  * page, the import goes on, since stopping halfway would leave part of the file imported (or,
- * after a wipe, most of the data missing). It then toasts its result and reloads the pages' data
- * itself.
+ * after a wipe, most of the data missing). It then toasts its result, or how to complete it if it
+ * failed after a wipe, and reloads the pages' data itself.
  */
 const importEvents = (
   toasts: Toasts["Service"],
   ui: AppUi["Service"],
-  run: (call: Call, onProgress: (progress: ImportProgress) => void) => Promise<string>,
+  run: (call: Call, onProgress: (progress: ImportProgress) => void, onWiped: () => void) => Promise<string>,
 ) =>
   Stream.callback<ImportEvent, string>((queue) => {
-    const done = Effect.runPromiseExit(withCalls(toasts, (call) => run(call, (progress) => Queue.offerUnsafe(queue, { _tag: "Progressed", progress }))))
+    let wiped = false
+    const onProgress = (progress: ImportProgress) => void Queue.offerUnsafe(queue, { _tag: "Progressed", progress })
+    const onWiped = () => {
+      wiped = true
+      Queue.offerUnsafe(queue, { _tag: "Wiped" })
+    }
+    const done = Effect.runPromiseExit(withCalls(toasts, (call) => run(call, onProgress, onWiped)))
     const reportDetached = (exit: Exit.Exit<string, string>) => {
-      const toast = Exit.isSuccess(exit) ? toasts.show(exit.value) : Effect.void
+      const toast = Exit.isSuccess(exit)
+        ? toasts.show(exit.value)
+        : wiped
+          ? toasts.show("L'import s'est arrêté avant la fin. Réimporte le même fichier en mode « Fusionner » pour le terminer.", { tone: "error", duration: 20_000 })
+          : Effect.void
       Effect.runFork(toast.pipe(Effect.andThen(ui.request({ _tag: "ReloadData" }))))
     }
     return Effect.promise(() => done).pipe(
@@ -142,8 +166,8 @@ const importEvents = (
 
 /**
  * Imports an Actual export or a Runway backup: its structure, its operations chunk by chunk, then
- * its extras. `replace` wipes everything first. The backup's operations dated after today then
- * become schedules.
+ * its extras. `replace` downloads a backup of the current data, then wipes everything first. The
+ * backup's operations dated after today then become schedules.
  */
 export class RunBundleImport extends Command.Service<RunBundleImport>()("data/RunBundleImport", {
   args: { bundle: dto<ImportBundle>(), include: dto<BundleInclude>(), replace: Schema.Boolean },
@@ -158,9 +182,13 @@ export class RunBundleImport extends Command.Service<RunBundleImport>()("data/Ru
       const toasts = yield* Toasts
       const ui = yield* AppUi
       return ({ bundle, include, replace }) =>
-        importEvents(toasts, ui, async (call, onProgress) => {
+        importEvents(toasts, ui, async (call, onProgress, onWiped) => {
           const { runBundleImport } = await import("#lib/import-client")
-          if (replace) await call(api.WipeAllData({ confirm: "SUPPRIMER" }))
+          if (replace) {
+            await downloadBackup(api, call, `runway-sauvegarde-avant-import-${localToday()}.json`)
+            await call(api.WipeAllData({ confirm: "SUPPRIMER" }))
+            onWiped()
+          }
           const filtered: ImportBundle = {
             ...bundle,
             rules: include.rules ? bundle.rules : [],
@@ -219,22 +247,18 @@ export class ExportData extends Command.Service<ExportData>()("data/ExportData",
       return ({ format }) =>
         withCalls(toasts, async (call) => {
           const today = localToday()
-          const { actualExportZip, backupJson, fetchExport } = await import("#lib/export")
+          const { actualExportZip, fetchExport } = await import("#lib/export")
           const { downloadFile } = await import("#lib/download")
-          const exportApi: ExportApi = {
-            exportMeta: () => call(api.ExportMeta({})),
-            exportTransactions: (input) => call(api.ExportTransactions(input)),
-          }
           let message: string | null = null
           if (format === "actual") {
-            const { zip, skippedRules } = await actualExportZip(exportApi)
+            const { zip, skippedRules } = await actualExportZip(exportApi(api, call))
             downloadFile(zip, `runway-actual-${today}.zip`, "application/zip")
             message = skippedRules ? `Export prêt · ${count(skippedRules, "règle")} sur montant non ${plural(skippedRules, "exportée")}` : "Export Actual prêt"
           } else if (format === "csv") {
             const { operationsCsv } = await import("#lib/csv-export")
-            downloadFile(operationsCsv(await fetchExport(exportApi)), `runway-operations-${today}.csv`, "text/csv;charset=utf-8")
+            downloadFile(operationsCsv(await fetchExport(exportApi(api, call))), `runway-operations-${today}.csv`, "text/csv;charset=utf-8")
           } else {
-            downloadFile(backupJson(await fetchExport(exportApi)), `runway-sauvegarde-${today}.json`, "application/json")
+            await downloadBackup(api, call, `runway-sauvegarde-${today}.json`)
           }
           try {
             localStorage.setItem(LAST_EXPORT_KEY, today)

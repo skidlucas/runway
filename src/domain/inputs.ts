@@ -160,6 +160,8 @@ export const BundleStructure = Schema.Struct({
       sortOrder: Schema.Finite,
     }),
   ),
+  /** Runway backups only, and missing from the older ones: the category of new accounts' opening balances. */
+  startingBalanceCategoryId: Schema.optional(NullableString),
   payees: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, transferAccountId: NullableString })),
   budgets: Schema.Array(Schema.Struct({ month: Schema.String, categoryId: Schema.String, amount: Schema.Int, carryover: Schema.Boolean })),
   buffered: Schema.Array(Schema.Struct({ month: Schema.String, amount: Schema.Int })),
@@ -183,6 +185,8 @@ export const BundleStructure = Schema.Struct({
       accountId: Schema.String,
       categoryId: NullableString,
       amount: Schema.Int,
+      /** Runway backups only, and missing from the older ones. */
+      notes: Schema.optional(NullableString),
       recurrence: Schema.Struct({ unit: Schema.String, interval: Schema.Number, skipWeekend: Schema.optional(Schema.Boolean) }),
       startDate: Schema.String,
       nextDate: Schema.String,

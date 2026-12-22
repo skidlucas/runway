@@ -401,7 +401,14 @@ describe("Runway backup round trip", () => {
       source.run(
         Schedules.use((s) => s.create({ accountId: checking, categoryId: null, recurrence: { unit: "month", interval: 1 }, autoPost: false, ...input })),
       )
-    await schedule({ name: "Épargne", payee: { kind: "transfer", accountId: savings }, categoryId: cat("Imprévus"), amount: -10_000, startDate: "2026-10-20" })
+    await schedule({
+      name: "Épargne",
+      payee: { kind: "transfer", accountId: savings },
+      categoryId: cat("Imprévus"),
+      amount: -10_000,
+      startDate: "2026-10-20",
+      notes: "Virement à modifier en janvier",
+    })
     const booked = await schedule({
       name: "Mutuelle",
       payee: { kind: "name", name: "Mutuelle" },
@@ -484,6 +491,65 @@ describe("Runway backup round trip", () => {
       if (Array.isArray(value)) expect(value.length, key).toBeGreaterThan(0)
     }
     expect(normalize(await snapshot(target))).toEqual(before)
+  })
+
+  it("completes an interrupted restore when the same backup is restored again", async () => {
+    const interrupted = await createHarness({ now: NOW })
+    try {
+      const api = importApi(interrupted)
+      const half = Math.floor(backup.transactions.filter((t) => !t.parentId).length / 2)
+      const failing = {
+        ...api,
+        importTransactions: async (input: Parameters<typeof api.importTransactions>[0]) => {
+          const roots = input.rows.filter((r) => !r.parentId).slice(0, half)
+          const kept = new Set(roots.map((r) => r.id))
+          await api.importTransactions({ ...input, rows: input.rows.filter((r) => kept.has(r.parentId ?? r.id)) })
+          throw new Error("Connexion perdue")
+        },
+      }
+      await expect(runBundleImport(backupToBundle(JSON.parse(JSON.stringify(backup))), include, failing)).rejects.toThrow("Connexion perdue")
+      const partial = (await snapshot(interrupted)).transactions.length
+      expect(partial).toBeGreaterThan(0)
+      expect(partial).toBeLessThan(backup.transactions.length)
+
+      await restore(interrupted, backup)
+      expect(normalize(await snapshot(interrupted))).toEqual(normalize(await snapshot(source)))
+    } finally {
+      await interrupted.dispose()
+    }
+  })
+
+  it("restores the schedules of a backup made before their notes were exported", async () => {
+    const fresh = await createHarness({ now: NOW })
+    try {
+      const schedules = backup.schedules.map(({ notes: _, ...s }) => s)
+      await restore(fresh, { ...backup, schedules } as unknown as RunwayBackup)
+      const restored = (await snapshot(fresh)).meta.schedules
+      expect(restored).toHaveLength(backup.schedules.length)
+      expect(restored.every((s) => s.notes === null)).toBe(true)
+    } finally {
+      await fresh.dispose()
+    }
+  })
+
+  it("keeps using a renamed starting balance category after a restore", async () => {
+    const [renamed, fresh] = await Promise.all([createHarness({ now: NOW }), createHarness({ now: NOW })])
+    try {
+      const open = (h: Harness, name: string) =>
+        h.run(Accounts.use((a) => a.create({ name, kind: "checking", offBudget: false, startingBalance: 100_000, startingDate: "2026-09-01" })))
+      await open(renamed, "Courant")
+      await renamed.d1.prepare("UPDATE categories SET name = 'Ouverture' WHERE name = 'Soldes initiaux'").run()
+      const { meta, transactions } = await snapshot(renamed)
+      await restore(fresh, { ...meta, format: "runway-backup", transactions })
+
+      await open(fresh, "Livret")
+      const after = await snapshot(fresh)
+      expect(after.meta.categories.map((c) => c.name)).not.toContain("Soldes initiaux")
+      const opening = after.meta.categories.find((c) => c.name === "Ouverture")!
+      expect(after.transactions.map((t) => t.categoryId)).toEqual([opening.id, opening.id])
+    } finally {
+      await Promise.all([renamed.dispose(), fresh.dispose()])
+    }
   })
 
   it("adds nothing when the same backup is restored again", async () => {

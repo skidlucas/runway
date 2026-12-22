@@ -55,6 +55,7 @@ export const backupToBundle = (backup: RunwayBackup): ImportBundle => ({
     hidden: c.hidden,
     sortOrder: c.sortOrder,
   })),
+  startingBalanceCategoryId: backup.startingBalanceCategoryId,
   payees: backup.payees.map((p) => ({ id: p.id, name: p.name, transferAccountId: p.transferAccountId })),
   transactions: backup.transactions.map((t) => ({
     id: t.id,
@@ -87,6 +88,7 @@ export const backupToBundle = (backup: RunwayBackup): ImportBundle => ({
     accountId: s.accountId,
     categoryId: s.categoryId,
     amount: s.amount,
+    notes: s.notes,
     recurrence: s.recurrence,
     startDate: s.startDate,
     nextDate: s.nextDate,
