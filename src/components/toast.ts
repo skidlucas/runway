@@ -30,7 +30,7 @@ export const failureMessage = (error: unknown): string | null => {
       if (typeof window !== "undefined" && window.location.pathname !== "/login") window.location.assign("/login")
       return null
     }
-    return error.status === undefined ? "Connexion au serveur impossible" : UNEXPECTED_ERROR
+    return error.kind === "TransportError" ? "Connexion au serveur impossible" : UNEXPECTED_ERROR
   }
   // A call the server refused before running it: its defect is already the generic message.
   if (typeof error === "string" && error !== "") return error

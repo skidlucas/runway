@@ -6,7 +6,7 @@ import { writes } from "#domain/written"
 import { withBudgetChanges } from "#lib/budget-changes"
 import type { BudgetMonthDto, MoveTarget } from "#server/services/budget"
 import type { TxPage, TxRow } from "#server/services/transactions"
-import { Toasts, UndoToast } from "#components/toast"
+import { failureMessage, Toasts, UndoToast } from "#components/toast"
 import type { Written } from "#domain/written"
 import { Api } from "./Api.ts"
 import { DataCommands } from "./data-commands.ts"
@@ -470,9 +470,6 @@ export const RemoteKind = Schema.Literals(["commune", "coin", "symbol"])
 export type RemoteKind = typeof RemoteKind.Type
 
 const REMOTE_DEBOUNCE = "300 millis"
-
-const failureMessage = (error: unknown) =>
-  typeof error === "object" && error !== null && "message" in error && typeof error.message === "string" ? error.message : "La recherche a échoué."
 const REMOTE_FRESH_MS = 5 * 60_000
 
 /**
@@ -509,7 +506,7 @@ export class RemoteSearch extends Command.Service<RemoteSearch>()("data/RemoteSe
         return Effect.sleep(REMOTE_DEBOUNCE).pipe(
           Effect.andThen(search(kind, query)),
           Effect.tap((hits) => Effect.sync(() => cache.set(key, { at: Date.now(), hits }))),
-          Effect.mapError(failureMessage),
+          Effect.mapError((error) => failureMessage(error) ?? "La recherche a échoué."),
         )
       }
     }),

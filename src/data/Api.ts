@@ -1,6 +1,7 @@
 import { Cause, Context, Effect, Layer, Scope, Semaphore } from "effect"
-import type { HttpClient } from "effect/http"
+import { HttpClient } from "effect/http"
 import { RpcClient, type RpcClientError, type RpcSerialization } from "effect/rpc"
+import { UiRpc } from "effect/ui"
 import { AppRpcs } from "#domain/rpcs/AppRpcs"
 import { Toasts } from "#components/toast"
 
@@ -16,6 +17,8 @@ export class RpcConnect extends Context.Service<RpcConnect, Effect.Effect<Client
     Effect.map(Effect.context<HttpClient.HttpClient | RpcSerialization.RpcSerialization>(), (context) =>
       RpcClient.make(AppRpcs).pipe(
         Effect.provide(RpcClient.layerProtocolHttp({ url: "/rpc" })),
+        // The RPC client reads the body whatever the status: a 401 would pass for an unreadable answer.
+        Effect.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk),
         Effect.provideContext(Context.omit(Scope.Scope)(context) as Context.Context<HttpClient.HttpClient | RpcSerialization.RpcSerialization>),
       ),
     ),
@@ -39,12 +42,14 @@ const reporting = (api: Client, report: (error: unknown) => Effect.Effect<void>,
   new Proxy(api, {
     get: (target, tag) => {
       const call = Reflect.get(target, tag)
-      return typeof call !== "function" || skip.has(tag)
-        ? call
-        : (...args: ReadonlyArray<unknown>) =>
-            (call as (...args: ReadonlyArray<unknown>) => Effect.Effect<unknown, unknown>)(...args).pipe(
-              Effect.tapCause((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : report(Cause.squash(cause)))),
-            )
+      if (typeof call !== "function") return call
+      return (...args: ReadonlyArray<unknown>) => {
+        // Messages are chosen from a `UiRpcError`, which the Commands and queries only make further out.
+        const answer = UiRpc.wrap((call as (...args: ReadonlyArray<unknown>) => Effect.Effect<unknown, unknown>)(...args))
+        return skip.has(tag)
+          ? answer
+          : answer.pipe(Effect.tapCause((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : report(Cause.squash(cause)))))
+      }
     },
   })
 
