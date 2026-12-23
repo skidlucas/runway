@@ -24,6 +24,23 @@ test("the tab bar reaches every section without horizontal scroll", async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
+test("the main tabs open without waiting for the server", async ({ page }) => {
+  const asked: string[] = []
+  page.on("request", (request) => asked.push(...Array.from((request.postData() ?? "").matchAll(/"tag":"(\w+)"/g), (match) => match[1]!)))
+  await open(page, "/budget")
+  await expect.poll(() => asked, { timeout: 10_000 }).toEqual(expect.arrayContaining(["GetForecast", "ListTransactions", "GetSchedules"]))
+  await page.waitForLoadState("networkidle")
+  asked.length = 0
+  const nav = page.getByRole("navigation", { name: "Navigation" })
+  await nav.getByRole("link", { name: "Accueil" }).click()
+  await expect(page.getByRole("region", { name: "Solde du mois" })).toBeVisible()
+  await nav.getByRole("link", { name: "Compte" }).click()
+  await expect(page.getByLabel("Rechercher une opération")).toBeVisible()
+  await nav.getByRole("link", { name: "Échéances" }).click()
+  await expect(page.getByText("Dépenses récurrentes par mois")).toBeVisible()
+  expect(asked).toEqual([])
+})
+
 test("the account header switches to the other accounts", async ({ page }) => {
   await open(page, "/accounts")
   await page.getByRole("main").getByRole("link", { name: /^Compte courant/ }).click()
