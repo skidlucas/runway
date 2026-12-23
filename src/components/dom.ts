@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect"
+import { Effect, Schema, Stream } from "effect"
 import { Command, Component, Mount, type Renderer } from "effect/ui"
 import { HtmlCommand } from "effect/ui/html"
 
@@ -92,6 +92,11 @@ export const SlidingTouch = Mount.make("components/SlidingTouch", {}, (node: HTM
     Effect.ensuring(Effect.sync(() => node.removeEventListener("pointerdown", onDown))),
   )
 })
+
+/** Emits on each press that lands outside the element. */
+export const PressOutside = Mount.makeStream("components/PressOutside", {}, (node: HTMLElement) =>
+  Stream.fromEventListener<PointerEvent>(document, "pointerdown").pipe(Stream.filter((event) => !node.contains(event.target as Node))),
+)
 
 /** Keeps the selected tab of a list that scrolls sideways in view, when it appears and when another is picked. */
 export const SelectedTabInView = Mount.make("components/SelectedTabInView", {}, (node: HTMLElement) => {

@@ -139,7 +139,7 @@ export const CategoriesSettings = Html.component({
         right: Button(h, { icon: Plus })
           .attr("aria-label", "Nouveau groupe")
           .on("click", Message.OpenedNewGroup())
-          .children(h.span.children(h.span.class("max-[359px]:hidden").children("Nouveau "), h.span.class("max-[359px]:capitalize").children("groupe"))),
+          .children(h.span.children(h.span.class("max-[22.5rem]:hidden").children("Nouveau "), h.span.class("max-[22.5rem]:capitalize").children("groupe"))),
       }),
       tree?.length === 0
         ? EmptyState(h, {

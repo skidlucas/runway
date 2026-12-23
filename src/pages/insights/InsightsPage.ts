@@ -537,7 +537,7 @@ const aiPanel = (
   if (ai && !ai.analysis)
     return h.p
       .class("border-t border-line-subtle py-3 text-[12px] text-faint", px)
-      .children("Ajoute une clé OPENAI_API_KEY ou ANTHROPIC_API_KEY pour obtenir une analyse rédigée par l'IA.")
+      .children("L'analyse rédigée par l'IA n'est pas activée sur ce serveur.")
   const analysis = m.analysis
   return h.section
     .attr("aria-label", "Analyse IA")
@@ -580,7 +580,7 @@ const mobileInsights = (
 ) => {
   const vsAverage = v.average && v.query.rolling > 0 ? v.projection / v.average - 1 : null
   return h.div.class("flex flex-col pb-8").children(
-    h.div.class("px-5 pb-3.5 text-[13px] text-muted").children(capitalize(formatMonthName(v.month))),
+    h.div.class("px-5 pb-3.5 text-[13px] text-muted").children(`Insights · ${formatMonthName(v.month)}`),
     h.div
       .class("mx-5 flex flex-col hero gap-1.5 rounded-[14px] p-4")
       .children(
@@ -595,6 +595,7 @@ const mobileInsights = (
               : ".",
           ),
       ),
+    v.bars.length > 6 ? h.div.class("px-5 pt-5 text-[13px] text-muted").children("6 derniers mois") : null,
     MonthlyChart(h, { v, compact: true }),
     h.div
       .class("mt-2")

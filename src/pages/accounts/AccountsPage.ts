@@ -49,7 +49,7 @@ export const AccountsPage = Html.component({
       Button(h, { variant, ...(variant === "secondary" ? { icon: Plus } : {}) })
         .attr("aria-label", "Ajouter un compte")
         .on("click", AccountsMessage.ClickedAdd())
-        .children(h.span.children("Ajouter", h.span.class("max-[359px]:hidden").children(" un compte")))
+        .children(h.span.children("Ajouter", h.span.class("max-[22.5rem]:hidden").children(" un compte")))
     return h.div.class("contents").children(
       PageHeader(h, { title: "Comptes", fromMore: true, right: addButton("secondary") }),
       AsyncResult.match(h.queries.accounts, {

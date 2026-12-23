@@ -1,19 +1,19 @@
 import { Html } from "effect/ui/html"
 import { ChevronDown, ChevronRight } from "#components/icons"
 import { type Overlay, Popover } from "#components/overlays"
-import { HeroMoney, Icon, Kpi, NotYet, Money, touchHitArea } from "#components/ui"
-import type { AccountItem, Out } from "#data/types"
+import { HeroMoney, Icon, Kpi, Money, NotYet, OverspentMark, touchHitArea } from "#components/ui"
+import { comingOverdraft } from "#data/forecast"
+import type { AccountItem, Forecast } from "#data/types"
 import { addDays, formatDayShort } from "#domain/dates"
 import { formatMoney } from "#domain/money"
 import { count } from "#domain/text"
 import { AppRoute } from "#routes"
 import { DAYS_AHEAD } from "./filter.ts"
 
-type Forecast = Out<"GetForecast">
-
 /** The balances of an account above its operations; `forecast` is undefined while it loads. */
 export const accountSummary = <M>(h: Html.H<M>, account: AccountItem, forecast: Forecast | undefined) => {
   const f = forecast?.accountId === account.id ? forecast : undefined
+  const overdraft = f && comingOverdraft(f)
   const uncleared = account.balanceToday - account.clearedBalance
   return h.div.class("contents").children(
     h.div.class("flex flex-wrap gap-x-12 gap-y-4 px-5 pb-4 pt-5").children(
@@ -42,8 +42,8 @@ export const accountSummary = <M>(h: Html.H<M>, account: AccountItem, forecast: 
           ? "Échéances comprises"
           : h.a
               .attr("href", AppRoute.Forecast.href({ search: { account: account.id } }))
-              .class("hover:text-fg")
-              .children("Échéances comprises · détail"),
+              .class(overdraft ? "text-negative" : "hover:text-fg")
+              .children(`${overdraft ? `À découvert dès le ${formatDayShort(overdraft)}` : "Échéances comprises"} · détail`),
       }),
     ),
   )
@@ -52,7 +52,8 @@ export const accountSummary = <M>(h: Html.H<M>, account: AccountItem, forecast: 
 /** The balances of the phone header, which stays on screen while the operations scroll. */
 export const mobileAccountSummary = <M>(h: Html.H<M>, account: AccountItem, forecast: Forecast | undefined) => {
   const f = forecast?.accountId === account.id ? forecast : undefined
-  return h.div.class("flex items-end justify-between gap-3 pb-1.5").children(
+  const overdraft = f && comingOverdraft(f)
+  return h.div.class("flex flex-wrap items-end justify-between gap-x-3 gap-y-1 pb-1.5").children(
     h.span.class("flex min-w-0 flex-col gap-0.5").children(
       h.span.class("text-[12px]").children("Aujourd'hui"),
       HeroMoney(h, account.balanceToday, "text-[clamp(28px,9vw,36px)]"),
@@ -62,8 +63,8 @@ export const mobileAccountSummary = <M>(h: Html.H<M>, account: AccountItem, fore
       f
         ? h.a
             .attr("href", AppRoute.Forecast.href({ search: { account: account.id } }))
-            .class("relative whitespace-nowrap underline decoration-line underline-offset-4", touchHitArea)
-            .children("Fin de mois ", Money(h, f.projectedEndBalance))
+            .class("whitespace-nowrap", touchHitArea, overdraft ? "inline-flex items-center gap-1.5 rounded-[6px] bg-red px-2 font-semibold" : "underline decoration-line underline-offset-4")
+            .children(overdraft ? [OverspentMark(h), `À découvert dès le ${formatDayShort(overdraft)}`] : ["Fin de mois ", Money(h, f.projectedEndBalance)])
         : null,
     ),
   )

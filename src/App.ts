@@ -63,6 +63,9 @@ const pageTitle = (route: AppRoute) => {
   return title ? `${title} · runway` : "runway"
 }
 
+/** The pages with a floating button that adds an operation. The others add something else, or nothing. */
+const ENTRY_PAGES: ReadonlySet<AppRoute["_tag"]> = new Set(["Forecast", "Budget", "Register", "More"])
+
 /** A new operation goes to the account on screen. */
 const entryDefaults = (route: AppRoute): EntryDefaults =>
   route._tag === "Register" && route.params.accountId !== "all" ? { accountId: route.params.accountId } : {}
@@ -174,15 +177,18 @@ const AppNoDeps = Html.component({
                     h.div.class("max-md:hidden").children(Sidebar(h, { key: "sidebar", props: { route: model.route } })),
                     h.main
                       .attrs({ id: "main", tabindex: "-1" })
-                      .class("flex min-w-0 flex-col outline-none max-md:pb-[calc(148px+env(safe-area-inset-bottom))]")
+                      .class("flex min-w-0 flex-col outline-none max-md:pb-[calc(148px+env(safe-area-inset-bottom))] md:pointer-coarse:pb-[88px]")
                       .children(Pages(h, model.route)),
                   ),
                 TabBar(h, { key: "tabs", props: { route: model.route } }),
                 PageData(h, { key: "page-data", props: { mobile: model.mobile } }),
-                // The schedules page has its own, which adds a schedule.
-                model.route._tag === "Schedules"
-                  ? null
-                  : Fab(h, { label: "Nouvelle opération", onClick: AppMessage.RequestedEntry({ defaults: entryDefaults(model.route) }) }),
+                ENTRY_PAGES.has(model.route._tag)
+                  ? Fab(h, {
+                      label: "Nouvelle opération",
+                      onClick: AppMessage.RequestedEntry({ defaults: entryDefaults(model.route) }),
+                      inHeader: model.route._tag === "Register",
+                    })
+                  : null,
                 model.palette ? CommandPalette(h, { key: "palette", onEmit: () => AppMessage.ClosedPalette() }) : null,
                 model.entry ? TransactionEntry(h, { key: "entry", props: model.entry, onEmit: () => AppMessage.ClosedEntry() }) : null,
               ],

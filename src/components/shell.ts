@@ -276,12 +276,13 @@ export const TabBar = Html.component({
 })
 
 /** The floating button that adds what the page is about; also on a touch screen wide enough for the desktop layout. */
-export const Fab = <M>(h: H<M>, options: { readonly label: string; readonly onClick: M }) =>
+export const Fab = <M>(h: H<M>, options: { readonly label: string; readonly onClick: M; /** The header has the same button on a wide screen. */ readonly inHeader?: boolean }) =>
   h.button
     .attrs({ type: "button", "aria-label": options.label })
     .onMount(AwayOnScrollDown({}))
     .class(
-      "fab fixed bottom-[calc(82px+env(safe-area-inset-bottom))] right-[18px] z-40 flex h-[54px] w-[54px] -rotate-6 items-center justify-center rounded-[15px] bg-fg text-bg active:scale-95 md:bottom-5 md:not-pointer-coarse:hidden",
+      "fab fixed bottom-[calc(82px+env(safe-area-inset-bottom))] right-[18px] z-40 flex h-[54px] w-[54px] -rotate-6 items-center justify-center rounded-[15px] bg-fg text-bg active:scale-95 md:bottom-5",
+      options.inHeader ? "md:hidden" : "md:not-pointer-coarse:hidden",
     )
     .on("click", options.onClick)
     .children(Icon(h, Plus, { size: 26 }))
@@ -320,7 +321,7 @@ export const PageHeader = <M, R = never>(
         options.crumb !== undefined && options.crumb !== null
           ? [
               h.span.class(typeof options.crumb === "string" ? "text-muted" : TITLE, "max-md:sr-only").children(options.title),
-              typeof options.crumb === "string" ? h.span.attr("aria-hidden", "true").class("text-ghost max-md:hidden").children("/") : null,
+              typeof options.crumb === "string" ? h.span.attr("aria-hidden", "true").class("text-faint max-md:hidden").children("/") : null,
               // Only text is truncated: the hidden overflow would also cut the touch area of a button.
               h.span
                 .class("min-w-0", typeof options.crumb === "string" ? cx(TITLE, "truncate") : "flex items-center font-medium max-md:grow")

@@ -373,7 +373,7 @@ export const Money = <M>(
     .children(formatMoney(value, { sign: options.sign ?? "auto", decimals: options.decimals ?? 2 }))
 
 /** Says "overspent" without its color: a stroke and a dot, readable at the size of the figures. */
-const OverspentMark = <M>(h: H<M>, height = 10) =>
+export const OverspentMark = <M>(h: H<M>, height = 10) =>
   h.svg
     .attrs({ width: String(height * 0.4), height: String(height), viewBox: "0 0 4 10", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "aria-hidden": "true" })
     .children(h.path.attrs({ d: "M2 1v4.5M2 9h.01" }))

@@ -187,7 +187,7 @@ const budgetBody = (
       .children(
         toBudgetCutout(h, budget, m.overlay),
         options.mobile
-          ? Kpi(h, { id: "spent", class: "min-w-0", label: "Dépensé", valueClass: "max-[359px]:text-[17px]", value: formatMoney(budget.spent), hint: `sur ${formatMoney(budget.budgeted)} budgétés` })
+          ? Kpi(h, { id: "spent", class: "min-w-0", label: "Dépensé", valueClass: "max-[22.5rem]:text-[17px]", value: formatMoney(budget.spent), hint: `sur ${formatMoney(budget.budgeted)} budgétés` })
           : h.div.class("flex items-center gap-x-10 lg:gap-x-12").children(
               Kpi(h, { id: "income", label: "Revenus", value: formatMoney(budget.income) }),
               Kpi(h, { id: "budgeted", label: "Budgété", value: formatMoney(budget.budgeted) }),
@@ -258,11 +258,11 @@ const starterEmptyState = (h: H) =>
   EmptyState(h, {
     title: "Aucune catégorie pour l'instant. Pars d'un jeu de catégories types, ou importe ton budget Actual.",
     action: h.div.class("flex gap-2 max-md:w-full max-md:flex-col").children(
-      Button(h, { variant: "primary", loading: h.isRunning(CreateStarterCategories) })
+      Button(h, { variant: "primary", loading: h.isRunning(CreateStarterCategories), class: "max-md:h-[44px]" })
         .on("click", BudgetMessage.CreatedStarter())
         .children("Créer les catégories types"),
-      h.a.attr("href", AppRoute.SettingsData.href()).class(buttonClass()).children("Importer depuis Actual"),
-      Button(h, { variant: "ghost", loading: h.isRunning(SeedDemo) }).on("click", BudgetMessage.SeededDemo()).children("Charger une démo"),
+      h.a.attr("href", AppRoute.SettingsData.href()).class(buttonClass(), "max-md:h-[44px]").children("Importer depuis Actual"),
+      Button(h, { variant: "ghost", loading: h.isRunning(SeedDemo), class: "max-md:h-[44px]" }).on("click", BudgetMessage.SeededDemo()).children("Charger une démo"),
     ),
   })
 

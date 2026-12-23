@@ -9,8 +9,8 @@
 @import "@fontsource/bricolage-grotesque/latin-800.css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
-/* An installed app on a 6.1" iPhone or larger. A browser's own bars leave less, and get the compact layout. */
-@custom-variant tall (@media (min-height: 840px));
+/* An installed app on a 6.1" iPhone or larger, whose status bar stays out of the page. A browser's own bars leave less, and get the compact layout. */
+@custom-variant tall (@media (min-height: 780px));
 /* A mouse or trackpad: touch screens (tablets included) have no hover to reveal anything. */
 @custom-variant hoverable (@media (hover: hover) and (pointer: fine));
 

@@ -5,11 +5,12 @@ import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppContext } from "#components/app-context"
 import { MonthStepper } from "#components/dates"
+import { ChevronRight } from "#components/icons"
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
-import { buttonClass, Chip, EmptyState, ErrorState, HeroMoney, Money, NotYet, SectionTitle, SkeletonRows, Tabs, touchHitArea } from "#components/ui"
+import { buttonClass, Chip, EmptyState, ErrorState, HeroMoney, Icon, Money, NotYet, SectionTitle, SkeletonRows, Tabs } from "#components/ui"
 import { RefreshData } from "#data/commands"
-import { defaultForecastAccount, forecastScope } from "#data/forecast"
+import { comingOverdraft, defaultForecastAccount, forecastScope } from "#data/forecast"
 import { GetAccounts, GetForecast } from "#data/queries"
 import type { Forecast } from "#data/types"
 import { addMonths, firstDay, formatDayShort, isMonth, monthOf } from "#domain/dates"
@@ -114,7 +115,7 @@ export const ForecastPage = Html.component({
                 SectionTitle(
                   h,
                   f.isFuture ? "Échéances du mois" : "Échéances à venir",
-                  h.a.attr("href", AppRoute.Schedules.href()).class("font-medium text-accent-fg", touchHitArea).children("Tout gérer"),
+                  mobile ? null : h.a.attr("href", AppRoute.Schedules.href()).class("font-medium text-accent-fg").children("Tout gérer"),
                 ),
                 mobile ? upcomingList(h, f) : upcomingTable(h, f),
               ),
@@ -144,7 +145,7 @@ const figure = <M>(h: Html.H<M>, id: string, label: string, value: number) =>
 /** The poster of the month: where the balance ends, where it stands and how it gets there. */
 const hero = <M>(h: Html.H<M>, f: Forecast) => {
   const sum = (sign: 1 | -1) => Math.abs(f.upcoming.reduce((total, u) => (u.amount * sign > 0 ? total + u.amount : total), 0))
-  const overdrawn = f.days.find((d) => d.kind === "future" && d.balance < 0)
+  const overdraft = comingOverdraft(f)
   return h.section
     .attr("aria-label", "Solde du mois")
     .class("hero overflow-hidden px-5 pb-3 pt-4 md:mx-5 md:mt-5 md:rounded-[18px] md:px-7 md:pb-4 md:pt-6")
@@ -159,8 +160,8 @@ const hero = <M>(h: Html.H<M>, f: Forecast) => {
               .class("mb-1.5 text-[13px] font-medium")
               .children(`Solde projeté au ${formatDayShort(f.days[f.days.length - 1]?.date ?? f.today)}`),
             HeroMoney(h, f.projectedEndBalance, "text-[clamp(38px,13.5vw,54px)] md:text-[62px]"),
-            overdrawn && f.balanceToday >= 0
-              ? h.span.class("mt-1.5 text-[14px] font-semibold").children(`À découvert dès le ${formatDayShort(overdrawn.date)}`)
+            overdraft
+              ? h.span.class("mt-1.5 text-[14px] font-semibold").children(`À découvert dès le ${formatDayShort(overdraft)}`)
               : null,
           ),
         // Today's balance, less what is to pay, plus what is to receive, makes the amount above.
@@ -170,7 +171,7 @@ const hero = <M>(h: Html.H<M>, f: Forecast) => {
           figure(h, "forecast-in", "À recevoir", sum(1)),
         ),
       ),
-      h.div.class("mb-11 mt-7 flex items-center justify-between gap-4 text-[12px] max-md:mb-10 max-md:mt-0").children(
+      h.div.class("mb-11 mt-7 flex items-center justify-between gap-4 text-[12px] max-md:mb-12 max-md:mt-0").children(
         h.h2.class("text-[13px] font-medium max-md:sr-only").children("Solde projeté jour par jour"),
         h.span.attr("aria-hidden", "true").class("flex gap-4 max-md:hidden").children(
           f.isFuture ? null : legend(h, h.span.class("h-[3px] w-4 rounded-full bg-cream"), "Réel"),
@@ -235,4 +236,8 @@ const upcomingList = <M>(h: Html.H<M>, f: Forecast) =>
           Money(h, u.amount, { class: "text-[14px]", colored: true, sign: "always" }),
         ),
     ),
+    h.a
+      .attr("href", AppRoute.Schedules.href())
+      .class("flex min-h-[48px] items-center justify-between font-medium text-accent-fg active:bg-hover")
+      .children("Gérer les échéances", Icon(h, ChevronRight, { size: 16 })),
   )

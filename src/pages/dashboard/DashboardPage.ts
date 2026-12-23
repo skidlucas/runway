@@ -347,7 +347,7 @@ const widgetCard = (
   return h.section
     .key(widget.id)
     .attrs({ "aria-label": title, "data-testid": "dashboard-widget" })
-    .class("flex min-h-[220px] min-w-0 flex-col rounded-[10px] border border-line p-4", SPAN[widget.size], editing && "border-dashed")
+    .class("flex min-w-0 md:min-h-[220px] flex-col rounded-[10px] border border-line p-4", SPAN[widget.size], editing && "border-dashed")
     .children(
       h.header
         .class("flex items-center gap-2 pb-3")

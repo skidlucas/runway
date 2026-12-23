@@ -1,8 +1,8 @@
 import { Schema } from "effect"
-import { UiSchema } from "effect/ui"
+import { Mount, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppContext } from "#components/app-context"
-import { SlidingTouch } from "#components/dom"
+import { PressOutside, SlidingTouch } from "#components/dom"
 import { cx } from "#components/ui"
 import type { Forecast } from "#data/types"
 import { formatDayShort, parseDay } from "#domain/dates"
@@ -92,7 +92,7 @@ export const BalanceChart = Html.component({
 
     const pointed = m.day === null ? undefined : days[m.day]
     const end = days[slots - 1]!
-    return h.div.children(
+    return h.div.onMount(Mount.map(PressOutside({}), () => Message.Left())).children(
       h.div
         .class("grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5")
         .children(

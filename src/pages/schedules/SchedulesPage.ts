@@ -13,7 +13,7 @@ import { Button, Chip, EmptyState, ErrorState, Icon, IconButton, Kpi, Money, Sec
 import { PostSchedule, RefreshData, SkipSchedule } from "#data/commands"
 import { GetSchedules, GetScheduleSuggestions } from "#data/queries"
 import type { ScheduleItem, ScheduleSuggestion } from "#data/types"
-import { formatDayNear, formatDayShort, formatMonthLong, monthOf } from "#domain/dates"
+import { formatDayNear, formatMonthLong, monthOf } from "#domain/dates"
 import { formatMoney } from "#domain/money"
 import { describeRecurrence, periodDays } from "#domain/recurrence"
 import { dto } from "#domain/rpc"
@@ -98,7 +98,7 @@ export const SchedulesPage = Html.component({
         : AsyncResult.isFailure(h.queries.schedules)
           ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-4" })
           : SkeletonRows(h, { rows: 6 }),
-      Fab(h, { label: "Ajouter une échéance", onClick: create({}) }),
+      Fab(h, { label: "Ajouter une échéance", onClick: create({}), inHeader: true }),
       editing
         ? ScheduleDialog(h, { key: `edit:${editing.id}`, props: { schedule: editing }, onEmit: () => Message.ClosedDialog() })
         : dialog?.kind === "create"
@@ -180,7 +180,7 @@ const body = (
                       h.span.class("text-[13px] text-muted md:hidden").children(`${formatMoney(c.amount, { sign: "always" })} · ${describeRecurrence(c.recurrence)}`),
                       h.span
                         .class("text-[12px] text-faint")
-                        .children(`${c.occurrences} fois depuis ${formatDayShort(c.firstDate)} · ${c.accountName}${c.categoryName ? ` · ${c.categoryName}` : ""}`),
+                        .children(`${c.occurrences} fois depuis ${formatDayNear(c.firstDate, today)} · ${c.accountName}${c.categoryName ? ` · ${c.categoryName}` : ""}`),
                     ),
                     h.span.class("text-muted max-md:hidden").children(describeRecurrence(c.recurrence)),
                     Money(h, c.amount, { class: "text-right text-[12px] max-md:hidden", colored: true }),

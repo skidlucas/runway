@@ -4,11 +4,12 @@ import { Html } from "effect/ui/html"
 import { VirtualList } from "effect/ui/kit"
 import { AppContext } from "#components/app-context"
 import { InlineEdit } from "#components/dates"
-import { Confirm, Dialog, Overlay, Select } from "#components/overlays"
+import { MoreHorizontal, Trash2 } from "#components/icons"
+import { Confirm, Dialog, Menu, Overlay, Select } from "#components/overlays"
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
 import { toast, toastThen } from "#components/toast"
-import { Button, Checkbox, EmptyState, ErrorState, Field, SearchInput, SkeletonRows, touchHitArea } from "#components/ui"
+import { Button, Checkbox, EmptyState, ErrorState, Field, IconButton, SearchInput, SkeletonRows, touchHitArea } from "#components/ui"
 import { act, DeleteUnusedPayees, fire, MergePayees, RefreshData, RenamePayee } from "#data/commands"
 import { GetCategories, GetPayees } from "#data/queries"
 import type { CategoryGroup, Payee } from "#data/types"
@@ -28,6 +29,7 @@ const Message = UiSchema.TaggedEnum({
   ClosedMerge: {},
   Merged: {},
   AskedCleanup: { open: Schema.Boolean },
+  ChangedOverlay: { overlay: Overlay },
   ConfirmedCleanup: {},
   CleanedUp: { deleted: Schema.Number },
 })
@@ -74,6 +76,7 @@ export const PayeesSettings = Html.component({
     /** The payees being merged, captured when the dialog opens: the merge removes them from the list. */
     merging: Schema.NullOr(Schema.Array(MergeOption)),
     cleaning: Schema.Boolean,
+    overlay: Overlay,
   }),
   message: Message,
   reads: { app: AppContext },
@@ -82,7 +85,7 @@ export const PayeesSettings = Html.component({
     categories: { query: GetCategories, args: () => ({}) },
   },
 }).make({
-  init: () => ({ filter: "", selected: [], merging: null, cleaning: false }),
+  init: () => ({ filter: "", selected: [], merging: null, cleaning: false, overlay: null }),
   update: {
     Retried: ($) => $.run(RefreshData.make({ kinds: ["payees"] })),
     Filtered: ($, { filter }) => $.evolve({ filter }),
@@ -95,7 +98,8 @@ export const PayeesSettings = Html.component({
     },
     ClosedMerge: ($) => $.evolve({ merging: null }),
     Merged: ($) => $.evolve({ merging: null, selected: [] }),
-    AskedCleanup: ($, { open }) => $.evolve({ cleaning: open }),
+    AskedCleanup: ($, { open }) => $.evolve({ cleaning: open, overlay: null }),
+    ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
     ConfirmedCleanup: ($) => $.evolve({ cleaning: false }).run(DeleteUnusedPayees.make({}).pipe(act((deleted) => Message.CleanedUp({ deleted }), { awaitRefresh: false }))),
     CleanedUp: ($, { deleted }) => $.run(toast(`${count(deleted, "bénéficiaire")} ${plural(deleted, "supprimé")}`)),
   },
@@ -115,7 +119,15 @@ export const PayeesSettings = Html.component({
           chosen.length >= 2
             ? Button(h, { variant: "primary" }).on("click", Message.OpenedMerge()).children(`Fusionner ${chosen.length} bénéficiaires`)
             : null,
-          Button(h, { variant: "ghost", loading: h.isRunning(DeleteUnusedPayees) }).on("click", Message.AskedCleanup({ open: true })).children("Supprimer les inutilisés"),
+          h.reads.app.mobile
+            ? Menu(h, {
+                id: "actions",
+                overlay: m.overlay,
+                onOverlay: (overlay) => Message.ChangedOverlay({ overlay }),
+                trigger: IconButton(h, { label: "Actions", icon: MoreHorizontal }),
+                items: [{ label: "Supprimer les inutilisés", icon: Trash2, danger: true, msg: Message.AskedCleanup({ open: true }) }],
+              })
+            : Button(h, { variant: "ghost", loading: h.isRunning(DeleteUnusedPayees) }).on("click", Message.AskedCleanup({ open: true })).children("Supprimer les inutilisés"),
         ],
       }),
       search.wrap(

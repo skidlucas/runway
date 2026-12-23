@@ -20,7 +20,7 @@ type H = Html.H<BudgetMessage>
 // Every row shares the columns of the outer grid (subgrid), so the amount columns are as wide as
 // their largest figure instead of a fixed width that big amounts overflow. The 12px edge tracks
 // plus the gap make the side padding while row backgrounds still reach the edges.
-const MOBILE_TABLE = "grid grid-cols-[12px_minmax(0,1fr)_auto_auto_auto_12px] gap-x-2 max-[359px]:grid-cols-[12px_minmax(0,1fr)_auto_auto_12px]"
+const MOBILE_TABLE = "grid grid-cols-[12px_minmax(0,1fr)_auto_auto_auto_12px] gap-x-2 max-[22.5rem]:grid-cols-[12px_minmax(0,1fr)_auto_auto_12px]"
 const MOBILE_GRID = "col-span-full grid grid-cols-subgrid [&>:first-child]:col-start-2 [&_.num]:whitespace-nowrap"
 
 export const mobileBudget = (
@@ -35,7 +35,7 @@ export const mobileBudget = (
       .children(
         h.span("Catégorie"),
         h.span.class("text-right").children("Budgété"),
-        h.span.class("text-right max-[359px]:hidden").children("Dépensé"),
+        h.span.class("text-right max-[22.5rem]:hidden").children("Dépensé"),
         h.span.class("text-right").children("Disponible"),
       ),
     ContextMenu(h, {
@@ -56,7 +56,7 @@ export const mobileBudget = (
                     .children(
                       groupName(h, g),
                       h.span.class("num text-right text-[12px]").children(formatMoney(g.budgeted, { currency: false })),
-                      h.span.class("num text-right text-[12px] text-muted max-[359px]:hidden").children(formatSpent(g.spent, { currency: false })),
+                      h.span.class("num text-right text-[12px] text-muted max-[22.5rem]:hidden").children(formatSpent(g.spent, { currency: false })),
                       h.span.class("num text-right text-[12px]").children(formatMoney(g.available, { currency: false })),
                     ),
                   `g:${g.id}`,
@@ -79,7 +79,7 @@ export const mobileBudget = (
                                 .class("flex min-w-0 items-center gap-1.5")
                                 .children(h.span.class("line-clamp-2 break-words text-[14px] leading-tight").children(c.name), StatusIcon(h, statusOf(c), 13)),
                               h.span.class("num text-right text-[12px]").children(formatMoney(c.budgeted, { currency: false })),
-                              h.span.class("num text-right text-[12px] text-muted max-[359px]:hidden").children(formatSpent(c.spent, { currency: false })),
+                              h.span.class("num text-right text-[12px] text-muted max-[22.5rem]:hidden").children(formatSpent(c.spent, { currency: false })),
                               h.span.class("flex justify-end").children(AmountPill(h, c.available, { currency: false })),
                             ),
                         ),
