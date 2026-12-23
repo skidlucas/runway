@@ -272,8 +272,8 @@ const ToasterNoDeps = Html.component({
             .on("focusin", ToasterMessage.HeldToast({ id: t.id, held: true }))
             .on("focusout", ({ within }) => (within ? undefined : ToasterMessage.HeldToast({ id: t.id, held: false })))
             .class(
-              "animate-pop pointer-events-auto flex min-w-[260px] max-w-[420px] items-center gap-3 rounded-[10px] border bg-elevated px-3.5 py-2.5 shadow-[var(--shadow-modal)]",
-              t.tone === "error" ? "border-negative/40 text-negative" : "border-line-control text-fg",
+              "animate-pop pointer-events-auto flex min-w-[260px] max-w-[420px] items-center gap-3 rounded-[10px] border bg-elevated px-3.5 py-2.5 shadow-[var(--shadow-popup)]",
+              t.tone === "error" ? "border-negative/40 text-negative" : "border-line-strong text-fg",
             )
             .children(
               h.span.class("flex-1").children(t.message),

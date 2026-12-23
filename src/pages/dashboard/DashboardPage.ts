@@ -225,7 +225,7 @@ export const DashboardPage = Html.component({
           overlay: m.overlay,
           onOverlay,
           align: "start",
-          trigger: Button(h, { variant: "ghost", size: "sm", class: "-ml-2.5 max-md:h-auto max-md:text-[22px] max-md:font-semibold max-md:text-fg" })
+          trigger: Button(h, { variant: "ghost", size: "sm", class: "-ml-2.5 max-md:h-auto max-md:text-[23px] max-md:display max-md:text-fg" })
             .attr("title", "Changer de tableau de bord")
             .children(current.name, Icon(h, ChevronDown, { size: 13 })),
           items: [

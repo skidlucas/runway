@@ -61,7 +61,7 @@ export const LoginPageNoDeps = Html.component({
         .class("flex w-full max-w-[320px] flex-col gap-6")
         .on("submit", LoginPageMessage.SubmittedLoginForm())
         .children(
-          Logo(h, { size: 48 }),
+          Logo(h, { size: "lg" }),
           h.h1.class("sr-only").children("Connexion à runway"),
           h.div.class("flex flex-col gap-2").children(
             h.label.attr("for", "password").class("text-[12px] text-muted").children("Mot de passe"),

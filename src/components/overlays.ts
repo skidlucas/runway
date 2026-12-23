@@ -10,7 +10,7 @@ import { Button, cx, Icon, IconButton, Kbd } from "./ui.ts"
 type H<M> = Html.H<M>
 type Content<M, R = never> = View.Input<M, R>
 
-export const popupClass = "animate-pop rounded-[10px] border border-line-control bg-elevated shadow-[var(--shadow-modal)] outline-none"
+export const popupClass = "surface animate-pop rounded-[10px] border border-line-strong bg-elevated shadow-[var(--shadow-popup)] outline-none"
 
 /**
  * The menu, select or popover a component has open: at most one at a time, named by the id its
@@ -54,7 +54,7 @@ export const Dialog = <M, R = never>(
           .popup(
             h.div
               .class(
-                "animate-pop fixed left-1/2 top-[12vh] z-50 flex max-h-[80vh] w-[calc(100vw-24px)] -translate-x-1/2 flex-col rounded-[12px] border border-line-control bg-elevated shadow-[var(--shadow-modal)] outline-none",
+                "animate-pop fixed left-1/2 top-[12vh] z-50 flex max-h-[80vh] w-[calc(100vw-24px)] -translate-x-1/2 flex-col paper outline-none",
               )
               .style({ maxWidth: `${options.width ?? 520}px` })
               .onMount(ReturnFocusToOpener({})),
@@ -62,7 +62,7 @@ export const Dialog = <M, R = never>(
           .children(
             h.div.class("flex items-start gap-3 border-b border-line px-5 pb-3.5 pt-[18px]").children(
               h.div.class("flex min-w-0 flex-1 flex-col gap-1").children(
-                dialog.title(h.h2.class("text-[15px] font-medium")).children(options.title),
+                dialog.title(h.h2.class("display text-[19px] leading-tight")).children(options.title),
                 options.description ? dialog.description(h.p.class("text-muted")).children(options.description) : null,
               ),
               dialog.close(IconButton(h, { label: "Fermer", icon: X, size: "sm", iconSize: 14 })),

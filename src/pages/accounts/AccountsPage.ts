@@ -6,7 +6,7 @@ import { CreateAccountDialog } from "#components/account-dialogs"
 import { AppContext } from "#components/app-context"
 import { ArrowDown, ArrowUp, ChevronRight, Plus } from "#components/icons"
 import { PageHeader } from "#components/shell"
-import { Button, cx, EmptyState, ErrorState, Icon, IconButton, Money, revealOnHover, SkeletonRows } from "#components/ui"
+import { BigMoney, Button, cx, EmptyState, ErrorState, Icon, IconButton, Money, revealOnHover, SkeletonRows } from "#components/ui"
 import { fire, RefreshData, ReorderAccounts } from "#data/commands"
 import { GetAccounts } from "#data/queries"
 import type { AccountItem } from "#data/types"
@@ -82,7 +82,7 @@ const accountList = (h: Html.H<AccountsMessage>, list: ReadonlyArray<AccountItem
   return h.div.class("flex flex-col").children(
     h.div
       .class("flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-4")
-      .children(h.span.class("text-muted").children("Total des comptes ouverts"), Money(h, total, { class: "text-[24px] max-md:text-[28px]" })),
+      .children(h.span.class("text-muted").children("Total des comptes ouverts"), BigMoney(h, total, "text-[32px] max-md:text-[40px]")),
     h.a
       .attr("href", AppRoute.Register.href({ params: { accountId: "all" } }))
       .class("flex items-center justify-between border-y border-line py-3 pl-5 pr-[4.5rem] hover:bg-hover max-md:pr-[calc(4.25rem+22px)]")

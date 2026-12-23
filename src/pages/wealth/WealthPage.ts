@@ -594,7 +594,7 @@ const detail = (h: H, item: WealthItem, ctx: Ctx) => {
           .children(
             `Valeur retenue${item.retainedUsed ? ` · ${RETAINED_LABELS[item.retainedUsed].toLowerCase()}` : ""}${shared ? ` · ta part ${formatShare(item.share)}` : ""}`,
           ),
-        h.span.class("num text-[26px]").children(euros(item.value)),
+        h.span.class("display text-[28px]").children(euros(item.value)),
         gain !== null && purchase! > 0
           ? h.span
               .class(gain >= 0 ? "text-positive" : "text-negative")

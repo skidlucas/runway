@@ -8,7 +8,7 @@ import { Confirm, Dialog, Menu, Overlay, Popover } from "#components/overlays"
 import { type CommandGroup, CommandList, dataOf, MAX_PAYEE_OPTIONS, showActive } from "#components/pickers"
 import { PageHeader } from "#components/shell"
 import { toast } from "#components/toast"
-import { Button, ChipButton, Dot, EmptyState, ErrorState, Field, Icon, Input, Kpi, Money, SkeletonRows, Spinner, Tabs } from "#components/ui"
+import { BigMoney, Button, ChipButton, Dot, EmptyState, ErrorState, Field, Icon, Input, Kpi, SkeletonRows, Spinner, Tabs } from "#components/ui"
 import { DeleteView, GetAiAnalysis, InterpretQuestion, RefreshData, SaveView } from "#data/commands"
 import { GetAiStatus, GetCategories, GetFindings, GetInsightView, GetPayees, GetSavedViews } from "#data/queries"
 import type { CategoryGroup, InsightView, Payee } from "#data/types"
@@ -357,7 +357,7 @@ const askBox = (h: H, m: { readonly question: string; readonly asking: boolean; 
       m.answer
         ? h.span
             .class(
-              "absolute right-0 top-[calc(100%+6px)] z-20 w-[300px] rounded-[8px] border border-line-control bg-elevated px-3 py-2 text-[12px] text-muted",
+              "absolute right-0 top-[calc(100%+6px)] z-20 w-[300px] rounded-[8px] border border-line-strong bg-elevated px-3 py-2 text-[12px] text-muted",
             )
             .children(m.answer)
         : null,
@@ -494,7 +494,7 @@ const breakdown = (h: H, v: InsightView, query: InsightViewConfig) => {
             .children(
               h.span.class("truncate").attr("title", r.name).children(r.name),
               h.span
-                .class("h-1 rounded-[2px] bg-pill")
+                .class("h-1 rounded-[2px] bg-active")
                 .children(h.span.class("block h-1 rounded-[2px] bg-accent").style({ width: `${(r.amount / top) * 100}%` })),
               h.span.class("num text-right text-[12px]").children(formatMoney(r.amount)),
               h.span.class("num text-right text-[12px] text-muted").children(`${r.count} opé.`),
@@ -581,12 +581,12 @@ const mobileInsights = (
   return h.div.class("flex flex-col pb-8").children(
     h.div.class("px-5 pb-3.5 text-[13px] text-muted").children(capitalize(formatMonthName(v.month))),
     h.div
-      .class("mx-5 flex flex-col gap-1.5 rounded-[12px] bg-highlight p-4 text-highlight-fg")
+      .class("mx-5 flex flex-col hero gap-1.5 rounded-[14px] p-4")
       .children(
-        h.span.class("text-[12px] text-highlight-muted").children(`${v.label} · ce mois`),
-        Money(h, v.current, { class: "text-[28px]" }),
+        h.span.class("text-[13px] font-medium").children(`${v.label} · ce mois`),
+        BigMoney(h, v.current, "text-[34px]"),
         h.span
-          .class("text-[13px] text-highlight-fg-2")
+          .class("text-[13px]")
           .children(
             `Projection ${formatMoney(v.projection)}`,
             vsAverage !== null && Math.abs(vsAverage) >= 0.01

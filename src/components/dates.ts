@@ -28,24 +28,29 @@ const inRange = (day: Day, min?: Day, max?: Day) => (!min || day >= min) && (!ma
 
 // --- Month stepper -------------------------------------------------------------------
 
+/** On a phone the month is the title, with both steps side by side at the end of the row. */
+const STEP = "max-md:h-11 max-md:w-11 max-md:text-fg max-md:last:-mr-3 max-md:[&>svg]:size-5"
+
 export const MonthStepper = <M>(
   h: H<M>,
   options: { readonly month: Month; readonly onChange: (month: Month) => M; readonly min?: Month; readonly max?: Month },
 ) =>
-  h.span.class("flex items-center gap-2.5").children(
+  h.span.class("flex items-center gap-1.5 max-md:w-full max-md:gap-0").children(
     IconButton(h, {
       label: "Mois précédent",
       icon: ChevronLeft,
       size: "sm",
       iconSize: 15,
+      class: STEP,
       disabled: options.min !== undefined && options.month <= options.min,
     }).on("click", options.onChange(addMonths(options.month, -1))),
-    h.span.class("min-w-[118px] text-center").children(formatMonthLong(options.month)),
+    h.span.class("min-w-[118px] text-center max-md:order-first max-md:mr-auto max-md:display max-md:text-[23px]").children(formatMonthLong(options.month)),
     IconButton(h, {
       label: "Mois suivant",
       icon: ChevronRight,
       size: "sm",
       iconSize: 15,
+      class: STEP,
       disabled: options.max !== undefined && options.month >= options.max,
     }).on("click", options.onChange(addMonths(options.month, 1))),
   )
@@ -130,8 +135,8 @@ export const Calendar = Html.component({
               .disabled(!inRange(day, min, max))
               .class(
                 "num h-8 rounded-[6px] text-[12px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-line disabled:opacity-30",
-                selected ? "bg-accent-solid font-medium text-white" : "text-fg-2 hover:bg-hover",
-                !selected && day === today && "font-medium text-accent",
+                selected ? "bg-accent-solid font-medium text-cream" : "text-fg-2 hover:bg-hover",
+                !selected && day === today && "font-semibold underline decoration-amber decoration-2 underline-offset-4",
               )
               .on("click", CalendarMessage.Selected({ day }))
               .children(String(Number(day.slice(8))))

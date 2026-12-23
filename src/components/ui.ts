@@ -19,7 +19,7 @@ export const touchHitArea =
   "relative max-md:after:absolute max-md:after:left-1/2 max-md:after:top-1/2 max-md:after:h-[max(100%,44px)] max-md:after:w-[max(100%,44px)] max-md:after:-translate-x-1/2 max-md:after:-translate-y-1/2"
 
 /** The headline amount at the top of a page. */
-export const heroAmountClass = "num text-[30px] font-medium tracking-[-0.02em] max-md:text-[36px]"
+export const heroAmountClass = "display whitespace-nowrap text-[34px] leading-tight max-md:text-[40px]"
 
 /**
  * Row actions hidden until the row (a `group`) is hovered or holds the focus. Only with a mouse:
@@ -60,8 +60,8 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "inve
 export type ButtonSize = "sm" | "md" | "lg"
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "bg-accent-solid text-white hover:bg-accent-solid-hover font-medium",
-  secondary: "border border-line-control text-fg-2 hover:bg-hover hover:text-fg",
+  primary: "bg-accent-solid text-cream hover:bg-accent-solid-hover font-semibold",
+  secondary: "border border-line-control font-medium text-fg-2 hover:bg-hover hover:text-fg",
   ghost: "text-muted hover:bg-hover hover:text-fg",
   danger: "border border-negative/40 text-negative hover:bg-negative-soft",
   inverse: "bg-fg text-bg font-medium hover:opacity-90",
@@ -70,7 +70,7 @@ const buttonVariants: Record<ButtonVariant, string> = {
 /** Button styles, also for links that look like buttons (a <button> inside an <a> is invalid). */
 export const buttonClass = ({ variant = "secondary", size = "md" }: { variant?: ButtonVariant; size?: ButtonSize } = {}) =>
   cx(
-    "relative inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] transition-colors duration-[120ms] disabled:pointer-events-none disabled:opacity-50",
+    "relative inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] transition-colors duration-[120ms] disabled:pointer-events-none disabled:opacity-50",
     size !== "lg" && touchHitArea,
     size === "sm" && "h-7 px-2.5 text-[12px]",
     size === "md" && "h-8 px-3",
@@ -128,12 +128,12 @@ export const IconButton = <M>(
     .children(Icon(h, options.icon, { size: options.iconSize ?? (options.size === "sm" ? 13 : 15) }))
 
 export const Kbd = <M>(h: H<M>, className?: string) =>
-  h.kbd.class("num rounded-[4px] border border-line-control px-[5px] py-px text-[11px] font-normal leading-4 text-faint", className)
+  h.kbd.class("num rounded-[5px] border border-line-strong px-[5px] py-px text-[11px] font-normal leading-4 text-faint", className)
 
 // --- Inputs ------------------------------------------------------------------------
 
 export const inputClass =
-  "h-8 w-full rounded-[8px] border border-line-control bg-transparent px-2.5 max-md:h-[44px] text-fg outline-none transition-colors placeholder:text-faint focus:border-accent-line focus-visible:outline-none"
+  "h-8 w-full rounded-[8px] border border-line-control bg-transparent px-2.5 max-md:h-[44px] text-fg outline-none transition-colors placeholder:text-faint focus:border-accent focus-visible:outline-none"
 
 /**
  * A `contextmenu` event goes only to the innermost element with a handler for it. This one does
@@ -147,7 +147,7 @@ export const Input = <M>(h: H<M>, className?: string | false) => h.input.class(i
 export const Textarea = <M>(h: H<M>, className?: string) =>
   h.textarea
     .class(
-      "w-full rounded-[8px] border border-line-control bg-transparent px-2.5 py-2 text-fg outline-none placeholder:text-faint focus:border-accent-line",
+      "w-full rounded-[8px] border border-line-control bg-transparent px-2.5 py-2 text-fg outline-none placeholder:text-faint focus:border-accent",
       className,
     )
     .on("contextmenu", keepNativeMenu)
@@ -228,12 +228,12 @@ export const Switch = <M>(
     .disabled(options.disabled ?? false)
     .class(
       touchHitArea,
-      "inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full bg-control-off transition-colors duration-[120ms] data-[checked]:bg-accent disabled:opacity-50",
+      "inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full bg-control-off transition-colors duration-[120ms] data-[checked]:bg-accent-solid disabled:opacity-50",
     )
     .on("click", options.onChange(!options.checked))
     .children(
       h.span.class(
-        "block h-[14px] w-[14px] rounded-full bg-white transition-transform duration-[120ms]",
+        "block h-[14px] w-[14px] rounded-full bg-cream transition-transform duration-[120ms]",
         options.checked ? "translate-x-[14px]" : "translate-x-[2px]",
       ),
     )
@@ -248,10 +248,10 @@ export const Checkbox = <M>(
     .class(
       touchHitArea,
       "flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border disabled:opacity-50",
-      options.checked ? "border-accent bg-accent" : "border-control-off",
+      options.checked ? "border-accent-solid bg-accent-solid" : "border-control-off",
     )
     .on("click", options.onChange(!options.checked))
-    .children(options.checked ? Icon(h, Check, { size: 11, class: "text-white" }) : null)
+    .children(options.checked ? Icon(h, Check, { size: 11, class: "text-cream" }) : null)
 
 /**
  * A row of tabs under the page header. Scrolls sideways when it runs out of room; a tab can carry
@@ -283,15 +283,15 @@ export const Tabs = <M, T extends string, R = never>(
             return h.div
               .key(item.value)
               .class(
-                "group -mb-px flex shrink-0 items-center border-b-2 transition-colors duration-[120ms]",
-                active ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg",
+                "group -mb-px flex shrink-0 items-center border-b-[3px] transition-colors duration-[120ms]",
+                active ? "border-amber text-fg" : "border-transparent text-muted hover:text-fg",
               )
               .children(
                 tabs
                   .tab({
                     element: h.button
                       .key(item.value)
-                      .class("h-9 whitespace-nowrap px-2.5 outline-none focus-visible:text-fg max-md:h-[44px]", active && "font-medium", item.action && "pr-1"),
+                      .class("h-9 whitespace-nowrap px-2.5 outline-none focus-visible:text-fg max-md:h-[44px]", active && "font-semibold", item.action && "pr-1"),
                     value: item.value,
                   })
                   .children(item.label),
@@ -330,7 +330,7 @@ export const Segmented = <M, T extends string, R = never>(
         .root(
           h.div
             .attrs(options.label ? { "aria-label": options.label } : {})
-            .class("inline-grid rounded-[8px] bg-subtle p-[3px]", options.size === "sm" ? "text-[12px]" : "text-[13px]", options.class)
+            .class("inline-grid rounded-[9px] border border-line bg-subtle p-[2px]", options.size === "sm" ? "text-[12px]" : "text-[13px]", options.class)
             .style({ gridTemplateColumns: `repeat(${options.options.length}, minmax(0, 1fr))` }),
         )
         .children(
@@ -342,7 +342,7 @@ export const Segmented = <M, T extends string, R = never>(
                   .class(
                     "rounded-[6px] px-2.5 py-1 transition-colors duration-[120ms]",
                     touchHitArea,
-                    options.value === o.value ? "bg-elevated font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,0.12)]" : "text-muted hover:text-fg",
+                    options.value === o.value ? "bg-fg font-semibold text-bg" : "text-muted hover:text-fg",
                   ),
                 value: o.value,
               })
@@ -372,17 +372,32 @@ export const Money = <M>(
     .class("num value-fade whitespace-nowrap", options.colored && value > 0 && "text-positive", options.class)
     .children(formatMoney(value, { sign: options.sign ?? "auto", decimals: options.decimals ?? 2 }))
 
+/** Says "overspent" without its color: a stroke and a dot, readable at the size of the figures. */
+const OverspentMark = <M>(h: H<M>) =>
+  h.svg
+    .attrs({ width: "4", height: "10", viewBox: "0 0 4 10", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "aria-hidden": "true" })
+    .children(h.path.attrs({ d: "M2 1v4.5M2 9h.01" }))
+
 export const AmountPill = <M>(h: H<M>, value: number, options: { readonly currency?: boolean; readonly class?: string } = {}) =>
   h.span
     .key(String(value))
     .class(
       "num value-fade inline-block whitespace-nowrap rounded-[5px] px-2 py-0.5 text-[12px]",
       value > 0 && "bg-positive-soft text-positive",
-      value < 0 && "bg-negative-soft text-negative",
-      value === 0 && "bg-pill text-muted",
+      value < 0 && "inline-flex items-center gap-1 bg-red font-medium text-cream",
+      value === 0 && "text-muted shadow-[inset_0_0_0_1px_var(--border)]",
       options.class,
     )
-    .children(formatMoney(value, options.currency === undefined ? {} : { currency: options.currency }))
+    .children(value < 0 ? OverspentMark(h) : null, formatMoney(value, options.currency === undefined ? {} : { currency: options.currency }))
+
+/** A headline amount, its cents smaller. */
+export const BigMoney = <M>(h: H<M>, value: number, className?: string) => {
+  const [euros, cents] = formatMoney(value).split(",")
+  return h.span
+    .key(String(value))
+    .class("display value-fade whitespace-nowrap leading-none", className)
+    .children(euros, h.span.class("text-[0.58em] tracking-normal").children(`,${cents}`))
+}
 
 export type ChipTone = "neutral" | "accent" | "warning" | "positive" | "negative"
 
@@ -398,11 +413,11 @@ export const chipClass = (tone: ChipTone = "neutral") =>
 
 export const Chip = <M>(h: H<M>, tone: ChipTone = "neutral", className?: string) => h.span.class(chipClass(tone), className)
 
-const chipControlClass = "flex h-7 shrink-0 items-center gap-1.5 rounded-[6px] border border-line-control bg-subtle px-2.5 text-[13px] outline-none"
+const chipControlClass = "flex h-7 shrink-0 items-center gap-1.5 rounded-[6px] border border-line-strong bg-subtle px-2.5 text-[13px] outline-none"
 
 /** A chip that opens a menu or a picker; `label` names what the chip sets. Chain its children. */
 export const ChipButton = <M>(h: H<M>, options: { readonly label?: string; readonly class?: string } = {}) => ({
-  button: h.button.attr("type", "button").class(chipControlClass, touchHitArea, "hover:border-line-strong focus-visible:border-accent-line", options.class),
+  button: h.button.attr("type", "button").class(chipControlClass, touchHitArea, "hover:border-line-control focus-visible:border-accent", options.class),
   label: options.label ? h.span.class("text-faint").children(options.label) : null,
 })
 
@@ -415,29 +430,6 @@ export const RemovableChip = <M, R = never>(h: H<M>, options: { readonly removeL
       .on("click", options.onRemove)
       .children(Icon(h, X, { size: 12 })),
   )
-
-/** A figure in a page header: a label and its amount. */
-export const StatChip = <M, R = never>(
-  h: H<M>,
-  options: { readonly label: View.Input<M, R>; readonly value: View.Input<M, R>; readonly tone?: "neutral" | "accent" | "negative" },
-) => {
-  const tone = options.tone ?? "neutral"
-  return h.span
-    .class(
-      "flex items-center gap-2 rounded-[6px] border px-2.5 py-[5px]",
-      tone === "neutral" && "border-line-control",
-      tone === "accent" && "border-accent-line bg-accent-soft",
-      tone === "negative" && "border-negative/40 bg-negative-soft",
-    )
-    .children(
-      h.span
-        .class(tone === "neutral" && "text-muted", tone === "accent" && "text-accent-fg", tone === "negative" && "text-negative")
-        .children(options.label),
-      h.span
-        .class("num", tone === "accent" && "text-[var(--accent-strong-text)]", tone === "negative" && "font-medium text-negative")
-        .children(options.value),
-    )
-}
 
 export const Dot = <M>(h: H<M>, color: string, className?: string) =>
   h.span.class("inline-block h-1.5 w-1.5 shrink-0 rounded-full", className).style({ background: color })
@@ -479,7 +471,7 @@ export const SkeletonRows = <M>(h: H<M>, options: { readonly rows?: number; read
   )
 
 export const SectionTitle = <M, R = never>(h: H<M>, title: View.Input<M, R>, action?: View.Input<M, R>) =>
-  h.div.class("flex items-center justify-between px-5 pb-2 pt-5").children(h.h2.class("font-medium").children(title), action)
+  h.div.class("flex items-center justify-between px-5 pb-2 pt-5").children(h.h2.class("display text-[17px] max-md:text-[18px]").children(title), action)
 
 /** A labelled figure; `id` labels its group for assistive technology. */
 export const Kpi = <M, R = never>(
@@ -499,7 +491,7 @@ export const Kpi = <M, R = never>(
     .class("flex min-w-0 flex-col gap-1", options.class)
     .children(
       h.span.attr("id", `kpi-${options.id}`).class("text-[12px] text-faint").children(options.label),
-      h.span.class("num truncate", options.size === "lg" ? "text-[24px]" : "text-[18px]", options.valueClass).children(options.value),
+      h.span.class("display truncate leading-tight", options.size === "lg" ? "text-[26px]" : "text-[21px]", options.valueClass).children(options.value),
       options.hint ? h.span.class("text-[12px] text-muted").children(options.hint) : null,
     )
 
