@@ -12,14 +12,14 @@ import {
 } from "#components/category-dialogs"
 import { MonthStepper } from "#components/dates"
 import { focusRef, focusSelected } from "#components/dom"
-import { ForecastChip } from "#components/forecast-chip"
-import { AlertTriangle, Eye, EyeOff } from "#components/icons"
+import { EndOfMonth } from "#components/end-of-month"
+import { AlertTriangle, ChevronDown, Eye, EyeOff } from "#components/icons"
 import { shortcutBlocked } from "#components/keys"
 import { Overlay, Popover } from "#components/overlays"
 import { dataOf } from "#components/pickers"
 import { openEntry, PageHeader } from "#components/shell"
 import { toast } from "#components/toast"
-import { Button, buttonClass, EmptyState, ErrorState, Icon, Kpi, Money, SkeletonRows, StatChip } from "#components/ui"
+import { BigMoney, Button, buttonClass, cx, EmptyState, ErrorState, Icon, Kpi, Money, SkeletonRows } from "#components/ui"
 import {
   act,
   CreateStarterCategories,
@@ -155,7 +155,6 @@ export const BudgetPage = Html.component({
       PageHeader(h, {
         title: "Budget",
         crumb: MonthStepper(h, { month, onChange: (next) => BudgetMessage.ChangedMonth({ month: next }) }),
-        right: [ForecastChip(h, { key: "forecast" }), budget ? toBudgetChip(h, budget, m.overlay) : null],
       }),
       AsyncResult.match(h.queries.budget, {
         onInitial: () => SkeletonRows(h, { rows: 12 }),
@@ -169,8 +168,6 @@ export const BudgetPage = Html.component({
     )
   },
 })
-
-const KPI_CELL = "border-r border-line px-5 py-4"
 
 const budgetBody = (
   h: H,
@@ -186,17 +183,23 @@ const budgetBody = (
   return [
     h.div
       .key("kpis")
-      .class("grid grid-cols-3 border-b border-line max-md:hidden")
+      .class("flex items-center gap-x-8 px-5 pb-5 pt-4 md:gap-x-10 md:py-6 lg:gap-x-12")
       .children(
-        Kpi(h, { id: "income", class: KPI_CELL, label: "Revenus", value: Money(h, budget.income) }),
-        Kpi(h, { id: "budgeted", class: KPI_CELL, label: "Budgété", value: Money(h, budget.budgeted) }),
-        Kpi(h, { id: "spent", class: "px-5 py-4", label: "Dépensé", value: Money(h, budget.spent) }),
+        toBudgetCutout(h, budget, m.overlay),
+        options.mobile
+          ? Kpi(h, { id: "spent", class: "min-w-0", label: "Dépensé", value: formatMoney(budget.spent), hint: `sur ${formatMoney(budget.budgeted)} budgétés` })
+          : h.div.class("flex items-center gap-x-10 lg:gap-x-12").children(
+              Kpi(h, { id: "income", label: "Revenus", value: formatMoney(budget.income) }),
+              Kpi(h, { id: "budgeted", label: "Budgété", value: formatMoney(budget.budgeted) }),
+              Kpi(h, { id: "spent", label: "Dépensé", value: formatMoney(budget.spent) }),
+              EndOfMonth(h, { key: "forecast" }),
+            ),
       ),
     budget.uncategorized.count > 0
       ? h.a
           .key("uncategorized")
           .attr("href", AppRoute.Register.href({ params: { accountId: "all" }, search: { uncategorized: true, month } }))
-          .class("flex items-center gap-2 border-b border-line bg-warning-soft px-5 py-2 text-warning")
+          .class("mx-5 mb-4 flex items-center gap-2 rounded-[8px] bg-warning-soft px-3 py-2 text-warning")
           .children(
             Icon(h, AlertTriangle, { size: 14 }),
             `${count(budget.uncategorized.count, "opération")} à catégoriser (${formatMoney(budget.uncategorized.amount)}) · non comptées dans le budget`,
@@ -217,7 +220,7 @@ const budgetBody = (
   ]
 }
 
-const toBudgetChip = (h: H, budget: BudgetMonthDto, overlay: Overlay) => {
+const toBudgetCutout = (h: H, budget: BudgetMonthDto, overlay: Overlay) => {
   const negative = budget.toBudget < 0
   const line = (label: string, value: number, strong = false) =>
     h.div
@@ -228,12 +231,17 @@ const toBudgetChip = (h: H, budget: BudgetMonthDto, overlay: Overlay) => {
     id: "to-budget",
     overlay,
     onOverlay: (next) => BudgetMessage.ChangedOverlay({ overlay: next }),
-    align: "end",
+    align: "start",
     class: "w-[300px] p-4",
     trigger: h.button
       .attrs({ type: "button", "data-testid": "to-budget" })
-      .class("rounded-[6px]")
-      .children(StatChip(h, { tone: negative ? "negative" : "accent", label: negative ? "Trop budgété" : "À budgéter", value: Money(h, budget.toBudget) })),
+      .class("cutout mb-1.5 flex shrink-0 flex-col items-start px-[18px] pb-2.5 pt-2 text-left")
+      .children(
+        h.span
+          .class("flex items-center gap-1 text-[12px] font-semibold")
+          .children(negative ? "Trop budgété" : "À budgéter", Icon(h, ChevronDown, { size: 13 })),
+        BigMoney(h, budget.toBudget, cx("text-[27px] max-md:text-[31px]", negative && "text-red")),
+      ),
     children: h.div.class("flex flex-col gap-2 text-[12px]").children(
       line("Revenus du mois", budget.income),
       line("Reste du mois dernier", budget.fromLastMonth),

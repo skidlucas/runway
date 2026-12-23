@@ -3,6 +3,7 @@ import type { Html } from "effect/ui/html"
 import { MoreHorizontal, Plus } from "#components/icons"
 import { ContextMenu, Menu, Overlay, RowPopover, type RowTrigger } from "#components/overlays"
 import { AmountPill, asCells, Button, cx, Icon, IconButton, keepNativeMenu, revealOnHover, Switch } from "#components/ui"
+import { groupName } from "#components/budget/group-icon"
 import { formatSpent } from "#components/budget/spent"
 import type { CategoryGroup } from "#data/types"
 import { amountInput, formatMoney } from "#domain/money"
@@ -13,6 +14,8 @@ import { AvailableTrigger, BudgetInput, BudgetMessage, BudgetTrigger, type EditT
 import { PlannedDetail, PlannedStatusNote, StatusIcon, statusOf } from "./planned.ts"
 
 type H = Html.H<BudgetMessage>
+
+const GROUP_ROW = "mx-2 mt-1 h-[34px] items-center rounded-[7px] bg-row-group px-3 text-fg data-[popup-open]:bg-hover"
 
 const GRID = "grid grid-cols-[minmax(0,1fr)_140px_140px_140px_140px] max-lg:grid-cols-[minmax(0,1fr)_100px_110px_110px_120px]"
 
@@ -56,7 +59,7 @@ export const budgetTable = (
 
   const header = h.div
     .attr("role", "row")
-    .class(GRID, "h-[34px] items-center border-b border-line px-5 text-[12px] text-faint")
+    .class(GRID, "h-[30px] items-center px-5 text-[12px] text-faint")
     .children(
       h.span
         .attr("role", "columnheader")
@@ -89,10 +92,10 @@ export const budgetTable = (
         h.div
           .key(`g:${g.id}`)
           .attr("role", "row")
-          .class(GRID, "h-[34px] items-center border-b border-line-subtle bg-row-group px-5 font-medium text-fg-2 data-[popup-open]:bg-hover")
+          .class(GRID, GROUP_ROW)
           .children(
             ...asCells(h, "cell", [
-              h.span(g.name),
+              groupName(h, g),
               h.span,
               h.span,
               h.span.class("num text-right text-[12px] text-muted").children("Reçu"),
@@ -106,7 +109,7 @@ export const budgetTable = (
           h.div
             .key(`i:${c.id}`)
             .attrs({ role: "row", tabindex: "-1" })
-            .class(GRID, "h-9 items-center border-b border-line-subtle pl-9 pr-5 hover:bg-hover data-[popup-open]:bg-hover")
+            .class(GRID, "h-9 items-center border-b border-line-subtle pl-[41px] pr-5 hover:bg-hover data-[popup-open]:bg-hover")
             .children(
               ...asCells(h, "cell", [
                 categoryLink(h, c, month),
@@ -139,10 +142,10 @@ const groupRow = (h: H, trigger: RowTrigger, g: BudgetGroupRow) =>
     h.div
       .key(`g:${g.id}`)
       .attr("role", "row")
-      .class(GRID, "h-[34px] items-center border-b border-line-subtle bg-row-group px-5 font-medium text-fg-2 data-[popup-open]:bg-hover")
+      .class(GRID, GROUP_ROW)
       .children(
         ...asCells(h, "cell", [
-          h.span.class("truncate").attr("title", g.name).children(g.name),
+          groupName(h, g),
           h.span.class("num text-right text-[12px] text-faint").children(g.plannedTotal ? formatMoney(g.plannedTotal) : "—"),
           h.span.class("num text-right text-[12px]").children(formatMoney(g.budgeted)),
           h.span.class("num text-right text-[12px] text-muted").children(formatSpent(g.spent)),
@@ -175,7 +178,7 @@ const categoryRow = (
     h.div
       .key(`c:${c.id}`)
       .attrs({ role: "row", "data-testid": `category-row-${c.name}`, tabindex: "-1" })
-      .class(GRID, "group h-9 items-center border-b border-line-subtle pl-9 pr-5 hover:bg-hover data-[popup-open]:bg-hover")
+      .class(GRID, "group h-9 items-center border-b border-line-subtle pl-[41px] pr-5 hover:bg-hover data-[popup-open]:bg-hover")
       .children(
         ...asCells(h, "cell", [
           h.span.class("flex min-w-0 items-center gap-2").children(
@@ -256,9 +259,12 @@ const plannedCell = (h: H, c: BudgetCategoryRow, { overlay, livePopover }: Table
         .attrs({ type: "button", "aria-label": `Prévu ${c.name} : ${formatMoney(planned.amount)}` })
         .class(
           "num -mr-2 flex h-7 items-center gap-1.5 rounded-[6px] px-2 text-[12px] hover:bg-active",
-          status === "short" ? "text-warning" : "text-faint",
+          status === "short" ? "text-warning" : "text-accent-fg",
         )
-        .children(StatusIcon(h, status, 12), formatMoney(planned.amount)),
+        .children(
+          StatusIcon(h, status, 12) ?? h.span.attr("aria-hidden", "true").class("halftone h-[9px] w-[9px] rounded-[2px]"),
+          formatMoney(planned.amount),
+        ),
       children: [
         PlannedDetail(h, planned),
         PlannedStatusNote(h, c),

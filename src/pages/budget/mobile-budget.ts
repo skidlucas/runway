@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { groupName } from "#components/budget/group-icon"
 import { formatSpent } from "#components/budget/spent"
 import { ContextMenu, Dialog, Overlay } from "#components/overlays"
 import { dataOf } from "#components/pickers"
@@ -17,9 +18,9 @@ import { PlannedDetail, PlannedStatusNote, StatusIcon, statusOf } from "./planne
 type H = Html.H<BudgetMessage>
 
 // Every row shares the columns of the outer grid (subgrid), so the amount columns are as wide as
-// their largest figure instead of a fixed width that big amounts overflow. The 8px edge tracks
+// their largest figure instead of a fixed width that big amounts overflow. The 12px edge tracks
 // plus the gap make the side padding while row backgrounds still reach the edges.
-const MOBILE_TABLE = "grid grid-cols-[8px_minmax(0,1fr)_auto_auto_auto_8px] gap-x-2"
+const MOBILE_TABLE = "grid grid-cols-[12px_minmax(0,1fr)_auto_auto_auto_12px] gap-x-2"
 const MOBILE_GRID = "col-span-full grid grid-cols-subgrid [&>:first-child]:col-start-2 [&_.num]:whitespace-nowrap"
 
 export const mobileBudget = (
@@ -30,7 +31,7 @@ export const mobileBudget = (
   const groups = budget.groups.filter((g) => !g.isIncome && (showHidden || !g.hidden))
   return h.div.class(MOBILE_TABLE).children(
     h.div
-      .class(MOBILE_GRID, "sticky top-0 z-10 border-b border-line bg-bg py-2 text-[11px] text-muted")
+      .class(MOBILE_GRID, "sticky top-[60px] z-10 border-b border-line-subtle bg-bg py-2 text-[12px] text-muted")
       .children(
         h.span("Catégorie"),
         h.span.class("text-right").children("Budgété"),
@@ -51,9 +52,9 @@ export const mobileBudget = (
               .children(
                 trigger(
                   h.div
-                    .class(MOBILE_GRID, "items-center border-b border-line-subtle bg-row-group py-2 text-[13px] font-medium text-fg-2")
+                    .class(MOBILE_GRID, "min-h-11 items-center bg-row-group py-2")
                     .children(
-                      h.span.class("truncate").attr("title", g.name).children(g.name),
+                      groupName(h, g),
                       h.span.class("num text-right text-[12px]").children(formatMoney(g.budgeted, { currency: false })),
                       h.span.class("num text-right text-[12px] text-muted").children(formatSpent(g.spent, { currency: false })),
                       h.span.class("num text-right text-[12px]").children(formatMoney(g.available, { currency: false })),
