@@ -1,1 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="#17181b"/><text x="34" y="86" font-family="Geist, Inter, system-ui, sans-serif" font-weight="600" font-size="72" fill="#fff" letter-spacing="-3">r</text><rect x="68" y="78" width="22" height="8" rx="2" fill="oklch(0.68 0.16 275)"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824">
+<defs>
+  <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+  <pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse" patternTransform="rotate(25)">
+    <circle cx="7.5" cy="7.5" r="5" fill="#201322"/>
+  </pattern>
+</defs>
+<g clip-path="url(#tile)" fill="#201322">
+  <rect width="1024" height="1024" fill="#6572e8"/>
+  <g transform="translate(-20 12) rotate(-11 512 512) translate(512 512) scale(.93) translate(-512 -512)">
+    <path fill="url(#dots)" transform="translate(38 44)" d="M222 500 L560 330 716 250 700 462 C556 446 500 506 504 640 L508 792 L222 798Z M588 676 L828 668 Q844 668 845 684 L848 776 Q848 792 832 793 L592 799 Q576 799 576 783 L572 692 Q572 677 588 676Z"/>
+    <path fill="#fffadf" d="M214 276 L404 262 L420 372 Q492 238 716 250 L700 462 C556 446 500 506 504 640 L508 792 L222 798Z"/>
+    <path fill="#ffb32e" d="M588 676 L828 668 Q844 668 845 684 L848 776 Q848 792 832 793 L592 799 Q576 799 576 783 L572 692 Q572 677 588 676Z"/>
+    <path d="M270 206 232 152 M470 204 486 146 M654 194 684 150" fill="none" stroke="#201322" stroke-width="33" stroke-linecap="round"/>
+  </g>
+</g>
+</svg>
