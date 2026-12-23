@@ -14,7 +14,7 @@ import { CommandsLive, RefreshData, SyncSchedules } from "#data/commands"
 import { QueriesLive } from "#data/queries"
 import { browserTimeZone, localToday } from "#lib/local-time"
 import { pageTransition } from "#lib/page-transitions"
-import { Pages } from "#pages/Pages"
+import { PageData, Pages } from "#pages/Pages"
 import { LoginPage } from "#pages/login/LoginPage"
 import { AppRoute } from "#routes"
 
@@ -178,6 +178,7 @@ const AppNoDeps = Html.component({
                       .children(Pages(h, model.route)),
                   ),
                 TabBar(h, { key: "tabs", props: { route: model.route } }),
+                PageData(h, { key: "page-data", props: { mobile: model.mobile } }),
                 // The schedules page has its own, which adds a schedule.
                 model.route._tag === "Schedules"
                   ? null

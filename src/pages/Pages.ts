@@ -1,6 +1,10 @@
-import { Component } from "effect/ui"
-import type { Html } from "effect/ui/html"
+import { Effect, Schema, Stream } from "effect"
+import { Component, Router, Subscription } from "effect/ui"
+import { Html } from "effect/ui/html"
+import { dataOf } from "#components/pickers"
 import { SkeletonRows } from "#components/ui"
+import { defaultForecastAccount } from "#data/forecast"
+import { GetAccounts } from "#data/queries"
 import { AppRoute } from "#routes"
 import { MorePage } from "./more/MorePage.ts"
 import { SettingsLayout } from "./settings/SettingsLayout.ts"
@@ -21,6 +25,8 @@ const ForecastPage = Component.lazy("ForecastPage", () => import("./forecast/For
 const InsightsPage = Component.lazy("InsightsPage", () => import("./insights/InsightsPage.ts").then((m) => m.InsightsPage))
 const RegisterPage = Component.lazy("RegisterPage", () => import("./register/RegisterPage.ts").then((m) => m.RegisterPage))
 const SchedulesPage = Component.lazy("SchedulesPage", () => import("./schedules/SchedulesPage.ts").then((m) => m.SchedulesPage))
+
+type Route<Tag extends AppRoute["_tag"]> = Extract<AppRoute, { readonly _tag: Tag }>
 
 const lazyPages: Partial<Record<AppRoute["_tag"], { readonly preload: () => Promise<void> }>> = {
   Accounts: AccountsPage,
@@ -44,13 +50,16 @@ const lazyPages: Partial<Record<AppRoute["_tag"], { readonly preload: () => Prom
  */
 export const preloadPage = (route: AppRoute): Promise<void> => lazyPages[route._tag]?.preload() ?? Promise.resolve()
 
+const savesData = () => (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true
+
+const whenIdle = (run: () => void) => (window.requestIdleCallback ?? ((later: () => void) => setTimeout(later, 0)))(run)
+
 /**
  * Loads every page's code, so that moving to another page doesn't wait for it. One page at a time,
  * each when the browser is idle: run together, their code would hold up the first clicks.
  */
 export const preloadPages = () => {
-  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return
-  const whenIdle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 0))
+  if (savesData()) return
   const queue = Object.values(lazyPages)
   const next = () => {
     const page = queue.shift()
@@ -58,6 +67,71 @@ export const preloadPages = () => {
   }
   whenIdle(next)
 }
+
+/** The page's props, shared by its rendering and by the early loading of its data: both must ask for the same thing. */
+const pageProps = {
+  Accounts: ({ search }: Route<"Accounts">) => ({ creating: search.new === true }),
+  Budget: ({ search }: Route<"Budget">) => (search.month === undefined ? {} : { month: search.month }),
+  Register: ({ params, search }: Route<"Register">) => ({ accountId: params.accountId, ...search }),
+}
+
+/**
+ * Loads a page's data ahead of its display: as soon as a link to it is touched or hovered, and for
+ * the phone's main tabs once the app is idle, so that the first tap on them doesn't wait.
+ * It renders nothing.
+ */
+export const PageData = Html.component({
+  name: "PageData",
+  props: Schema.Struct({ mobile: Schema.Boolean }),
+  model: Schema.Null,
+  message: Schema.Never,
+  queries: { accounts: { query: GetAccounts, args: () => ({}) } },
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  subscriptions: ({ props, queries }) => {
+    const accounts = dataOf(queries.accounts)
+    const account = accounts && defaultForecastAccount(accounts)
+    return [
+      Router.prefetch(AppRoute, {
+        Accounts: (route) => [Router.page(AccountsPage, pageProps.Accounts(route))],
+        Budget: (route) => [Router.page(BudgetPage, pageProps.Budget(route))],
+        Register: (route) => [Router.page(RegisterPage, pageProps.Register(route))],
+        // Queries waiting for another one's result are not loaded early, so the page gets the account it would wait for.
+        Forecast: ({ search }) => [Router.page(ForecastPage, account === undefined ? search : { account, ...search })],
+        Insights: ({ search }) => [Router.page(InsightsPage, search)],
+        Schedules: () => [Router.page(SchedulesPage)],
+        Wealth: ({ search }) => [Router.page(WealthPage, search)],
+        Dashboard: () => [],
+        Index: () => [],
+        Login: () => [],
+        More: () => [],
+        Settings: () => [],
+        SettingsCategories: () => [],
+        SettingsRules: () => [],
+        SettingsPayees: () => [],
+        SettingsData: () => [],
+        NotFound: () => [],
+      }),
+      props.mobile && account !== undefined && account !== "all" && Subscription.make("main-tabs", loadMainTabs(account)),
+    ]
+  },
+  view: (h) => h.span.class("hidden"),
+})
+
+const loadMainTabs = (accountId: string) =>
+  Stream.fromEffectDrain(
+    Effect.gen(function* () {
+      if (savesData()) return
+      const router = yield* Router.Router
+      // After the page's own requests, and the booking of due schedules that would outdate this data.
+      yield* Effect.sleep("2 seconds")
+      for (const href of [AppRoute.Forecast.href(), AppRoute.Register.href({ params: { accountId } }), AppRoute.Schedules.href()]) {
+        yield* Effect.callback<void>((resume) => void whenIdle(() => resume(Effect.void)))
+        yield* router.intent(href)
+      }
+    }),
+  )
 
 const loading = <M>(h: Html.H<M>) => ({
   fallback: (result: Component.Lazy.Result) =>
@@ -71,10 +145,9 @@ export const Pages = <M>(h: Html.H<M>, route: AppRoute) =>
   AppRoute.match(route, {
     Login: () => null,
     Index: () => null,
-    Accounts: ({ search }) => AccountsPage(h, { ...loading(h), key: "accounts", props: { creating: search.new === true } }),
-    Budget: ({ search }) => BudgetPage(h, { ...loading(h), key: "budget", props: search.month === undefined ? {} : { month: search.month } }),
-    Register: ({ params, search }) =>
-      RegisterPage(h, { ...loading(h), key: `register:${params.accountId}`, props: { accountId: params.accountId, ...search } }),
+    Accounts: (route) => AccountsPage(h, { ...loading(h), key: "accounts", props: pageProps.Accounts(route) }),
+    Budget: (route) => BudgetPage(h, { ...loading(h), key: "budget", props: pageProps.Budget(route) }),
+    Register: (route) => RegisterPage(h, { ...loading(h), key: `register:${route.params.accountId}`, props: pageProps.Register(route) }),
     Dashboard: ({ search }) => DashboardPage(h, { ...loading(h), key: "dashboard", props: search }),
     Forecast: ({ search }) => ForecastPage(h, { ...loading(h), key: "forecast", props: search }),
     Insights: ({ search }) => InsightsPage(h, { ...loading(h), key: "insights", props: search }),
