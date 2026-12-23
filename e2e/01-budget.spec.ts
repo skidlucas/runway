@@ -67,11 +67,15 @@ test("Tab from the amount opens the payee search, then the category search while
 test("Enter after a few letters picks the payee they match instead of creating one", async ({ page }) => {
   await open(page, "/accounts")
   await page.getByRole("main").getByRole("link", { name: /Compte joint/ }).click()
+  // A slow list of payees must not leave "Créer" as the only choice, which Enter would then pick.
+  const release = await holdCommands(page, ["GetPayeeNames"])
   await page.getByRole("button", { name: "Opération", exact: true }).click()
   const dialog = page.getByRole("dialog", { name: "Nouvelle opération" })
   await dialog.getByLabel("Montant").fill("3")
   await page.keyboard.press("Tab")
   await page.keyboard.type("Boulang")
+  await expect(page.getByText("Chargement…")).toBeVisible()
+  await release(1)
   await expect(page.getByRole("option").last()).toHaveText("Créer « Boulang »")
   await page.keyboard.press("Enter")
   await expect(dialog.getByRole("button", { name: "Boulangerie" })).toBeFocused()

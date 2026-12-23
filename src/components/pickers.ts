@@ -366,8 +366,9 @@ export const PayeePicker = Html.component({
     const pick = (value: PayeeValue): PickerMessage => PickerMessage.Picked({ value })
     const groups: Array<CommandGroup<PickerMessage>> = []
     let hidden = 0
+    const payees = dataOf(h.queries.payees)
     if (model.open) {
-      const indexed = indexPayees(dataOf(h.queries.payees) ?? [])
+      const indexed = indexPayees(payees ?? [])
       const search = model.query.trim()
       const needle = normalizeText(search)
       const parts = needle.split(" ").filter(Boolean)
@@ -384,8 +385,9 @@ export const PayeePicker = Html.component({
             props.value.kind === "id" && props.value.id === payee.id ? Icon(h, Check, { size: 13, class: "text-accent-fg" }) : null,
           ],
         })
-      // Last, so Enter after a few letters picks the payee they match rather than creating a new one.
-      if (search && !exact)
+      // Last, so Enter after a few letters picks the payee they match rather than creating a new one,
+      // and only once the list is there to tell which of the two it is.
+      if (payees && search && !exact)
         items.push({
           key: "__create",
           pick: pick({ kind: "name", name: search }),
@@ -440,7 +442,7 @@ export const PayeePicker = Html.component({
               active: model.active,
               onActive: (index) => PickerMessage.MovedActive({ index }),
               placeholder: "Nom du bénéficiaire",
-              empty: "Aucun bénéficiaire",
+              empty: payees ? "Aucun bénéficiaire" : "Chargement…",
               groups,
               footer:
                 hidden > 0 ? h.p.class("px-2 py-1.5 text-[12px] text-faint").children(`Affine la recherche pour voir les ${hidden} autres`) : null,
