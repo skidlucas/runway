@@ -22,12 +22,12 @@ test("the forecast steps through the next twelve months, never before the curren
   const previous = header.getByRole("button", { name: "Mois précédent" })
   const next = header.getByRole("button", { name: "Mois suivant" })
   await expect(previous).toBeDisabled()
-  await expect(page.getByRole("main").getByText("Solde aujourd'hui")).toBeVisible()
+  await expect(page.getByRole("main").getByRole("group", { name: "Aujourd'hui" })).toBeVisible()
 
   await next.click()
   await expect(page).toHaveURL(/month=\d{4}-\d{2}/)
   await expect(previous).toBeEnabled()
-  await expect(page.getByRole("main").getByText(/Solde projeté au 1/).first()).toBeVisible()
+  await expect(page.getByRole("main").getByRole("group", { name: /^Au 1/ })).toBeVisible()
   await expect(page.getByRole("main").getByText("Échéances du mois").first()).toBeVisible()
 
   for (let i = 1; i < 12; i++) await next.click()
