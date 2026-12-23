@@ -2,12 +2,13 @@ import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { VirtualList } from "effect/ui/kit"
+import { AppContext } from "#components/app-context"
 import { InlineEdit } from "#components/dates"
 import { Confirm, Dialog, Overlay, Select } from "#components/overlays"
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
 import { toast, toastThen } from "#components/toast"
-import { Button, Checkbox, EmptyState, ErrorState, Field, SearchInput, SkeletonRows } from "#components/ui"
+import { Button, Checkbox, EmptyState, ErrorState, Field, SearchInput, SkeletonRows, touchHitArea } from "#components/ui"
 import { act, DeleteUnusedPayees, fire, MergePayees, RefreshData, RenamePayee } from "#data/commands"
 import { GetCategories, GetPayees } from "#data/queries"
 import type { CategoryGroup, Payee } from "#data/types"
@@ -75,6 +76,7 @@ export const PayeesSettings = Html.component({
     cleaning: Schema.Boolean,
   }),
   message: Message,
+  reads: { app: AppContext },
   queries: {
     payees: { query: GetPayees, args: () => ({}) },
     categories: { query: GetCategories, args: () => ({}) },
@@ -106,6 +108,7 @@ export const PayeesSettings = Html.component({
     const search = SearchInput(h, { class: "max-md:h-[44px]", wrapperClass: "mx-5 my-3 w-[300px] max-md:w-auto" })
     return h.div.class("contents").children(
       PageHeader(h, {
+        fromMore: true,
         title: "Réglages",
         crumb: "Bénéficiaires",
         right: [
@@ -141,13 +144,13 @@ export const PayeesSettings = Html.component({
               ),
             VirtualList(h, {
               key: "payees",
-              props: { count: list.length, itemSize: 36, keys: list.map((p) => p.id), overscan: 10, initialCount: 30, layout: "absolute" },
+              props: { count: list.length, itemSize: h.reads.app.mobile ? 44 : 36, keys: list.map((p) => p.id), overscan: 10, initialCount: 30, layout: "absolute" },
               view: (rows) =>
                 rows.list(h.div).children(
                   rows.items.map((index) => {
                     const p = list[index]!
                     return rows
-                      .item({ element: h.div.key(p.id).class(COLUMNS, "h-9 border-b border-line-subtle hover:bg-hover"), index })
+                      .item({ element: h.div.key(p.id).class(COLUMNS, "h-9 max-md:h-[44px] border-b border-line-subtle hover:bg-hover"), index })
                       .children(payeeLine(h, p, selected.has(p.id), p.lastCategoryId ? names.get(p.lastCategoryId) : undefined))
                   }),
                 ),
@@ -169,14 +172,14 @@ const payeeLine = (h: H, p: Payee, checked: boolean, categoryName: string | unde
   Checkbox(h, { checked, label: `Sélectionner ${p.name}`, onChange: (on) => Message.Toggled({ id: p.id, checked: on }) }),
   InlineEdit(h, {
     key: `name:${p.id}`,
-    props: { value: p.name, label: "Nom du bénéficiaire", class: "truncate text-left hover:underline" },
+    props: { value: p.name, label: "Nom du bénéficiaire", class: "truncate text-left hover:underline max-md:h-[44px]" },
     onEmit: ({ text }) => Message.Renamed({ id: p.id, name: text }),
     slots: { content: p.name },
   }),
   h.span.class("truncate text-muted max-md:hidden").children(categoryName ?? "—"),
   h.a
     .attr("href", AppRoute.Register.href({ params: { accountId: "all" }, search: { q: p.name } }))
-    .class("num text-right text-[12px] text-muted hover:text-fg")
+    .class("num text-right text-[12px] text-muted hover:text-fg", touchHitArea)
     .children(String(p.transactionCount)),
   h.span.class("num text-right text-[12px] text-faint max-md:hidden").children(p.lastUsed ? formatDayShort(p.lastUsed) : "—"),
 ]

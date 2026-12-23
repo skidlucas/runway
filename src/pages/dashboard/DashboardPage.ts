@@ -193,7 +193,7 @@ export const DashboardPage = Html.component({
     const current = currentOf(list, h.props.id)
     if (!current)
       return h.div.class("contents").children(
-        PageHeader(h, { title: "Tableau de bord" }),
+        PageHeader(h, { title: "Tableau de bord", fromMore: true }),
         h.queries.dashboards._tag === "Failure"
           ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-4" })
           : h.queries.dashboards._tag === "Success"
@@ -219,6 +219,7 @@ export const DashboardPage = Html.component({
       })
     return h.div.class("contents").children(
       PageHeader(h, {
+        fromMore: true,
         title: "Tableau de bord",
         crumb: Menu(h, {
           id: "dashboards",

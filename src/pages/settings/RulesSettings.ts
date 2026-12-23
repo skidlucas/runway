@@ -104,6 +104,7 @@ export const RulesSettings = Html.component({
     const names = ruleNames(dataOf(h.queries.categories) ?? [], dataOf(h.queries.payees) ?? [], dataOf(h.queries.accounts) ?? [])
     return h.div.class("contents").children(
       PageHeader(h, {
+        fromMore: true,
         title: "Réglages",
         crumb: "Règles",
         right: Button(h, { icon: Plus }).on("click", Message.OpenedEditor({ editing: "new" })).children("Nouvelle règle"),

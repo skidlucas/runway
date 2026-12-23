@@ -164,11 +164,15 @@ export const formatDayLong = (day: Day): string => {
   return `${d} ${MONTHS_SHORT[m - 1]} ${y}`
 }
 
+/** "2 oct.", with the year when it is not today's. */
+export const formatDayNear = (day: Day, today: Day): string =>
+  day.slice(0, 4) === today.slice(0, 4) ? formatDayShort(day) : formatDayLong(day)
+
 /** "Aujourd'hui", "Hier", "Demain", otherwise "2 oct.". */
 export const formatDayRelative = (day: Day, today: Day): string => {
   const delta = diffDays(today, day)
   if (delta === 0) return "Aujourd'hui"
   if (delta === -1) return "Hier"
   if (delta === 1) return "Demain"
-  return day.slice(0, 4) === today.slice(0, 4) ? formatDayShort(day) : formatDayLong(day)
+  return formatDayNear(day, today)
 }

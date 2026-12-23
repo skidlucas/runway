@@ -65,20 +65,21 @@ const GeneralSettingsNoDeps = Html.component({
   view: (h, m) => {
     const ai = dataOf(h.queries.ai)
     return h.div.class("contents").children(
-      PageHeader(h, { title: "Réglages", crumb: "Général" }),
+      PageHeader(h, { title: "Réglages", crumb: "Général", fromMore: true }),
       h.div.class("flex max-w-[760px] flex-col px-8 py-4 max-md:px-5").children(
-        row(h, "Thème", "Sombre par défaut sur ordinateur ; « Système » suit le réglage de l'appareil.", ThemeControl(h, { key: "theme" })),
+        // On a phone, the "Plus" tab has it.
+        h.div.class("max-md:hidden").children(row(h, "Thème", "Sombre par défaut sur ordinateur ; « Système » suit le réglage de l'appareil.", ThemeControl(h, { key: "theme" }))),
         row(
           h,
           "Intelligence artificielle",
-          "Fournisseur interchangeable (OpenAI ou Anthropic) via AI_PROVIDER / AI_MODEL. Jev (TypeSafe) sert à la catégorisation, sinon le modèle de langage prend le relais.",
+          "Lit les factures, propose des catégories et analyse tes dépenses. Le fournisseur se choisit dans la configuration du serveur.",
           h.div
             .class("flex flex-wrap gap-2")
             .children(
               ai
                 ? [
                     Chip(h, ai.analysis ? "positive" : "warning").children(
-                      `${ai.provider === "anthropic" ? "Anthropic" : "OpenAI"}${ai.model ? ` · ${ai.model}` : " · clé absente"}`,
+                      `${ai.provider === "anthropic" ? "Anthropic" : "OpenAI"}${ai.model ? ` · ${ai.model}` : " · clé manquante"}`,
                     ),
                     Chip(h, ai.classification ? "positive" : "warning").children(
                       `Catégorisation ${ai.classification === "jev" ? "· Jev" : ai.classification === "llm" ? "· modèle de langage" : "· inactive"}`,

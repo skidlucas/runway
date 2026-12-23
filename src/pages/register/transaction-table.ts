@@ -4,11 +4,11 @@ import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { VirtualList } from "effect/ui/kit"
 import { InlineEdit } from "#components/dates"
-import { CalendarClock, Check, ChevronDown, ChevronRight, MoreHorizontal, X } from "#components/icons"
+import { Check, ChevronDown, ChevronRight, MoreHorizontal, X } from "#components/icons"
 import { ContextMenu, Menu, type Overlay } from "#components/overlays"
 import { CategoryPicker, DormantPicker, payeeLabel, PayeePicker } from "#components/pickers"
 import { ClearedMark, needsCategory, payeeValueOf } from "#components/transactions"
-import { asCells, Button, Checkbox, Chip, cx, Icon, IconButton, Money, revealOnHover } from "#components/ui"
+import { asCells, Button, Checkbox, Chip, cx, Icon, IconButton, Money, NotYet, revealOnHover } from "#components/ui"
 import type { ScheduledRow, TxRow } from "#data/types"
 import { formatDayLong, formatDayShort } from "#domain/dates"
 import { amountInput, formatMoney } from "#domain/money"
@@ -144,10 +144,10 @@ export const transactionTable = (
     const category = scheduledCategory(row, ctx)
     const account = ctx.accountName(row.accountId)
     return [
-      Icon(h, CalendarClock, { size: 13, class: "text-faint" }).attr("aria-label", "Échéance"),
+      NotYet(h),
       h.span.class("num text-[12px]", row.overdue && "text-warning").children(scheduledDate(row)),
       h.span.class("flex min-w-0 items-center gap-2").children(
-        h.span.class("truncate italic").attr("title", row.name).children(row.name),
+        h.span.class("truncate").attr("title", row.name).children(row.name),
         Chip(h, "neutral", "shrink-0 max-[1100px]:hidden").children("Échéance"),
         row.next
           ? h.span.class("ml-auto flex shrink-0 gap-1", revealOnHover).children(
@@ -160,7 +160,7 @@ export const transactionTable = (
       ),
       h.span.class("truncate").attr("title", category).children(category),
       showAccount ? h.span.class("truncate").attr("title", account).children(account) : null,
-      Money(h, row.amount, { sign: "always", class: "text-right italic" }),
+      Money(h, row.amount, { sign: "always", class: "text-right" }),
       showBalance ? h.span : null,
       h.span,
       h.span,

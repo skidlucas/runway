@@ -20,7 +20,7 @@ type H = Html.H<BudgetMessage>
 // Every row shares the columns of the outer grid (subgrid), so the amount columns are as wide as
 // their largest figure instead of a fixed width that big amounts overflow. The 12px edge tracks
 // plus the gap make the side padding while row backgrounds still reach the edges.
-const MOBILE_TABLE = "grid grid-cols-[12px_minmax(0,1fr)_auto_auto_auto_12px] gap-x-2"
+const MOBILE_TABLE = "grid grid-cols-[12px_minmax(0,1fr)_auto_auto_auto_12px] gap-x-2 max-[359px]:grid-cols-[12px_minmax(0,1fr)_auto_auto_12px]"
 const MOBILE_GRID = "col-span-full grid grid-cols-subgrid [&>:first-child]:col-start-2 [&_.num]:whitespace-nowrap"
 
 export const mobileBudget = (
@@ -35,7 +35,7 @@ export const mobileBudget = (
       .children(
         h.span("Catégorie"),
         h.span.class("text-right").children("Budgété"),
-        h.span.class("text-right").children("Dépensé"),
+        h.span.class("text-right max-[359px]:hidden").children("Dépensé"),
         h.span.class("text-right").children("Disponible"),
       ),
     ContextMenu(h, {
@@ -52,11 +52,11 @@ export const mobileBudget = (
               .children(
                 trigger(
                   h.div
-                    .class(MOBILE_GRID, "min-h-11 items-center bg-row-group py-2")
+                    .class(MOBILE_GRID, "min-h-[44px] items-center bg-row-group py-2")
                     .children(
                       groupName(h, g),
                       h.span.class("num text-right text-[12px]").children(formatMoney(g.budgeted, { currency: false })),
-                      h.span.class("num text-right text-[12px] text-muted").children(formatSpent(g.spent, { currency: false })),
+                      h.span.class("num text-right text-[12px] text-muted max-[359px]:hidden").children(formatSpent(g.spent, { currency: false })),
                       h.span.class("num text-right text-[12px]").children(formatMoney(g.available, { currency: false })),
                     ),
                   `g:${g.id}`,
@@ -72,14 +72,14 @@ export const mobileBudget = (
                         .children(
                           h.button
                             .attr("type", "button")
-                            .class(MOBILE_GRID, "min-h-12 w-full items-center border-b border-line-subtle py-2 text-left")
+                            .class(MOBILE_GRID, "min-h-[48px] w-full items-center border-b border-line-subtle py-2 text-left")
                             .on("click", BudgetMessage.OpenedDialog({ dialog: { kind: "mobileEdit", categoryId: c.id } }))
                             .children(
                               h.span
                                 .class("flex min-w-0 items-center gap-1.5")
                                 .children(h.span.class("line-clamp-2 break-words text-[14px] leading-tight").children(c.name), StatusIcon(h, statusOf(c), 13)),
                               h.span.class("num text-right text-[12px]").children(formatMoney(c.budgeted, { currency: false })),
-                              h.span.class("num text-right text-[12px] text-muted").children(formatSpent(c.spent, { currency: false })),
+                              h.span.class("num text-right text-[12px] text-muted max-[359px]:hidden").children(formatSpent(c.spent, { currency: false })),
                               h.span.class("flex justify-end").children(AmountPill(h, c.available, { currency: false })),
                             ),
                         ),

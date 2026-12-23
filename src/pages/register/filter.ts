@@ -9,7 +9,7 @@ export type RegisterSearch = {
 }
 
 /** Schedules due within this many days show among the operations. */
-const DAYS_AHEAD = 5
+export const DAYS_AHEAD = 5
 
 export const isFiltered = (search: RegisterSearch) => Boolean(search.categoryId || search.month || search.uncategorized)
 

@@ -6,7 +6,7 @@ import { amountIn, cents, open, visible } from "./helpers"
 test("the forecast reconciles today's balance with the projection", async ({ page }) => {
   await open(page, "/forecast")
   const main = page.getByRole("main")
-  await expect(main.getByText("Solde aujourd'hui")).toBeVisible()
+  await expect(main.getByRole("group", { name: "Aujourd'hui" })).toBeVisible()
   await expect(main.getByText(/Solde projeté au/)).toBeVisible()
   await expect(main.getByText("Solde projeté jour par jour")).toBeVisible()
   const projected = await amountIn(main.getByRole("group", { name: /Solde projeté au/ }))

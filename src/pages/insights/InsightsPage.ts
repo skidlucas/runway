@@ -218,6 +218,7 @@ export const InsightsPage = Html.component({
     const deleting = m.deleting
     return h.div.class("contents").children(
       PageHeader(h, {
+        fromMore: true,
         title: "Insights",
         crumb: v?.label ?? "…",
         right: ai?.analysis ? askBox(h, m) : null,

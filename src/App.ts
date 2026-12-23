@@ -63,6 +63,10 @@ const pageTitle = (route: AppRoute) => {
   return title ? `${title} · runway` : "runway"
 }
 
+/** A new operation goes to the account on screen. */
+const entryDefaults = (route: AppRoute): EntryDefaults =>
+  route._tag === "Register" && route.params.accountId !== "all" ? { accountId: route.params.accountId } : {}
+
 const syncSchedules = () =>
   SyncSchedules.make({ timeZone: browserTimeZone() }).pipe(
     Command.match({
@@ -139,7 +143,7 @@ const AppNoDeps = Html.component({
         "keydown",
         (key) => {
           if ((key.meta || key.ctrl) && key.key.toLowerCase() === "k") return AppMessage.ToggledPalette()
-          if ((key.key === "n" || key.key === "N") && !shortcutBlocked(key)) return AppMessage.RequestedEntry({ defaults: {} })
+          if ((key.key === "n" || key.key === "N") && !shortcutBlocked(key)) return AppMessage.RequestedEntry({ defaults: entryDefaults(model.route) })
           return undefined
         },
         { preventDefault: true },
@@ -174,7 +178,10 @@ const AppNoDeps = Html.component({
                       .children(Pages(h, model.route)),
                   ),
                 TabBar(h, { key: "tabs", props: { route: model.route } }),
-                Fab(h, AppMessage.RequestedEntry({ defaults: {} })),
+                // The schedules page has its own, which adds a schedule.
+                model.route._tag === "Schedules"
+                  ? null
+                  : Fab(h, { label: "Nouvelle opération", onClick: AppMessage.RequestedEntry({ defaults: entryDefaults(model.route) }) }),
                 model.palette ? CommandPalette(h, { key: "palette", onEmit: () => AppMessage.ClosedPalette() }) : null,
                 model.entry ? TransactionEntry(h, { key: "entry", props: model.entry, onEmit: () => AppMessage.ClosedEntry() }) : null,
               ],

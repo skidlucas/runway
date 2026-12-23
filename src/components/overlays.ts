@@ -212,7 +212,7 @@ export type MenuEntry<M> =
 
 type Picked<M> = { readonly label: string; readonly msg: M; readonly disabled?: boolean }
 
-const menuItemClass = "flex cursor-default items-center gap-2 rounded-[6px] px-2 py-1.5 outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-hover"
+const menuItemClass = "flex cursor-default items-center gap-2 rounded-[6px] px-2 py-1.5 outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-hover max-md:min-h-[44px]"
 
 // Item values are their place in the menu, which is all a pick needs to find the entry's message.
 const valued = <M>(entries: ReadonlyArray<MenuEntry<M>>) =>
@@ -421,7 +421,7 @@ export const Select = <M, T extends string>(
             element: h.div
               .key(o.value)
               .class(
-                "flex cursor-default select-none items-center gap-2 rounded-[6px] py-1.5 pl-2 pr-2.5 text-fg-2 outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-hover data-[selected]:text-fg",
+                "flex cursor-default select-none items-center gap-2 rounded-[6px] py-1.5 pl-2 pr-2.5 max-md:min-h-[44px] text-fg-2 outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-hover data-[selected]:text-fg",
               ),
             value: o.value,
           })
@@ -439,7 +439,7 @@ export const Select = <M, T extends string>(
               .attrs({ ...(options.triggerId ? { id: options.triggerId } : {}), ...(options.ariaLabel ? { "aria-label": options.ariaLabel } : {}) })
               .class(
                 "flex h-8 min-w-0 items-center gap-2 rounded-[8px] border border-line-control bg-transparent pl-2.5 pr-2 text-left text-fg outline-none transition-colors hover:bg-hover focus-visible:border-accent-line data-[disabled]:opacity-50 data-[popup-open]:border-accent-line",
-                options.fit ? "w-auto" : "w-full",
+                options.fit ? "w-auto" : "w-full max-md:h-[44px]",
                 options.class,
               ),
           )

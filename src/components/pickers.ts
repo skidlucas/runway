@@ -28,13 +28,13 @@ export const matchesSearch = (haystack: string, search: string) => {
 }
 
 export const pickerTriggerClass =
-  "flex h-8 w-full items-center gap-2 rounded-[8px] border border-line-control px-2.5 text-left outline-none hover:border-line-strong focus-visible:border-accent-line"
+  "flex h-8 w-full items-center gap-2 rounded-[8px] border border-line-control px-2.5 max-md:h-[44px] text-left outline-none hover:border-line-strong focus-visible:border-accent-line"
 const inlineTriggerClass = "flex w-full items-center gap-1 truncate text-left outline-none"
 
 export const commandInputClass = "h-9 w-full border-b border-line bg-transparent px-3 outline-none placeholder:text-faint"
 export const commandListClass = "max-h-[300px] overflow-y-auto p-1"
 export const commandItemClass =
-  "flex cursor-default items-center gap-2 rounded-[6px] px-2 py-1.5 text-fg-2 data-[selected=true]:bg-hover data-[selected=true]:text-fg"
+  "flex cursor-default items-center gap-2 rounded-[6px] px-2 py-1.5 text-fg-2 data-[selected=true]:bg-hover data-[selected=true]:text-fg max-md:min-h-[44px]"
 const groupHeadingClass = "px-2 pb-1 pt-2 text-[11px] font-medium text-faint"
 
 // --- Command list --------------------------------------------------------------------

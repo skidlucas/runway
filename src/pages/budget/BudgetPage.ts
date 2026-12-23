@@ -19,7 +19,7 @@ import { Overlay, Popover } from "#components/overlays"
 import { dataOf } from "#components/pickers"
 import { openEntry, PageHeader } from "#components/shell"
 import { toast } from "#components/toast"
-import { BigMoney, Button, buttonClass, cx, EmptyState, ErrorState, Icon, Kpi, Money, SkeletonRows } from "#components/ui"
+import { BigMoney, Button, buttonClass, cx, EmptyState, ErrorState, Icon, Kpi, Money, SkeletonRows, touchHitArea } from "#components/ui"
 import {
   act,
   CreateStarterCategories,
@@ -187,7 +187,7 @@ const budgetBody = (
       .children(
         toBudgetCutout(h, budget, m.overlay),
         options.mobile
-          ? Kpi(h, { id: "spent", class: "min-w-0", label: "Dépensé", value: formatMoney(budget.spent), hint: `sur ${formatMoney(budget.budgeted)} budgétés` })
+          ? Kpi(h, { id: "spent", class: "min-w-0", label: "Dépensé", valueClass: "max-[359px]:text-[17px]", value: formatMoney(budget.spent), hint: `sur ${formatMoney(budget.budgeted)} budgétés` })
           : h.div.class("flex items-center gap-x-10 lg:gap-x-12").children(
               Kpi(h, { id: "income", label: "Revenus", value: formatMoney(budget.income) }),
               Kpi(h, { id: "budgeted", label: "Budgété", value: formatMoney(budget.budgeted) }),
@@ -215,7 +215,7 @@ const budgetBody = (
         Button(h, { variant: "ghost", size: "sm", icon: m.showHidden ? EyeOff : Eye })
           .on("click", BudgetMessage.ToggledHidden())
           .children(m.showHidden ? "Masquer les catégories cachées" : "Afficher les catégories cachées"),
-        h.a.attr("href", AppRoute.SettingsCategories.href()).class("ml-auto text-[12px] text-faint hover:text-fg").children("Gérer les catégories"),
+        h.a.attr("href", AppRoute.SettingsCategories.href()).class("ml-auto text-[12px] text-faint hover:text-fg", touchHitArea).children("Gérer les catégories"),
       ),
   ]
 }
@@ -257,7 +257,7 @@ const toBudgetCutout = (h: H, budget: BudgetMonthDto, overlay: Overlay) => {
 const starterEmptyState = (h: H) =>
   EmptyState(h, {
     title: "Aucune catégorie pour l'instant. Pars d'un jeu de catégories types, ou importe ton budget Actual.",
-    action: h.div.class("flex gap-2").children(
+    action: h.div.class("flex gap-2 max-md:w-full max-md:flex-col").children(
       Button(h, { variant: "primary", loading: h.isRunning(CreateStarterCategories) })
         .on("click", BudgetMessage.CreatedStarter())
         .children("Créer les catégories types"),

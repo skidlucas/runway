@@ -7,13 +7,13 @@ import { Check, MoreHorizontal, Pencil, Plus, SkipForward, Sparkles } from "#com
 import { ContextMenu, Menu, type MenuEntry, Overlay, type RowTrigger } from "#components/overlays"
 import { dataOf } from "#components/pickers"
 import { ScheduleDialog, ScheduleInitial } from "#components/schedule-dialog"
-import { PageHeader } from "#components/shell"
+import { Fab, PageHeader } from "#components/shell"
 import { toast } from "#components/toast"
 import { Button, Chip, EmptyState, ErrorState, Icon, IconButton, Kpi, Money, SectionTitle, SkeletonRows } from "#components/ui"
 import { PostSchedule, RefreshData, SkipSchedule } from "#data/commands"
 import { GetSchedules, GetScheduleSuggestions } from "#data/queries"
 import type { ScheduleItem, ScheduleSuggestion } from "#data/types"
-import { formatDayShort, formatMonthLong, monthOf } from "#domain/dates"
+import { formatDayNear, formatDayShort, formatMonthLong, monthOf } from "#domain/dates"
 import { formatMoney } from "#domain/money"
 import { describeRecurrence, periodDays } from "#domain/recurrence"
 import { dto } from "#domain/rpc"
@@ -88,8 +88,9 @@ export const SchedulesPage = Html.component({
     return h.div.class("contents").children(
       PageHeader(h, {
         title: "Échéances",
+        // The floating button does it on a phone.
         right: h.reads.app.mobile
-          ? Button(h, { icon: Plus }).attr("aria-label", "Ajouter une échéance").on("click", create({})).children("Ajouter")
+          ? null
           : Button(h, { icon: Plus }).on("click", create({})).children("Nouvelle échéance"),
       }),
       AsyncResult.isSuccess(h.queries.schedules) || schedules.length > 0
@@ -97,6 +98,7 @@ export const SchedulesPage = Html.component({
         : AsyncResult.isFailure(h.queries.schedules)
           ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-4" })
           : SkeletonRows(h, { rows: 6 }),
+      Fab(h, { label: "Ajouter une échéance", onClick: create({}) }),
       editing
         ? ScheduleDialog(h, { key: `edit:${editing.id}`, props: { schedule: editing }, onEmit: () => Message.ClosedDialog() })
         : dialog?.kind === "create"
@@ -126,7 +128,7 @@ const body = (
   const monthlyTotal = active.filter((s) => s.amount < 0).reduce((sum, s) => sum + (s.amount * (365.25 / 12)) / periodDays(s.recurrence), 0)
   const committed = active.filter((s) => s.amount < 0).reduce((sum, s) => sum + (s.remaining?.total ?? 0), 0)
   const byId = new Map(schedules.map((s) => [s.id, s]))
-  const row = (s: ScheduleItem, trigger: RowTrigger) => scheduleRow(h, s, { ...m, mobile: options.mobile, trigger })
+  const row = (s: ScheduleItem, trigger: RowTrigger) => scheduleRow(h, s, { ...m, mobile: options.mobile, today, trigger })
   const month = monthOf(today)
   const overdue = active.filter((s) => s.overdue)
   const thisMonth = active.filter((s) => !s.overdue && monthOf(s.nextDate) === month)
@@ -147,7 +149,7 @@ const body = (
       return s ? scheduleActions(s, m.busy !== null) : []
     },
     rows: (trigger) =>
-      h.div.class("contents").children(
+      h.div.class("max-w-[960px]").children(
         active.length > 0
           ? h.div.class("flex flex-wrap gap-x-12 gap-y-3 px-5 pb-1 pt-5 max-md:pt-1").children(
               Kpi(h, { id: "monthly", size: "lg", label: "Dépenses récurrentes par mois", value: formatMoney(Math.round(monthlyTotal)) }),
@@ -175,6 +177,7 @@ const body = (
                   .children(
                     h.span.class("flex min-w-0 flex-col").children(
                       h.span.class("truncate").attr("title", c.payeeName).children(c.payeeName),
+                      h.span.class("text-[13px] text-muted md:hidden").children(`${formatMoney(c.amount, { sign: "always" })} · ${describeRecurrence(c.recurrence)}`),
                       h.span
                         .class("text-[12px] text-faint")
                         .children(`${c.occurrences} fois depuis ${formatDayShort(c.firstDate)} · ${c.accountName}${c.categoryName ? ` · ${c.categoryName}` : ""}`),
@@ -216,10 +219,19 @@ const scheduleActions = (s: ScheduleItem, busy: boolean): ReadonlyArray<MenuEntr
 
 type Busy = { readonly id: string; readonly action: "post" | "skip" } | null
 
+const dueActions = (h: H, s: ScheduleItem, busy: Busy, size: "sm" | "md") => [
+  Button(h, { size, variant: "ghost", loading: busy?.id === s.id && busy.action === "skip", disabled: busy !== null })
+    .on("click", Message.Skipped({ id: s.id }))
+    .children("Passer"),
+  Button(h, { size, loading: busy?.id === s.id && busy.action === "post", disabled: busy !== null })
+    .on("click", Message.Posted({ id: s.id }))
+    .children("Enregistrer"),
+]
+
 const scheduleRow = (
   h: H,
   s: ScheduleItem,
-  options: { readonly overlay: Overlay; readonly busy: Busy; readonly mobile: boolean; readonly trigger: RowTrigger },
+  options: { readonly overlay: Overlay; readonly busy: Busy; readonly mobile: boolean; readonly today: string; readonly trigger: RowTrigger },
 ) => {
   const { busy } = options
   const name = s.name ?? s.payeeName ?? "Échéance"
@@ -228,14 +240,14 @@ const scheduleRow = (
       .key(s.id)
       .attrs({ "data-testid": "schedule-row", tabindex: "-1" })
       .class(
-        "grid grid-cols-[90px_minmax(0,1fr)_170px_120px_190px] items-center gap-3 border-b border-line-subtle px-5 py-2 hover:bg-hover data-[popup-open]:bg-hover max-md:min-h-16 max-md:grid-cols-[60px_minmax(0,1fr)_auto_auto] max-md:gap-2 max-md:pr-2",
+        "grid grid-cols-[104px_minmax(0,1fr)_170px_120px_190px] items-center gap-3 border-b border-line-subtle px-5 py-2 hover:bg-hover data-[popup-open]:bg-hover max-md:min-h-16 max-md:grid-cols-[60px_minmax(0,1fr)_auto_auto] max-md:gap-2 max-md:pr-2",
         !s.active && "text-muted",
       )
       .children(
-        h.span.class("num whitespace-nowrap text-[12px]", s.overdue ? "text-warning" : "text-muted").children(formatDayShort(s.nextDate)),
+        h.span.class("num text-[12px]", s.overdue ? "text-warning" : "text-muted").children(formatDayNear(s.nextDate, options.today)),
         h.button
           .attr("type", "button")
-          .class("flex min-w-0 flex-col text-left max-md:min-h-11 max-md:justify-center")
+          .class("flex min-w-0 flex-col text-left max-md:min-h-[44px] max-md:justify-center")
           .on("click", Message.OpenedDialog({ dialog: { kind: "edit", schedule: s } }))
           .children(
             h.span.class("truncate font-medium").attr("title", name).children(name),
@@ -254,7 +266,7 @@ const scheduleRow = (
               s.categoryName ? Chip(h).children(s.categoryName) : Chip(h, "warning").children("Sans catégorie"),
               s.autoPost ? h.span.class("ml-2 text-[11px] text-faint").children("auto") : null,
             ),
-        Money(h, s.amount, { class: "text-right text-[12px] max-md:text-[14px]", colored: true }),
+        Money(h, s.amount, { class: "text-right text-[12px] max-md:text-[14px]", colored: true, sign: "always" }),
         options.mobile
           ? Menu(h, {
               id: `row:${s.id}`,
@@ -263,18 +275,9 @@ const scheduleRow = (
               trigger: IconButton(h, { label: `Actions de ${name}`, icon: MoreHorizontal }),
               items: scheduleActions(s, busy !== null),
             })
-          : h.span.class("flex justify-end gap-1.5").children(
-              s.active
-                ? [
-                    Button(h, { size: "sm", variant: "ghost", loading: busy?.id === s.id && busy.action === "skip", disabled: busy !== null })
-                      .on("click", Message.Skipped({ id: s.id }))
-                      .children("Passer"),
-                    Button(h, { size: "sm", loading: busy?.id === s.id && busy.action === "post", disabled: busy !== null })
-                      .on("click", Message.Posted({ id: s.id }))
-                      .children("Enregistrer"),
-                  ]
-                : null,
-            ),
+          : h.span.class("flex justify-end gap-1.5").children(s.active ? dueActions(h, s, busy, "sm") : null),
+        // Late ones wait for an answer: on a phone, their two actions show without opening the menu.
+        options.mobile && s.active && s.overdue ? h.span.class("col-span-full flex justify-end gap-2 pb-1.5 pr-3").children(dueActions(h, s, busy, "md")) : null,
       ),
     s.id,
   )

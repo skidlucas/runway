@@ -14,13 +14,14 @@ import { AppRoute } from "#routes"
 import { AccountDialogKind, AccountDialogs, AccountDialogState, accountActions } from "./account-dialogs.ts"
 import { AppContext } from "./app-context.ts"
 import { OpenEntry, OpenPalette } from "./app-ui.ts"
-import { CalendarClock, ChartColumn, Gem, Home, Landmark, LayoutDashboard, MoreHorizontal, Plus, Settings, TrendingUp, Wallet } from "./icons.ts"
+import { AwayOnScrollDown } from "./dom.ts"
+import { CalendarClock, ChartColumn, ChevronLeft, Gem, Home, Landmark, LayoutDashboard, MoreHorizontal, Plus, Settings, TrendingUp, Wallet } from "./icons.ts"
 import type { IconNode } from "./icons.ts"
 import { Logo, LogoMark } from "./Logo.ts"
 import { ContextMenu, Overlay, type RowTrigger } from "./overlays.ts"
 import { dataOf } from "./pickers.ts"
 import { toast } from "./toast.ts"
-import { cx, Icon, Kbd } from "./ui.ts"
+import { cx, Icon, Kbd, touchHitArea } from "./ui.ts"
 
 type H<M> = Html.H<M>
 type Content<M, R = never> = View.Input<M, R>
@@ -274,13 +275,15 @@ export const TabBar = Html.component({
   },
 })
 
-export const Fab = <M>(h: H<M>, onClick: M) =>
+/** The floating button that adds what the page is about; also on a touch screen wide enough for the desktop layout. */
+export const Fab = <M>(h: H<M>, options: { readonly label: string; readonly onClick: M }) =>
   h.button
-    .attrs({ type: "button", "aria-label": "Nouvelle opération" })
+    .attrs({ type: "button", "aria-label": options.label })
+    .onMount(AwayOnScrollDown({}))
     .class(
-      "fab fixed bottom-[calc(82px+env(safe-area-inset-bottom))] right-[18px] z-40 flex h-[54px] w-[54px] -rotate-6 items-center justify-center rounded-[15px] bg-fg text-bg active:scale-95 md:hidden",
+      "fab fixed bottom-[calc(82px+env(safe-area-inset-bottom))] right-[18px] z-40 flex h-[54px] w-[54px] -rotate-6 items-center justify-center rounded-[15px] bg-fg text-bg active:scale-95 md:bottom-5 md:not-pointer-coarse:hidden",
     )
-    .on("click", onClick)
+    .on("click", options.onClick)
     .children(Icon(h, Plus, { size: 26 }))
 
 const TITLE = "display text-[23px] leading-tight"
@@ -288,15 +291,32 @@ const TITLE = "display text-[23px] leading-tight"
 /** Desktop top bar: the page and its crumb on the left, status and actions on the right. */
 export const PageHeader = <M, R = never>(
   h: H<M>,
-  options: { readonly title: Content<M, R>; readonly crumb?: Content<M, R>; readonly crumbTitle?: string; readonly right?: Content<M, R>; /** A phone's second row, under the title. */ readonly below?: Content<M, R>; readonly class?: string },
+  options: {
+    readonly title: Content<M, R>
+    readonly crumb?: Content<M, R>
+    readonly crumbTitle?: string
+    readonly right?: Content<M, R>
+    /** A phone's second row, under the title. */
+    readonly below?: Content<M, R>
+    /** On a phone, a page reached from the "Plus" tab leads back to it. */
+    readonly fromMore?: boolean
+    readonly class?: string
+  },
 ) =>
   h.header
     .class(
-      "sticky top-0 z-30 flex h-[60px] shrink-0 items-center gap-3.5 border-b border-line-subtle bg-bg px-5 max-md:h-auto max-md:min-h-[60px] max-md:flex-wrap max-md:gap-y-0 max-md:border-none max-md:py-2",
+      "page-header sticky top-0 z-30 flex h-[60px] shrink-0 items-center gap-3.5 border-b border-line-subtle bg-bg px-5 max-md:h-auto max-md:min-h-[60px] max-md:flex-wrap max-md:gap-y-0 max-md:border-none max-md:py-2",
       options.class,
     )
     .children(
-      h.h1.class("flex min-w-0 items-center gap-2.5 max-md:grow").children(
+      options.fromMore
+        ? h.a
+            .attrs({ href: AppRoute.More.href(), "aria-label": "Retour à Plus" })
+            .class("-ml-1.5 -mr-1.5 flex md:hidden", touchHitArea)
+            .children(Icon(h, ChevronLeft, { size: 22 }))
+        : null,
+      // From no width of its own, a long title is cut short instead of pushing the actions to a second row.
+      h.h1.class("flex min-w-0 items-center gap-2.5 max-md:grow max-md:basis-0").children(
         options.crumb !== undefined && options.crumb !== null
           ? [
               h.span.class(typeof options.crumb === "string" ? "text-muted" : TITLE, "max-md:sr-only").children(options.title),
@@ -307,7 +327,7 @@ export const PageHeader = <M, R = never>(
                 .attrs(options.crumbTitle ? { title: options.crumbTitle } : {})
                 .children(options.crumb),
             ]
-          : h.span.class(TITLE).children(options.title),
+          : h.span.class(TITLE, "min-w-0", typeof options.title === "string" && "truncate").children(options.title),
       ),
       options.right ? h.div.class("ml-auto flex items-center gap-2").children(options.right) : null,
       options.below ? h.div.class("w-full").children(options.below) : null,

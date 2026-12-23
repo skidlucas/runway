@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppContext } from "#components/app-context"
+import { SlidingTouch } from "#components/dom"
 import { cx } from "#components/ui"
 import type { Forecast } from "#data/types"
 import { formatDayShort, parseDay } from "#domain/dates"
@@ -10,11 +11,22 @@ import { dto } from "#domain/rpc"
 import { plural } from "#domain/text"
 import { balanceScale, spread } from "./balance-scale.ts"
 
-const Message = UiSchema.TaggedEnum({ Pointed: { day: Schema.NullOr(Schema.Number) } })
+const Message = UiSchema.TaggedEnum({ Entered: { day: Schema.Number }, Clicked: {}, Left: {} })
 type H = Html.H<typeof Message.Type>
 type Day = Forecast["days"][number]
 
 const pct = (n: number) => `${Math.round(n * 1000) / 1000}%`
+
+/** The days of the lowest balance to come. The last day has the headline, and today its own mark. */
+const lowestAhead = (days: ReadonlyArray<Day>) => {
+  const ahead = days.flatMap((d, slot) => (d.kind === "future" ? [slot] : []))
+  if (ahead.length === 0) return undefined
+  const from = ahead.reduce((low, slot) => (days[slot]!.balance < days[low]!.balance ? slot : low))
+  const { balance } = days[from]!
+  const after = days.findIndex((d, slot) => slot > from && d.balance !== balance)
+  if (after === -1 || days.some((d) => d.kind === "today" && d.balance <= balance)) return undefined
+  return { day: days[from]!, slot: Math.floor((from + after - 1) / 2) }
+}
 
 /** Within the first or last days, a label aligns on the edge instead of running past it. */
 const anchor = (slot: number, slots: number, edge: number) =>
@@ -28,14 +40,23 @@ const anchor = (slot: number, slots: number, edge: number) =>
 export const BalanceChart = Html.component({
   name: "BalanceChart",
   props: Schema.Struct({ forecast: dto<Forecast>() }),
-  model: Schema.Struct({ day: Schema.NullOr(Schema.Number) }),
+  model: Schema.Struct({
+    day: Schema.NullOr(Schema.Number),
+    /** The day was just entered: the click that follows keeps it, and the next one on the same day closes it. */
+    entered: Schema.Boolean,
+  }),
   message: Message,
   reads: { app: AppContext },
 }).make({
-  init: () => ({ day: null }),
-  update: { Pointed: ($, { day }) => $.evolve({ day }) },
+  init: () => ({ day: null, entered: false }),
+  update: {
+    Entered: ($, { day }) => $.evolve({ day, entered: $.model.day !== day }),
+    Clicked: ($) => $.evolve({ day: $.model.entered ? $.model.day : null, entered: false }),
+    Left: ($) => $.evolve({ day: null, entered: false }),
+  },
   view: (h, m) => {
     const { days, upcoming, today } = h.props.forecast
+    const mobile = h.reads.app.mobile
     const slots = days.length
     const scale = balanceScale(days.map((d) => d.balance))
     const y = (value: number) => ((scale.max - value) / (scale.max - scale.min)) * 100
@@ -48,17 +69,25 @@ export const BalanceChart = Html.component({
     const futureLine = split < slots ? steps(split, slots, `M${split} ${y(days[Math.max(0, split - 1)]!.balance).toFixed(2)}`) : ""
     const zero = y(Math.max(scale.min, 0))
     // Overdrawn days, under the zero line.
-    const overdrawn = days.flatMap((d, i) => (d.balance < 0 ? [`M${i} ${zero}V${y(d.balance).toFixed(2)}H${i + 1}V${zero}Z`] : [])).join("")
+    const overdrawn = days
+      .map((d, i) =>
+        d.balance >= 0
+          ? ""
+          : `${(days[i - 1]?.balance ?? 0) < 0 ? "" : `M${i} ${zero}`}V${y(d.balance).toFixed(2)}H${i + 1}${(days[i + 1]?.balance ?? 0) < 0 ? "" : `V${zero}Z`}`,
+      )
+      .join("")
 
     const dueOn = (d: Day) => upcoming.filter((u) => u.date === d.date)
     const due = days.flatMap((d, slot) => (d.kind === "future" && d.hasSchedule ? [{ slot, day: d, items: dueOn(d) }] : []))
     const todaySlot = days.findIndex((d) => d.kind === "today")
     const totalOf = (items: ReadonlyArray<{ readonly amount: number }>) => items.reduce((sum, u) => sum + u.amount, 0)
     // The largest amounts are named first; the others keep their mark, and the list below names them all.
-    const named = new Set(spread(due.toSorted((a, b) => Math.abs(totalOf(b.items)) - Math.abs(totalOf(a.items))).map((e) => e.slot), 5))
+    const byAmount = due.toSorted((a, b) => Math.abs(totalOf(b.items)) - Math.abs(totalOf(a.items))).map((e) => e.slot)
+    const named = new Set(mobile ? spread(byAmount, 13).slice(0, 2) : spread(byAmount, 5))
+    const lowest = lowestAhead(days)
     const dayLabels = spread([...(todaySlot >= 0 ? [todaySlot] : []), 0, slots - 1, ...due.map((e) => e.slot)], 2, {
       slot: todaySlot,
-      gap: h.reads.app.mobile ? 9 : 4,
+      gap: mobile ? 2 : 4,
     })
 
     const pointed = m.day === null ? undefined : days[m.day]
@@ -82,12 +111,15 @@ export const BalanceChart = Html.component({
               ),
             ),
           h.div
-            .class("relative h-[170px] md:h-[210px]")
+            .class("relative h-[170px] touch-pan-y md:h-[210px]")
+            .onMount(SlidingTouch({}))
             .attrs({
               role: "img",
-              "aria-label": `Solde jour par jour : ${todaySlot >= 0 ? `${formatMoney(days[todaySlot]!.balance)} aujourd'hui, ` : ""}${formatMoney(end.balance)} le ${formatDayShort(end.date)}`,
+              "aria-label": `Solde jour par jour : ${todaySlot >= 0 ? `${formatMoney(days[todaySlot]!.balance)} aujourd'hui, ` : ""}${lowest ? `au plus bas ${formatMoney(lowest.day.balance)} le ${formatDayShort(lowest.day.date)}, ` : ""}${formatMoney(end.balance)} le ${formatDayShort(end.date)}`,
             })
-            .on("pointerleave", ({ pointerType }) => (pointerType === "touch" ? undefined : Message.Pointed({ day: null })))
+            .on("pointerleave", ({ pointerType }) => (pointerType === "touch" ? undefined : Message.Left()))
+            // The page takes the finger over to scroll.
+            .on("pointercancel", Message.Left())
             .children(
               scale.ticks.map((t) =>
                 h.span
@@ -98,8 +130,8 @@ export const BalanceChart = Html.component({
               h.svg
                 .attrs({ viewBox: `0 0 ${slots} 100`, preserveAspectRatio: "none", class: "absolute inset-0 h-full w-full overflow-visible", fill: "none" })
                 .children(
-                  split > 0 ? h.path.attrs({ d: `${pastLine}V${zero}H0Z`, fill: "var(--hero-fill)" }) : null,
-                  overdrawn ? h.path.attrs({ d: overdrawn, fill: "var(--red)" }) : null,
+                  split > 0 && scale.min <= 0 ? h.path.attrs({ d: `${pastLine}V${zero}H0Z`, fill: "var(--hero-fill)" }) : null,
+                  overdrawn ? h.path.attrs({ d: overdrawn, fill: "var(--red)", stroke: "var(--cream)", "stroke-width": "1", "vector-effect": "non-scaling-stroke" }) : null,
                   line(h, pastLine, { "stroke-width": "3", "stroke-linejoin": "round" }),
                   line(h, futureLine, { "stroke-width": "3.5", "stroke-linecap": "round", "stroke-dasharray": "0.1 7" }),
                 ),
@@ -116,13 +148,20 @@ export const BalanceChart = Html.component({
                   return h.span
                     .key(`name-${e.slot}`)
                     .attr("aria-hidden", "true")
-                    .class("absolute flex max-w-[120px] flex-col text-center text-[12px] leading-tight max-md:hidden", pointed && "opacity-0")
-                    .style({ ...anchor(e.slot, slots, 2), bottom: `calc(${pct(100 - y(Math.max(before, e.day.balance)))} + 10px)` })
+                    .class("absolute flex max-w-[120px] flex-col text-center text-[12px] leading-tight", pointed && "opacity-0")
+                    .style({ ...anchor(e.slot, slots, mobile ? 6 : 2), bottom: `calc(${pct(100 - y(Math.max(before, e.day.balance)))} + ${mobile ? 14 : 10}px)` })
                     .children(
                       h.span.class("truncate font-medium").children(e.items.length === 1 ? e.items[0]!.name : `${e.items.length} ${plural(e.items.length, "échéance")}`),
                       h.span.class("num whitespace-nowrap").children(formatMoney(totalOf(e.items), { sign: "always" })),
                     )
                 }),
+              lowest
+                ? h.span
+                    .attr("aria-hidden", "true")
+                    .class("num absolute whitespace-nowrap rounded-[4px] bg-hero px-1 text-[12px] leading-tight", pointed && "opacity-0")
+                    .style({ ...anchor(lowest.slot, slots, mobile ? 4 : 2), top: `calc(${pct(y(lowest.day.balance))} + 9px)` })
+                    .children(formatMoney(lowest.day.balance, { decimals: 0 }))
+                : null,
               todaySlot >= 0
                 ? h.span
                     .class("absolute h-[15px] w-[15px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-hero bg-cream outline-[2.5px] outline-cream outline-solid")
@@ -137,23 +176,23 @@ export const BalanceChart = Html.component({
                     h.span
                       .key(d.date)
                       .class("flex-1")
-                      .on("pointerenter", ({ pointerType }) => (pointerType === "touch" ? undefined : Message.Pointed({ day: slot })))
-                      .on("click", Message.Pointed({ day: m.day === slot ? null : slot })),
+                      .on("pointerenter", Message.Entered({ day: slot }))
+                      .on("click", Message.Clicked()),
                   ),
                 ),
             ),
           h.span,
           h.div
             .attr("aria-hidden", "true")
-            .class("num relative mt-3 h-7 text-[11px]")
+            .class("num relative h-7 text-[11px]", lowest && y(lowest.day.balance) > 88 ? "mt-6" : "mt-3")
             .children(
               dayLabels.map((slot) =>
                 h.span
                   .key(String(slot))
                   .class("absolute flex flex-col items-center gap-1 whitespace-nowrap", slot === todaySlot && "font-medium")
-                  .style(anchor(slot, slots, slot === todaySlot ? 3 : 1))
+                  .style(anchor(slot, slots, slot === todaySlot && !mobile ? 3 : 1))
                   .children(
-                    slot === todaySlot ? `aujourd'hui · ${parseDay(today).d}` : String(parseDay(days[slot]!.date).d),
+                    slot === todaySlot && !mobile ? `aujourd'hui · ${parseDay(today).d}` : String(parseDay(days[slot]!.date).d),
                     slot === todaySlot ? h.span.class("dash h-[6px] w-[18px]") : null,
                   ),
               ),

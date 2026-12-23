@@ -9,6 +9,8 @@
 @import "@fontsource/bricolage-grotesque/latin-800.css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* An installed app on a 6.1" iPhone or larger. A browser's own bars leave less, and get the compact layout. */
+@custom-variant tall (@media (min-height: 840px));
 /* A mouse or trackpad: touch screens (tablets included) have no hover to reveal anything. */
 @custom-variant hoverable (@media (hover: hover) and (pointer: fine));
 
@@ -255,6 +257,14 @@ body {
   transform: rotate(-11deg);
 }
 
+/* Amber alone is too pale on paper: it takes the icon's ink outline there, not on an indigo block. */
+[data-theme="light"] .dash {
+  box-shadow: 0 0 0 1.25px var(--ink);
+}
+[data-theme="light"] .hero .dash {
+  box-shadow: none;
+}
+
 /* Halftone in the text color: what has not happened yet. */
 @utility halftone {
   background-image: radial-gradient(circle, currentColor 1.35px, transparent 1.55px);
@@ -384,6 +394,34 @@ body {
   }
   .fab {
     view-transition-name: fab;
+  }
+}
+.fab {
+  transition:
+    translate 160ms var(--ease-crisp),
+    opacity 160ms var(--ease-crisp);
+}
+/* Out of the way while the page scrolls down, or while a swiped row shows its actions. */
+.fab[data-away]:not(:focus-visible),
+body:has([data-swiped]) .fab {
+  translate: 0 24px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A line under the phone's header once rows pass beneath it. */
+@supports (animation-timeline: scroll()) {
+  @media (max-width: 767px) {
+    .page-header:not(.hero) {
+      animation: header-line linear both;
+      animation-timeline: scroll();
+      animation-range: 0 12px;
+    }
+  }
+}
+@keyframes header-line {
+  to {
+    box-shadow: 0 1px 0 var(--border);
   }
 }
 @keyframes fade-out {

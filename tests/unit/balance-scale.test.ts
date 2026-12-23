@@ -13,6 +13,14 @@ test("the axis holds every balance between a few round amounts", () => {
   }
 })
 
+test("a balance that hardly moves sits in the middle, never over a negative axis", () => {
+  const { min, max } = balanceScale([500_000, 500_500])
+  const height = (500_000 - min) / (max - min)
+  expect(height).toBeGreaterThan(0.25)
+  expect(height).toBeLessThan(0.75)
+  expect(balanceScale([100, 200]).min).toBe(0)
+})
+
 test("an overdrawn month shows zero", () => {
   expect(balanceScale([-90_000, -1_000]).ticks).toContain(0)
   expect(balanceScale([-12_345, 98_000]).ticks).toContain(0)

@@ -191,7 +191,7 @@ export const WidgetBody = Html.component({
           headline(h, r.net, "solde net", r.net < 0),
           h.div.class("flex flex-wrap gap-x-4 gap-y-1 pb-3 text-[12px]").children(legend("bg-positive", "Revenus", r.income), legend("bg-control-off", "Dépenses", r.expenses)),
           (widget.months ?? 1) === 1
-            ? h.div.class("mt-auto flex flex-col gap-2").children(
+            ? h.div.class("flex flex-col gap-2").children(
                 [
                   { label: "Revenus", value: r.income, color: "var(--positive)" },
                   { label: "Dépenses", value: r.expenses, color: "var(--control-off)" },

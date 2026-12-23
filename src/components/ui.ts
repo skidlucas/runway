@@ -2,7 +2,7 @@ import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { RadioGroup, Tabs as KitTabs } from "effect/ui/kit"
 import { formatMoney } from "#domain/money"
-import { KeepFocusOnPage } from "./dom.ts"
+import { KeepFocusOnPage, SelectedTabInView } from "./dom.ts"
 import { Check, Search, Upload, X } from "./icons.ts"
 import type { IconNode } from "./icons.ts"
 
@@ -276,7 +276,7 @@ export const Tabs = <M, T extends string, R = never>(
     onEmit: { Selected: ({ value }) => options.onChange(value as T) },
     view: (tabs) =>
       tabs
-        .list(h.div.attr("aria-label", options.label).class("flex items-end gap-1 overflow-x-auto border-b border-line px-5", options.class))
+        .list(h.div.attr("aria-label", options.label).onMount(SelectedTabInView({})).class("flex items-end gap-1 overflow-x-auto border-b border-line px-5", options.class))
         .children(
           options.items.map((item) => {
             const active = item.value === options.value
@@ -373,9 +373,9 @@ export const Money = <M>(
     .children(formatMoney(value, { sign: options.sign ?? "auto", decimals: options.decimals ?? 2 }))
 
 /** Says "overspent" without its color: a stroke and a dot, readable at the size of the figures. */
-const OverspentMark = <M>(h: H<M>) =>
+const OverspentMark = <M>(h: H<M>, height = 10) =>
   h.svg
-    .attrs({ width: "4", height: "10", viewBox: "0 0 4 10", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "aria-hidden": "true" })
+    .attrs({ width: String(height * 0.4), height: String(height), viewBox: "0 0 4 10", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "aria-hidden": "true" })
     .children(h.path.attrs({ d: "M2 1v4.5M2 9h.01" }))
 
 export const AmountPill = <M>(h: H<M>, value: number, options: { readonly currency?: boolean; readonly class?: string } = {}) =>
@@ -385,7 +385,7 @@ export const AmountPill = <M>(h: H<M>, value: number, options: { readonly curren
       "num value-fade inline-block whitespace-nowrap rounded-[5px] px-2 py-0.5 text-[12px]",
       value > 0 && "bg-positive-soft text-positive",
       value < 0 && "inline-flex items-center gap-1 bg-red font-medium text-cream",
-      value === 0 && "text-muted shadow-[inset_0_0_0_1px_var(--border)]",
+      value === 0 && "text-muted shadow-[inset_0_0_0_1px_var(--border-control)]",
       options.class,
     )
     .children(value < 0 ? OverspentMark(h) : null, formatMoney(value, options.currency === undefined ? {} : { currency: options.currency }))
@@ -398,6 +398,15 @@ export const BigMoney = <M>(h: H<M>, value: number, className?: string) => {
     .class("display value-fade whitespace-nowrap leading-none", className)
     .children(euros, h.span.class("text-[0.58em] tracking-normal").children(`,${cents}`))
 }
+
+/** The headline amount of a `hero` block, whose indigo leaves no room for red text: overdrawn, it sits on red. */
+export const HeroMoney = <M>(h: H<M>, value: number, className?: string) =>
+  value < 0
+    ? h.span.class("inline-flex w-fit items-center gap-2 rounded-[10px] bg-red px-2.5 pb-1.5 pt-1").children(OverspentMark(h, 22), BigMoney(h, value, className))
+    : BigMoney(h, value, className)
+
+/** The dots of what has not happened yet, in front of a line. */
+export const NotYet = <M>(h: H<M>) => h.span.attr("aria-hidden", "true").class("halftone h-4 w-4 shrink-0 rounded-[3px] text-accent-fg")
 
 export type ChipTone = "neutral" | "accent" | "warning" | "positive" | "negative"
 

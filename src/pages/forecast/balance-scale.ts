@@ -8,9 +8,12 @@ export const balanceScale = (values: ReadonlyArray<number>) => {
   // A balance that hardly moves would otherwise fill the chart with its cents.
   const range = Math.max(high - low, Math.abs(high) * 0.1, 10_00)
   const magnitude = 10 ** Math.floor(Math.log10(range / 3))
+  // The room added to reach that height goes above and below, down to zero at most.
+  const added = low - (range - (high - low)) / 2
+  const from = low < 0 ? added : Math.max(0, added)
   const step = [1, 2, 2.5, 5, 10].map((n) => n * magnitude).find((n) => range / n <= 3.5) ?? magnitude * 10
-  const first = Math.floor(low / step)
-  const last = Math.max(Math.ceil(high / step), first + 2)
+  const first = Math.floor(from / step)
+  const last = Math.max(Math.ceil(Math.max(high, from + range) / step), first + 2)
   const ticks = Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step)
   return { min: first * step, max: last * step, ticks }
 }

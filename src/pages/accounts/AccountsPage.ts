@@ -6,7 +6,7 @@ import { CreateAccountDialog } from "#components/account-dialogs"
 import { AppContext } from "#components/app-context"
 import { ArrowDown, ArrowUp, ChevronRight, Plus } from "#components/icons"
 import { PageHeader } from "#components/shell"
-import { BigMoney, Button, cx, EmptyState, ErrorState, Icon, IconButton, Money, revealOnHover, SkeletonRows } from "#components/ui"
+import { BigMoney, Button, cx, EmptyState, ErrorState, Icon, IconButton, Money, revealOnHover, SkeletonRows, touchHitArea } from "#components/ui"
 import { fire, RefreshData, ReorderAccounts } from "#data/commands"
 import { GetAccounts } from "#data/queries"
 import type { AccountItem } from "#data/types"
@@ -20,6 +20,7 @@ const AccountsMessage = UiSchema.TaggedEnum({
   ClosedCreate: {},
   Created: { id: Schema.String },
   Reordered: { ids: Schema.Array(Schema.String) },
+  ToggledReordering: {},
   Retried: {},
 })
 type AccountsMessage = typeof AccountsMessage.Type
@@ -28,31 +29,34 @@ type AccountsMessage = typeof AccountsMessage.Type
 export const AccountsPage = Html.component({
   name: "AccountsPage",
   props: Schema.Struct({ creating: Schema.Boolean }),
-  model: Schema.Null,
+  /** On a phone, the arrows show only once asked for. */
+  model: Schema.Struct({ reordering: Schema.Boolean }),
   message: AccountsMessage,
   reads: { app: AppContext },
   queries: { accounts: { query: GetAccounts, args: () => ({}) } },
 }).make({
-  init: () => null,
+  init: () => ({ reordering: false }),
   update: {
     ClickedAdd: ($) => $.run(AppNavigation.Accounts.push({ search: { new: true } }).pipe(Command.asNoop)),
     ClosedCreate: ($) => $.run(AppNavigation.Accounts.push().pipe(Command.asNoop)),
     Created: ($, { id }) => $.run(AppNavigation.Register.push({ params: { accountId: id } }).pipe(Command.asNoop)),
     Reordered: ($, { ids }) => $.run(fire(ReorderAccounts.make({ ids }))),
+    ToggledReordering: ($) => $.evolve({ reordering: !$.model.reordering }),
     Retried: ($) => $.run(RefreshData.make({ kinds: ["accounts"] })),
   },
-  view: (h) => {
+  view: (h, m) => {
     const addButton = (variant: "primary" | "secondary") =>
       Button(h, { variant, ...(variant === "secondary" ? { icon: Plus } : {}) })
+        .attr("aria-label", "Ajouter un compte")
         .on("click", AccountsMessage.ClickedAdd())
-        .children("Ajouter un compte")
+        .children(h.span.children("Ajouter", h.span.class("max-[359px]:hidden").children(" un compte")))
     return h.div.class("contents").children(
-      PageHeader(h, { title: "Comptes", right: addButton("secondary") }),
+      PageHeader(h, { title: "Comptes", fromMore: true, right: addButton("secondary") }),
       AsyncResult.match(h.queries.accounts, {
         onInitial: () => SkeletonRows(h, { rows: 5, height: 46 }),
         onFailure: () => ErrorState(h, { onRetry: AccountsMessage.Retried(), class: "px-5 py-4" }),
         onSuccess: ({ value: list }) =>
-          list.length === 0 ? EmptyState(h, { title: "Aucun compte pour l'instant.", action: addButton("primary") }) : accountList(h, list),
+          list.length === 0 ? EmptyState(h, { title: "Aucun compte pour l'instant.", action: addButton("primary") }) : accountList(h, list, !h.reads.app.mobile || m.reordering),
       }),
       h.props.creating
         ? CreateAccountDialog(h, {
@@ -65,7 +69,7 @@ export const AccountsPage = Html.component({
   },
 })
 
-const accountList = (h: Html.H<AccountsMessage>, list: ReadonlyArray<AccountItem>) => {
+const accountList = (h: Html.H<AccountsMessage>, list: ReadonlyArray<AccountItem>, arrows: boolean) => {
   const sections: ReadonlyArray<readonly [string, ReadonlyArray<AccountItem>]> = [
     ["Budget", list.filter((a) => !a.offBudget && !a.closed)],
     ["Hors budget", list.filter((a) => a.offBudget && !a.closed)],
@@ -79,14 +83,19 @@ const accountList = (h: Html.H<AccountsMessage>, list: ReadonlyArray<AccountItem
     items.splice(index + delta, 0, account!)
     return AccountsMessage.Reordered({ ids: next.flat().map((a) => a.id) })
   }
-  return h.div.class("flex flex-col").children(
+  return h.div.class("flex max-w-[960px] flex-col").children(
     h.div
       .class("flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-4")
       .children(h.span.class("text-muted").children("Total des comptes ouverts"), BigMoney(h, total, "text-[32px] max-md:text-[40px]")),
     h.a
       .attr("href", AppRoute.Register.href({ params: { accountId: "all" } }))
-      .class("flex items-center justify-between border-y border-line py-3 pl-5 pr-[4.5rem] hover:bg-hover max-md:pr-[calc(4.25rem+22px)]")
+      .class("flex items-center justify-between border-y border-line py-3 pl-5 pr-[4.5rem] hover:bg-hover max-md:min-h-[48px] max-md:pr-5")
       .children(h.span("Toutes les opérations"), Icon(h, ChevronRight, { size: 14, class: "text-faint" })),
+    h.button
+      .attr("type", "button")
+      .class("mr-5 mt-3 self-end text-[13px] text-accent-fg md:hidden", touchHitArea)
+      .on("click", AccountsMessage.ToggledReordering())
+      .children(arrows ? "Terminé" : "Réordonner"),
     sections.map(([title, items], si) =>
       items.length === 0
         ? null
@@ -100,11 +109,11 @@ const accountList = (h: Html.H<AccountsMessage>, list: ReadonlyArray<AccountItem
                 h.div
                   .key(a.id)
                   .attr("data-testid", "account-row")
-                  .class("group flex items-center border-b border-line-subtle pr-3 hover:bg-hover")
+                  .class("group flex items-center border-b border-line-subtle hover:bg-hover md:pr-3", arrows && "max-md:pr-3")
                   .children(
                     h.a
                       .attr("href", AppRoute.Register.href({ params: { accountId: a.id } }))
-                      .class("flex h-[46px] min-w-0 flex-1 items-center gap-3 pl-5 pr-2 max-md:h-[58px]")
+                      .class("flex h-[46px] min-w-0 flex-1 items-center gap-3 pl-5 pr-2 max-md:h-[58px] max-md:pr-5")
                       .children(
                         h.span.class("flex min-w-0 flex-1 flex-col").children(
                           h.span.class(cx("truncate font-medium", a.closed && "text-faint")).children(a.name),
@@ -117,7 +126,7 @@ const accountList = (h: Html.H<AccountsMessage>, list: ReadonlyArray<AccountItem
                         Money(h, a.balance, { class: cx("text-[13px]", a.balance < 0 && "text-negative") }),
                         Icon(h, ChevronRight, { size: 14, class: "text-faint" }),
                       ),
-                    h.span.class(cx("flex items-center gap-1 max-md:gap-[22px]", revealOnHover)).children(
+                    h.span.class(cx("flex items-center gap-1 max-md:gap-[22px]", revealOnHover, !arrows && "hidden")).children(
                       IconButton(h, { label: "Monter", icon: ArrowUp, size: "sm", disabled: i === 0 }).on("click", moved(si, i, -1)),
                       IconButton(h, { label: "Descendre", icon: ArrowDown, size: "sm", disabled: i === items.length - 1 }).on("click", moved(si, i, 1)),
                     ),

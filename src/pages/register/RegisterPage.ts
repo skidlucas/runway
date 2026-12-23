@@ -35,7 +35,7 @@ import { formatMonthLong } from "#domain/dates"
 import { parseAmount } from "#domain/money"
 import { count } from "#domain/text"
 import { AppNavigation } from "#navigation"
-import { accountSummary, accountSwitcher, mobileAccountSummary } from "./account-summary.ts"
+import { accountSummary, accountSwitcher, furtherSchedules, mobileAccountSummary } from "./account-summary.ts"
 import { CONFIDENT, ruleCandidate } from "./actions.ts"
 import { interleave, isFiltered, scheduledFilterOf, txFilterOf } from "./filter.ts"
 import { ActiveCell, RegisterDialog, RegisterMessage, SearchField, Suggestion, Swipe } from "./messages.ts"
@@ -464,7 +464,10 @@ export const RegisterPage = Html.component({
                 action: Button(h, { variant: "primary" }).on("click", RegisterMessage.AddedTransaction()).children("Ajouter"),
               })
           : mobile
-            ? mobileList(h, { lines, swipe: m.swipe, ctx })
+            ? h.div.class("contents").children(
+                account && !filtered && !m.text.trim() ? furtherSchedules(h, account, forecast) : null,
+                mobileList(h, { lines, swipe: m.swipe, ctx }),
+              )
             : transactionTable(h, {
                 lines,
                 rows,

@@ -3,7 +3,7 @@ import { VirtualList } from "effect/ui/kit"
 import { MoreHorizontal } from "#components/icons"
 import { ContextMenu, Menu } from "#components/overlays"
 import { categoryLabel, ClearedMark, needsCategory } from "#components/transactions"
-import { cx, IconButton, Money } from "#components/ui"
+import { cx, IconButton, Money, NotYet } from "#components/ui"
 import type { ScheduledRow, TxRow } from "#data/types"
 import { formatDayShort } from "#domain/dates"
 import { rowActions, scheduledActions } from "./actions.ts"
@@ -27,13 +27,14 @@ export const swipeWidth = (tx: TxRow) => swipeActions(tx).length * ACTION_WIDTH
 
 const scheduledLine = (h: H, row: ScheduledRow, ctx: RowContext) =>
   h.div.attr("data-testid", "scheduled-row").class("flex items-center gap-3 border-b border-line-subtle px-5 py-3 text-muted").children(
+    NotYet(h),
     h.div.class("flex min-w-0 flex-1 flex-col gap-0.5").children(
-      h.span.class("truncate font-medium italic").attr("title", row.name).children(row.name),
+      h.span.class("truncate font-medium").attr("title", row.name).children(row.name),
       h.span
         .class("truncate text-[12px] text-faint")
         .children(h.span.class(row.overdue && "text-warning").children(scheduledDate(row)), ` · Échéance · ${scheduledCategory(row, ctx)}`),
     ),
-    Money(h, row.amount, { sign: "always", class: "text-[14px] italic" }),
+    Money(h, row.amount, { sign: "always", class: "text-[14px]" }),
     row.next
       ? Menu(h, {
           id: `menu:${lineKey({ kind: "scheduled", row })}`,
@@ -53,7 +54,7 @@ export const mobileList = (h: H, options: { readonly lines: ReadonlyArray<Line>;
   const transactionLine = (tx: TxRow) => {
     const offset = swipe?.id === tx.id ? swipe.offset : 0
     const future = tx.date > ctx.today
-    return h.div.class("relative overflow-hidden border-b border-line-subtle").children(
+    return h.div.class("relative overflow-hidden border-b border-line-subtle").attrs(offset === 0 ? {} : { "data-swiped": "" }).children(
       // Hidden under the row until it is swiped open: out of reach for Tab and screen readers until then.
       // One pixel short of the row on each side: rows sit at fractional offsets, and an edge the row
       // only half covers would show as a coloured line under every row.

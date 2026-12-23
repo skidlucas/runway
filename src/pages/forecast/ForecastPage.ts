@@ -7,7 +7,7 @@ import { AppContext } from "#components/app-context"
 import { MonthStepper } from "#components/dates"
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
-import { BigMoney, buttonClass, Chip, EmptyState, ErrorState, Money, SectionTitle, SkeletonRows, Tabs, touchHitArea } from "#components/ui"
+import { buttonClass, Chip, EmptyState, ErrorState, HeroMoney, Money, NotYet, SectionTitle, SkeletonRows, Tabs, touchHitArea } from "#components/ui"
 import { RefreshData } from "#data/commands"
 import { defaultForecastAccount, forecastScope } from "#data/forecast"
 import { GetAccounts, GetForecast } from "#data/queries"
@@ -15,7 +15,6 @@ import type { Forecast } from "#data/types"
 import { addMonths, firstDay, formatDayShort, isMonth, monthOf } from "#domain/dates"
 import { MAX_FORECAST_MONTHS, type UpcomingTag } from "#domain/forecast"
 import { formatMoney } from "#domain/money"
-import { count } from "#domain/text"
 import { AppNavigation } from "#navigation"
 import { AppRoute } from "#routes"
 import { BalanceChart } from "./balance-chart.ts"
@@ -111,12 +110,14 @@ export const ForecastPage = Html.component({
             })
           : h.div.class("contents").children(
               hero(h, f),
-              SectionTitle(
-                h,
-                f.isFuture ? "Échéances du mois" : "Échéances à venir",
-                h.a.attr("href", AppRoute.Schedules.href()).class("font-medium text-accent-fg", touchHitArea).children("Tout gérer"),
+              h.div.class("max-w-[960px]").children(
+                SectionTitle(
+                  h,
+                  f.isFuture ? "Échéances du mois" : "Échéances à venir",
+                  h.a.attr("href", AppRoute.Schedules.href()).class("font-medium text-accent-fg", touchHitArea).children("Tout gérer"),
+                ),
+                mobile ? upcomingList(h, f) : upcomingTable(h, f),
               ),
-              mobile ? upcomingList(h, f) : upcomingTable(h, f),
               h.p
                 .class("px-5 pb-8 pt-4 text-[12px] text-faint")
                 .children(
@@ -128,65 +129,50 @@ export const ForecastPage = Html.component({
   },
 })
 
-const projectionHint = (f: Forecast) => {
-  const parts: Array<string> = []
-  if (f.scheduledUpcoming) parts.push(`${formatMoney(f.scheduledUpcoming)} d'échéances`)
-  if (f.upcomingIncome) parts.push(`${formatMoney(f.upcomingIncome)} de revenus attendus`)
-  if (f.bookedUpcoming) parts.push(`${formatMoney(f.bookedUpcoming)} déjà saisis à venir`)
-  return parts.length ? parts.join(" · ") : "aucune échéance"
-}
-
 const tagView = <M>(h: Html.H<M>, tag: UpcomingTag) =>
   tag === "income" ? Chip(h, "positive").children("Revenu") : tag === "booked" ? Chip(h).children("Déjà saisie") : Chip(h).children("Échéance")
 
-const figure = <M>(h: Html.H<M>, options: { readonly id: string; readonly label: string; readonly value: number; readonly hint?: string }) =>
+const figure = <M>(h: Html.H<M>, id: string, label: string, value: number) =>
   h.div
-    .attrs({ role: "group", "aria-labelledby": `kpi-${options.id}` })
-    .class("flex min-w-0 flex-col")
+    .attrs({ role: "group", "aria-labelledby": `kpi-${id}` })
+    .class("flex flex-col")
     .children(
-      h.span.attr("id", `kpi-${options.id}`).class("text-[13px] font-medium").children(options.label),
-      h.span.class("display whitespace-nowrap text-[25px] leading-tight max-md:text-[23px]").children(formatMoney(options.value)),
-      options.hint ? h.span.class("text-[12px] max-md:hidden").children(options.hint) : null,
+      h.span.attr("id", `kpi-${id}`).class("text-[13px] font-medium").children(label),
+      h.span.class("display whitespace-nowrap text-[25px] leading-tight max-md:text-[20px]").children(formatMoney(value)),
     )
 
 /** The poster of the month: where the balance ends, where it stands and how it gets there. */
-const hero = <M>(h: Html.H<M>, f: Forecast) =>
-  h.section
+const hero = <M>(h: Html.H<M>, f: Forecast) => {
+  const sum = (sign: 1 | -1) => Math.abs(f.upcoming.reduce((total, u) => (u.amount * sign > 0 ? total + u.amount : total), 0))
+  const overdrawn = f.days.find((d) => d.kind === "future" && d.balance < 0)
+  return h.section
     .attr("aria-label", "Solde du mois")
-    .class("hero overflow-hidden px-5 pb-4 pt-4 md:mx-5 md:mt-5 md:rounded-[18px] md:px-7 md:pt-6")
+    .class("hero overflow-hidden px-5 pb-3 pt-4 md:mx-5 md:mt-5 md:rounded-[18px] md:px-7 md:pb-4 md:pt-6")
     .children(
-      h.div.class("flex flex-wrap items-start gap-x-11 gap-y-4").children(
+      h.div.class("flex flex-wrap items-start gap-x-11 gap-y-3").children(
         h.div
           .attrs({ role: "group", "aria-labelledby": "kpi-forecast-end" })
           .class("flex flex-col max-md:w-full")
           .children(
             h.span
               .attr("id", "kpi-forecast-end")
-              .class("text-[13px] font-medium")
+              .class("mb-1.5 text-[13px] font-medium")
               .children(`Solde projeté au ${formatDayShort(f.days[f.days.length - 1]?.date ?? f.today)}`),
-            h.span.class("mt-1.5 flex items-end").children(
-              BigMoney(h, f.projectedEndBalance, "text-[clamp(38px,13.5vw,54px)] md:text-[62px]"),
-              h.span.attr("aria-hidden", "true").class("dash mb-[7px] ml-2.5 h-3 w-8 md:mb-[9px] md:h-[14px] md:w-10"),
-            ),
-            h.span.class("mt-1.5 text-[12px] max-md:hidden").children(projectionHint(f)),
+            HeroMoney(h, f.projectedEndBalance, "text-[clamp(38px,13.5vw,54px)] md:text-[62px]"),
+            overdrawn && f.balanceToday >= 0
+              ? h.span.class("mt-1.5 text-[14px] font-semibold").children(`À découvert dès le ${formatDayShort(overdrawn.date)}`)
+              : null,
           ),
-        h.div.class("grid grid-cols-2 gap-x-9 max-md:w-full md:ml-auto").children(
-          figure(h, {
-            id: "forecast-today",
-            label: f.isFuture ? `Solde projeté au ${formatDayShort(firstDay(f.month))}` : "Solde aujourd'hui",
-            value: f.balanceToday,
-          }),
-          figure(h, {
-            id: "forecast-scheduled",
-            label: f.isFuture ? "Échéances du mois" : "Échéances à venir",
-            value: f.scheduledUpcoming,
-            hint: f.isFuture ? `sur ${count(f.daysLeft, "jour")}` : `d'ici ${count(f.daysLeft, "jour")}`,
-          }),
+        // Today's balance, less what is to pay, plus what is to receive, makes the amount above.
+        h.div.class("flex flex-wrap justify-between gap-x-5 gap-y-2 max-md:w-full md:ml-auto md:gap-x-9").children(
+          figure(h, "forecast-today", f.isFuture ? `Au ${formatDayShort(firstDay(f.month))}` : "Aujourd'hui", f.balanceToday),
+          figure(h, "forecast-out", "À payer", sum(-1)),
+          figure(h, "forecast-in", "À recevoir", sum(1)),
         ),
       ),
-      h.div.class("mb-8 mt-7 flex items-center justify-between gap-4 text-[12px] md:mb-11").children(
+      h.div.class("mb-11 mt-7 flex items-center justify-between gap-4 text-[12px] max-md:mb-10 max-md:mt-0").children(
         h.h2.class("text-[13px] font-medium max-md:sr-only").children("Solde projeté jour par jour"),
-        h.span.attr("aria-hidden", "true").class("flex gap-4").children(
+        h.span.attr("aria-hidden", "true").class("flex gap-4 max-md:hidden").children(
           f.isFuture ? null : legend(h, h.span.class("h-[3px] w-4 rounded-full bg-cream"), "Réel"),
           legend(
             h,
@@ -202,6 +188,7 @@ const hero = <M>(h: Html.H<M>, f: Forecast) =>
       ),
       BalanceChart(h, { key: `balance:${f.accountId ?? "all"}:${f.month}`, props: { forecast: f } }),
     )
+}
 
 const legend = <M>(h: Html.H<M>, mark: View.Input<M>, label: string) => h.span.class("flex items-center gap-1.5").children(mark, label)
 
@@ -219,11 +206,11 @@ const upcomingTable = <M>(h: Html.H<M>, f: Forecast) =>
             .key(`${u.scheduleId ?? "tx"}-${u.date}-${i}`)
             .class("grid h-9 grid-cols-[28px_80px_minmax(0,1fr)_160px_120px] items-center border-t border-line-subtle px-5")
             .children(
-              notYet(h),
+              NotYet(h),
               h.span.class("num text-[12px]", u.overdue ? "text-warning" : "text-muted").children(u.overdue ? "en retard" : formatDayShort(u.date)),
               h.span.class("truncate font-medium").attr("title", u.name).children(u.name),
               h.span.children(tagView(h, u.tag)),
-              Money(h, u.amount, { class: "text-right text-[12px]", colored: true }),
+              Money(h, u.amount, { class: "text-right text-[12px]", colored: true, sign: "always" }),
             ),
         ),
       )
@@ -236,7 +223,7 @@ const upcomingList = <M>(h: Html.H<M>, f: Forecast) =>
         .key(String(i))
         .class("flex min-h-[58px] items-center gap-3.5 border-b border-line-subtle py-2")
         .children(
-          notYet(h),
+          NotYet(h),
           h.span
             .class("flex min-w-0 flex-1 flex-col")
             .children(
@@ -245,9 +232,7 @@ const upcomingList = <M>(h: Html.H<M>, f: Forecast) =>
                 .class("text-[13px]", u.overdue ? "text-warning" : "text-muted")
                 .children(u.overdue ? "en retard" : u.date === f.today ? "aujourd'hui" : formatDayShort(u.date)),
             ),
-          Money(h, u.amount, { class: "text-[14px]", colored: true }),
+          Money(h, u.amount, { class: "text-[14px]", colored: true, sign: "always" }),
         ),
     ),
   )
-
-const notYet = <M>(h: Html.H<M>) => h.span.attr("aria-hidden", "true").class("halftone h-4 w-4 shrink-0 rounded-[3px] text-accent-fg")

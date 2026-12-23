@@ -75,7 +75,7 @@ test("enters an expense from the keypad", async ({ page }) => {
   await pickInCommand(page, sheet.getByRole("button", { name: "Choisir" }).first(), "Fleuriste", "Créer « Fleuriste »")
   await expect(sheet.getByRole("button", { name: "Depuis une photo" })).toHaveCount(0)
   await sheet.getByLabel("Note").fill("Pivoines")
-  await sheet.getByRole("button", { name: "OK", exact: true }).click()
+  await sheet.getByRole("button", { name: "Ajouter", exact: true }).click()
   await waitForToast(page, "Opération ajoutée")
   await expect(sheet).toHaveCount(0)
 
@@ -86,6 +86,28 @@ test("enters an expense from the keypad", async ({ page }) => {
   await page.getByLabel("Rechercher une opération").fill("Pivoines")
   await expect(page.getByRole("main").getByRole("button", { name: /^Fleuriste/ })).toBeVisible()
   await expect(page.getByRole("main").getByText("−12,40 €", { exact: true })).toBeVisible()
+})
+
+test("the + button adds what the page shows: to the open account, or a schedule", async ({ page }) => {
+  await open(page, "/accounts")
+  const other = page.getByRole("region", { name: "Budget", exact: true }).getByTestId("account-row").nth(1).getByRole("link")
+  const name = (await other.locator("span").nth(1).innerText()).trim()
+  await other.click()
+  await expect(page.getByRole("button", { name: `Changer de compte : ${name}` })).toBeVisible()
+  await page.getByRole("button", { name: "Nouvelle opération" }).click()
+  const sheet = page.getByRole("dialog", { name: "Nouvelle opération" })
+  await expect(sheet.getByRole("combobox")).toContainText(name)
+
+  // In a browser's shorter page, the keypad stays whole and the button above it takes over.
+  await page.setViewportSize({ width: 390, height: 620 })
+  await expect(sheet.getByRole("button", { name: "Effacer" })).toBeInViewport({ ratio: 1 })
+  await expect(sheet.getByRole("button", { name: "OK", exact: true })).toBeVisible()
+  await expect(sheet.getByRole("button", { name: "Ajouter", exact: true })).toBeHidden()
+  await sheet.getByRole("button", { name: "Annuler" }).click()
+
+  await open(page, "/schedules")
+  await page.getByRole("button", { name: "Ajouter une échéance" }).click()
+  await expect(page.getByRole("dialog", { name: "Nouvelle échéance" })).toBeVisible()
 })
 
 test("the account header keeps the balance and the cleared balance in view while the operations scroll", async ({ page }) => {
@@ -183,7 +205,7 @@ test("toasts wait for an open dialog to close instead of covering its buttons", 
   const sheet = page.getByRole("dialog", { name: "Nouvelle opération" })
   for (const key of ["0", ",", "0", "3"]) await sheet.getByRole("button", { name: key, exact: true }).click()
   await sheet.getByLabel("Note").fill("Toast sous la fenêtre")
-  await sheet.getByRole("button", { name: "OK", exact: true }).click()
+  await sheet.getByRole("button", { name: "Ajouter", exact: true }).click()
   await waitForToast(page, "Opération ajoutée")
   // The next entry starts from the "+" button: the toast leaves it uncovered.
   const fab = page.getByRole("button", { name: "Nouvelle opération" })

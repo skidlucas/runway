@@ -1,11 +1,13 @@
 import { Html } from "effect/ui/html"
-import { ChevronDown } from "#components/icons"
+import { ChevronDown, ChevronRight } from "#components/icons"
 import { type Overlay, Popover } from "#components/overlays"
-import { BigMoney, Icon, Kpi, Money, touchHitArea } from "#components/ui"
+import { HeroMoney, Icon, Kpi, NotYet, Money, touchHitArea } from "#components/ui"
 import type { AccountItem, Out } from "#data/types"
-import { formatDayShort } from "#domain/dates"
+import { addDays, formatDayShort } from "#domain/dates"
 import { formatMoney } from "#domain/money"
+import { count } from "#domain/text"
 import { AppRoute } from "#routes"
+import { DAYS_AHEAD } from "./filter.ts"
 
 type Forecast = Out<"GetForecast">
 
@@ -53,7 +55,7 @@ export const mobileAccountSummary = <M>(h: Html.H<M>, account: AccountItem, fore
   return h.div.class("flex items-end justify-between gap-3 pb-1.5").children(
     h.span.class("flex min-w-0 flex-col gap-0.5").children(
       h.span.class("text-[12px]").children("Aujourd'hui"),
-      BigMoney(h, account.balanceToday, "text-[clamp(28px,9vw,36px)]"),
+      HeroMoney(h, account.balanceToday, "text-[clamp(28px,9vw,36px)]"),
     ),
     h.span.class("flex shrink-0 flex-col items-end text-[12px] leading-[1.6]").children(
       h.span.class("whitespace-nowrap").children("Pointé ", Money(h, account.clearedBalance)),
@@ -65,6 +67,24 @@ export const mobileAccountSummary = <M>(h: Html.H<M>, account: AccountItem, fore
         : null,
     ),
   )
+}
+
+/** Under a phone's search field: the schedules of the month that are too far ahead to show among the operations. */
+export const furtherSchedules = <M>(h: Html.H<M>, account: AccountItem, forecast: Forecast | undefined) => {
+  if (forecast?.accountId !== account.id) return null
+  const shown = addDays(forecast.today, DAYS_AHEAD)
+  const further = forecast.upcoming.filter((u) => u.source === "schedule" && u.date > shown)
+  if (further.length === 0) return null
+  const end = forecast.days.at(-1)?.date ?? forecast.today
+  return h.a
+    .attr("href", AppRoute.Forecast.href({ search: { account: account.id } }))
+    .class("flex min-h-[44px] items-center gap-3 border-b border-line-subtle px-5 text-[13px] text-muted active:bg-hover")
+    .children(
+      NotYet(h),
+      h.span.class("min-w-0 flex-1 truncate").children(`+${count(further.length, "échéance")} d'ici le ${formatDayShort(end)}`),
+      Money(h, further.reduce((sum, u) => sum + u.amount, 0), { sign: "always", class: "text-[14px]" }),
+      Icon(h, ChevronRight, { size: 14, class: "-mr-1 text-faint" }),
+    )
 }
 
 /** The name of the account in the phone header, which opens the others. */
@@ -83,7 +103,7 @@ export const accountSwitcher = <M>(
     h.a
       .key(href)
       .attrs({ href, ...(active ? { "aria-current": "page" } : {}) })
-      .class("flex min-h-11 items-center gap-2 rounded-[7px] px-3 active:bg-hover", active && "font-semibold")
+      .class("flex min-h-[44px] items-center gap-2 rounded-[7px] px-3 active:bg-hover", active && "font-semibold")
       .children(
         h.span.class("truncate").children(label),
         active ? h.span.attr("aria-hidden", "true").class("dash h-[6px] w-[15px]") : null,
@@ -104,7 +124,7 @@ export const accountSwitcher = <M>(
     class: "max-h-[70dvh] w-[calc(100vw-40px)] max-w-[360px] overflow-y-auto p-1.5 text-[15px]",
     trigger: h.button
       .attrs({ type: "button", "aria-label": `Changer de compte : ${name}` })
-      .class("-ml-1 flex min-h-11 min-w-0 items-center gap-1.5 rounded-[7px] px-1")
+      .class("-ml-1 flex min-h-[44px] min-w-0 max-w-[calc(100%+4px)] items-center gap-1.5 rounded-[7px] px-1")
       .children(h.span.class("truncate").children(name), Icon(h, ChevronDown, { size: 18, class: "shrink-0" })),
     children: h.nav.attr("aria-label", "Comptes").class("flex flex-col").children(
       section("Comptes", open.filter((a) => !a.offBudget)),

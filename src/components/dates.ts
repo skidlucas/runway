@@ -29,7 +29,7 @@ const inRange = (day: Day, min?: Day, max?: Day) => (!min || day >= min) && (!ma
 // --- Month stepper -------------------------------------------------------------------
 
 /** On a phone the month is the title, with both steps side by side at the end of the row. */
-const STEP = "max-md:h-11 max-md:w-11 max-md:text-fg max-md:last:-mr-3 max-md:[&>svg]:size-5"
+const STEP = "max-md:h-[44px] max-md:w-[44px] max-md:text-fg max-md:last:-mr-3 max-md:[&>svg]:size-5"
 
 export const MonthStepper = <M>(
   h: H<M>,
