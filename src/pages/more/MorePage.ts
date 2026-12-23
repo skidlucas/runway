@@ -1,14 +1,15 @@
 import type { Html } from "effect/ui/html"
-import { CalendarClock, ChevronRight, Database, Gem, LayoutDashboard, ListChecks, Settings, Tags, Users } from "#components/icons"
+import { ChartColumn, ChevronRight, Database, Gem, Landmark, LayoutDashboard, ListChecks, Settings, Tags, Users } from "#components/icons"
 import { PageHeader } from "#components/shell"
 import { ThemeControl } from "#components/theme-control"
 import { cx, Icon } from "#components/ui"
 import { AppRoute } from "#routes"
 
 const LINKS = [
+  { href: AppRoute.Accounts.href(), label: "Tous les comptes", icon: Landmark },
+  { href: AppRoute.Insights.href(), label: "Insights", icon: ChartColumn },
   { href: AppRoute.Dashboard.href({ search: {} }), label: "Tableau de bord", icon: LayoutDashboard },
   { href: AppRoute.Wealth.href({ search: {} }), label: "Patrimoine", icon: Gem },
-  { href: AppRoute.Schedules.href(), label: "Échéances", icon: CalendarClock },
   { href: AppRoute.SettingsCategories.href(), label: "Catégories", icon: Tags },
   { href: AppRoute.SettingsRules.href(), label: "Règles", icon: ListChecks },
   { href: AppRoute.SettingsPayees.href(), label: "Bénéficiaires", icon: Users },

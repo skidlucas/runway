@@ -1,5 +1,7 @@
 import { Html } from "effect/ui/html"
-import { cx, Kpi, Money } from "#components/ui"
+import { ChevronDown } from "#components/icons"
+import { type Overlay, Popover } from "#components/overlays"
+import { BigMoney, Icon, Kpi, Money, touchHitArea } from "#components/ui"
 import type { AccountItem, Out } from "#data/types"
 import { formatDayShort } from "#domain/dates"
 import { formatMoney } from "#domain/money"
@@ -11,8 +13,8 @@ type Forecast = Out<"GetForecast">
 export const accountSummary = <M>(h: Html.H<M>, account: AccountItem, forecast: Forecast | undefined) => {
   const f = forecast?.accountId === account.id ? forecast : undefined
   const uncleared = account.balanceToday - account.clearedBalance
-  return h.div.class("border-b border-line").children(
-    h.div.class("grid grid-cols-3 gap-4 px-5 py-4").children(
+  return h.div.class("contents").children(
+    h.div.class("flex flex-wrap gap-x-12 gap-y-4 px-5 pb-4 pt-5").children(
       Kpi(h, {
         id: "today",
         label: "Aujourd'hui",
@@ -45,16 +47,71 @@ export const accountSummary = <M>(h: Html.H<M>, account: AccountItem, forecast: 
   )
 }
 
-/** The balances of the mobile header, which stays on screen while the operations scroll. */
+/** The balances of the phone header, which stays on screen while the operations scroll. */
 export const mobileAccountSummary = <M>(h: Html.H<M>, account: AccountItem, forecast: Forecast | undefined) => {
   const f = forecast?.accountId === account.id ? forecast : undefined
-  return h.div.class("flex min-w-0 flex-1 flex-col").children(
-    h.span.class("flex items-baseline gap-2").children(
-      Money(h, account.balanceToday, { class: cx("text-[20px] font-medium tracking-[-0.02em]", account.balanceToday < 0 && "text-negative") }),
-      h.span.class("truncate text-[12px] text-muted").children("Pointé ", Money(h, account.clearedBalance)),
+  return h.div.class("flex items-end justify-between gap-3 pb-1.5").children(
+    h.span.class("flex min-w-0 flex-col gap-0.5").children(
+      h.span.class("text-[12px]").children("Aujourd'hui"),
+      BigMoney(h, account.balanceToday, "text-[clamp(28px,9vw,36px)]"),
     ),
-    h.span
-      .class("truncate text-[12px] text-faint")
-      .children(`Aujourd'hui${f ? ` · ${formatMoney(f.projectedEndBalance)} prévus en fin de mois` : ""}`),
+    h.span.class("flex shrink-0 flex-col items-end text-[12px] leading-[1.6]").children(
+      h.span.class("whitespace-nowrap").children("Pointé ", Money(h, account.clearedBalance)),
+      f
+        ? h.a
+            .attr("href", AppRoute.Forecast.href({ search: { account: account.id } }))
+            .class("relative whitespace-nowrap underline decoration-line underline-offset-4", touchHitArea)
+            .children("Fin de mois ", Money(h, f.projectedEndBalance))
+        : null,
+    ),
   )
+}
+
+/** The name of the account in the phone header, which opens the others. */
+export const accountSwitcher = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly current: string
+    readonly accounts: ReadonlyArray<AccountItem>
+    readonly overlay: Overlay
+    readonly onOverlay: (overlay: Overlay) => M
+  },
+) => {
+  const open = options.accounts.filter((a) => !a.closed)
+  const name = options.current === "all" ? "Toutes les opérations" : (options.accounts.find((a) => a.id === options.current)?.name ?? "Compte")
+  const item = (label: string, href: string, active: boolean, balance?: number) =>
+    h.a
+      .key(href)
+      .attrs({ href, ...(active ? { "aria-current": "page" } : {}) })
+      .class("flex min-h-11 items-center gap-2 rounded-[7px] px-3 active:bg-hover", active && "font-semibold")
+      .children(
+        h.span.class("truncate").children(label),
+        active ? h.span.attr("aria-hidden", "true").class("dash h-[6px] w-[15px]") : null,
+        balance === undefined ? null : Money(h, balance, { class: "ml-auto pl-3 text-[13px]" }),
+      )
+  const section = (title: string, list: ReadonlyArray<AccountItem>) =>
+    list.length === 0
+      ? null
+      : h.div.key(title).class("flex flex-col").children(
+          h.span.class("px-3 pb-1 pt-2 text-[12px] text-muted").children(title),
+          list.map((a) => item(a.name, AppRoute.Register.href({ params: { accountId: a.id } }), a.id === options.current, a.balanceToday)),
+        )
+  return Popover(h, {
+    id: "accounts",
+    overlay: options.overlay,
+    onOverlay: options.onOverlay,
+    align: "start",
+    class: "max-h-[70dvh] w-[calc(100vw-40px)] max-w-[360px] overflow-y-auto p-1.5 text-[15px]",
+    trigger: h.button
+      .attrs({ type: "button", "aria-label": `Changer de compte : ${name}` })
+      .class("-ml-1 flex min-h-11 min-w-0 items-center gap-1.5 rounded-[7px] px-1")
+      .children(h.span.class("truncate").children(name), Icon(h, ChevronDown, { size: 18, class: "shrink-0" })),
+    children: h.nav.attr("aria-label", "Comptes").class("flex flex-col").children(
+      section("Comptes", open.filter((a) => !a.offBudget)),
+      section("Hors budget", open.filter((a) => a.offBudget)),
+      h.span.class("my-1.5 h-px bg-line"),
+      item("Toutes les opérations", AppRoute.Register.href({ params: { accountId: "all" } }), options.current === "all"),
+      item("Gérer les comptes", AppRoute.Accounts.href(), false),
+    ),
+  })
 }

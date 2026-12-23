@@ -65,7 +65,7 @@ export const mobileList = (h: H, options: { readonly lines: ReadonlyArray<Line>;
             h.button
               .key(a.label)
               .attr("type", "button")
-              .class("w-24 text-[13px] font-medium text-white", a.tone === "danger" ? "bg-negative-solid" : "bg-accent-solid")
+              .class("w-24 text-[13px] font-medium text-cream", a.tone === "danger" ? "bg-negative-solid" : "bg-accent-solid")
               .on("click", a.msg)
               .children(a.label),
           ),

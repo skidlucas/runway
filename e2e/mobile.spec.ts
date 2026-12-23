@@ -5,8 +5,8 @@ import { amountIn, cents, open, pickInCommand, visible, waitForToast } from "./h
 const tabs = [
   { name: "Accueil", url: /\/forecast/ },
   { name: "Budget", url: /\/budget/ },
-  { name: "Comptes", url: /\/accounts/ },
-  { name: "Insights", url: /\/insights/ },
+  { name: "Compte", url: /\/accounts\/[^/?]+$/ },
+  { name: "Échéances", url: /\/schedules/ },
   { name: "Plus", url: /\/more/ },
 ]
 
@@ -22,6 +22,18 @@ test("the tab bar reaches every section without horizontal scroll", async ({ pag
   await page.getByRole("link", { name: /Patrimoine/ }).click()
   await expect(page).toHaveURL(/\/wealth/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test("the account header switches to the other accounts", async ({ page }) => {
+  await open(page, "/accounts")
+  await page.getByRole("main").getByRole("link", { name: /^Compte courant/ }).click()
+  await page.getByRole("button", { name: "Changer de compte : Compte courant" }).click()
+  await page.getByRole("navigation", { name: "Comptes" }).getByRole("link", { name: "Toutes les opérations" }).click()
+  await expect(page).toHaveURL(/\/accounts\/all/)
+  await expect(page.getByRole("navigation", { name: "Comptes" })).toHaveCount(0)
+  await page.getByRole("button", { name: "Changer de compte : Toutes les opérations" }).click()
+  await page.getByRole("navigation", { name: "Comptes" }).getByRole("link", { name: "Gérer les comptes" }).click()
+  await expect(page).toHaveURL(/\/accounts$/)
 })
 
 test("the budget shows one to-budget chip and category rows", async ({ page }) => {
@@ -67,8 +79,9 @@ test("enters an expense from the keypad", async ({ page }) => {
   await waitForToast(page, "Opération ajoutée")
   await expect(sheet).toHaveCount(0)
 
-  await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Comptes" }).click()
-  await page.getByRole("main").getByRole("link", { name: /^Compte courant/ }).click()
+  // The account tab opens the operations of the main account.
+  await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Compte" }).click()
+  await expect(page.getByRole("button", { name: "Changer de compte : Compte courant" })).toBeVisible()
   // Searching the note finds it: the note was saved with the operation.
   await page.getByLabel("Rechercher une opération").fill("Pivoines")
   await expect(page.getByRole("main").getByRole("button", { name: /^Fleuriste/ })).toBeVisible()

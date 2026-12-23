@@ -173,7 +173,7 @@ const AppNoDeps = Html.component({
                       .class("flex min-w-0 flex-col outline-none max-md:pb-[calc(148px+env(safe-area-inset-bottom))]")
                       .children(Pages(h, model.route)),
                   ),
-                TabBar(h, model.route),
+                TabBar(h, { key: "tabs", props: { route: model.route } }),
                 Fab(h, AppMessage.RequestedEntry({ defaults: {} })),
                 model.palette ? CommandPalette(h, { key: "palette", onEmit: () => AppMessage.ClosedPalette() }) : null,
                 model.entry ? TransactionEntry(h, { key: "entry", props: model.entry, onEmit: () => AppMessage.ClosedEntry() }) : null,
