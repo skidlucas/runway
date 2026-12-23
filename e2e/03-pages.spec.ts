@@ -65,8 +65,8 @@ test("insights chart a year of spending and break it down by payee", async ({ pa
   await bars.filter({ visible: true }).last().hover()
   await expect(visible(page.getByRole("status").filter({ hasText: "Total" }))).toBeVisible()
   await expect(visible(page.getByText(/Par bénéficiaire/)).first()).toBeVisible()
-  // No AI key in the e2e server: the page says how to enable the written analysis.
-  await expect(visible(page.getByText(/OPENAI_API_KEY ou ANTHROPIC_API_KEY/)).first()).toBeVisible()
+  // No AI key in the e2e server: the page says the written analysis is off.
+  await expect(visible(page.getByText(/analyse rédigée par l.IA n.est pas activée/)).first()).toBeVisible()
 })
 
 test("the command palette navigates", async ({ page }) => {

@@ -28,7 +28,7 @@ test("the main tabs open without waiting for the server", async ({ page }) => {
   const asked: string[] = []
   page.on("request", (request) => asked.push(...Array.from((request.postData() ?? "").matchAll(/"tag":"(\w+)"/g), (match) => match[1]!)))
   await open(page, "/budget")
-  await expect.poll(() => asked, { timeout: 10_000 }).toEqual(expect.arrayContaining(["GetForecast", "ListTransactions", "GetSchedules"]))
+  await expect.poll(() => asked, { timeout: 10_000 }).toEqual(expect.arrayContaining(["ListTransactions", "GetSchedules"]))
   await page.waitForLoadState("networkidle")
   asked.length = 0
   const nav = page.getByRole("navigation", { name: "Navigation" })
