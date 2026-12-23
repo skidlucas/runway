@@ -274,10 +274,10 @@ export const TransactionEntry = Html.component({
         children: h.div.class("flex h-full flex-col pt-[env(safe-area-inset-top)]").children(
           h.div.class("flex items-center justify-between px-5 pb-3 pt-4").children(
             h.button.attr("type", "button").class("text-muted", touchHitArea).on("click", Message.Cancelled()).children("Annuler"),
-            h.span.class("font-semibold").children(future ? "Nouvelle échéance" : "Nouvelle opération"),
+            h.span.class("display text-[17px]").children(future ? "Nouvelle échéance" : "Nouvelle opération"),
             h.button
               .attr("type", "button")
-              .class("font-semibold", touchHitArea, canSubmit ? "text-accent" : "text-ghost")
+              .class("font-semibold", touchHitArea, canSubmit ? "text-accent-fg" : "text-muted opacity-60")
               .disabled(!canSubmit || pending)
               .on("click", Message.Submitted())
               .children(pending ? Spinner(h) : "OK"),
@@ -307,8 +307,11 @@ export const TransactionEntry = Html.component({
           // screen. The rows stay at 38px so the keypad still fits in Safari on a 6.1" iPhone (667px of page).
           h.div
             .attr("aria-live", "polite")
-            .class("num px-5 pb-4 text-center text-[52px] font-medium leading-[1.15] tracking-[-0.03em]", chips ? "pt-3" : "pt-8")
-            .children(m.amount || "0", h.span.class("text-faint").children(" €")),
+            .class("flex items-end justify-center px-5 pb-4 text-[54px] leading-[1.1]", chips ? "pt-3" : "pt-8")
+            .children(
+              h.span.class("display whitespace-nowrap").children(m.amount || "0", h.span.class("text-[0.58em] text-muted").children(" €")),
+              h.span.attr("aria-hidden", "true").class("dash mb-[9px] ml-2 h-[11px] w-[28px]"),
+            ),
           h.div.class("mx-5 flex flex-col rounded-[10px] border border-line").children(
             h.div.class(row).children(h.span.class("text-muted").children("Bénéficiaire"), payeePicker(true)),
             h.div.class(row).children(
@@ -356,13 +359,13 @@ export const TransactionEntry = Html.component({
                 ),
           ),
           future ? h.p.class("mx-5 mt-2 text-[12px] text-muted").children("Datée dans le futur : sera créée comme échéance.") : null,
-          h.div.class("mt-auto grid grid-cols-3 gap-1.5 bg-subtle px-3 pb-[calc(34px+env(safe-area-inset-bottom))] pt-3").children(
+          h.div.class("hero mt-auto grid grid-cols-3 gap-1.5 px-3 pb-[calc(34px+env(safe-area-inset-bottom))] pt-3").children(
             KEYS.map((k) =>
               h.button
                 .key(k)
                 .attrs({ type: "button", "aria-label": k === "⌫" ? "Effacer" : k })
                 .class(
-                  "num flex h-[50px] items-center justify-center rounded-[8px] bg-[var(--key-bg)] text-[22px] shadow-[0_1px_0_rgba(0,0,0,0.06)] active:opacity-70",
+                  "display flex h-[50px] items-center justify-center rounded-[9px] bg-cream text-[23px] text-ink active:opacity-80",
                 )
                 .on("click", Message.PressedKey({ key: k }))
                 .children(k === "⌫" ? Icon(h, Delete, { size: 20 }) : k),
@@ -401,13 +404,13 @@ export const TransactionEntry = Html.component({
             h.input
               .attrs({ "aria-label": "Montant", autofocus: "", inputmode: "decimal", placeholder: "0,00" })
               .style({ outline: "none" })
-              .class("num w-[260px] bg-transparent text-center text-[40px] font-medium tracking-[-0.03em] placeholder:text-ghost")
+              .class("display w-[260px] bg-transparent text-center text-[44px] placeholder:text-ghost")
               .value(m.amount)
               .on("input", ({ value }) => Message.TypedAmount({ amount: value }))
               .on("keydown", ({ key, shift }) => (key === "Tab" && !shift ? Message.TabbedTo({ picker: "payee" }) : undefined), {
                 preventDefault: true,
               }),
-            h.span.class("num text-[28px] text-faint").children("€"),
+            h.span.class("display text-[28px] text-muted").children("€"),
           ),
           h.div.class("grid grid-cols-2 gap-3").children(
             Field(h, {
