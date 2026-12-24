@@ -98,7 +98,7 @@ export const DataSettings = Html.component({
   view: (h, m) => {
     const pending = m.pending
     return h.div.class("contents").children(
-      PageHeader(h, { title: "Réglages", crumb: "Données" }),
+      PageHeader(h, { title: "Réglages", crumb: "Données", fromMore: true }),
       h.div.class("flex max-w-[760px] flex-col gap-7 px-8 py-7 max-md:px-5").children(
         h.section.class("flex flex-col gap-3").children(
           section(h, "Importer", "Depuis Actual, une sauvegarde Runway, ou un fichier bancaire (OFX, QIF, CSV)."),

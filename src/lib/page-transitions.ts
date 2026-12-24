@@ -9,11 +9,8 @@ type PageTransition = "tab" | "push" | "back"
 let fromHistory = false
 if (typeof window !== "undefined") window.addEventListener("popstate", () => (fromHistory = true))
 
-/** 0 on a tab's own page, then one level per path segment: /accounts → /accounts/:id goes one deeper. */
-const depth = (route: AppRoute) => {
-  const path = AppRoute.printPath(route)
-  return tabOf(route)?.href === path ? 0 : path.split("/").filter(Boolean).length
-}
+/** 0 on the first page of the "Plus" tab, then one level per path segment. The other tabs hold pages of a single level. */
+const depth = (route: AppRoute) => (route._tag === "More" ? 0 : AppRoute.printPath(route).split("/").filter(Boolean).length)
 
 /**
  * Mobile only: tabs cross-fade, a page opened from another slides in from the right. None when

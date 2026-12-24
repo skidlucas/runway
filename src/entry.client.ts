@@ -34,7 +34,11 @@ const Main = Layer.effectDiscard(
       today: todayIn(DEFAULT_TIME_ZONE),
     }))
     yield* Effect.promise(() => currentPage)
-    const root = yield* HtmlHydrate.hydrateEffect(App, props, document.getElementById("app")!, state)
+    const root = yield* HtmlHydrate.hydrateEffect(App, props, document.getElementById("app")!, state, {
+      // A page opened again shows what it had while it refreshes, instead of starting empty: the
+      // installed app often comes back after hours in the background.
+      query: { idleTimeToLive: "12 hours" },
+    })
     yield* root.adopted
     // End-to-end tests wait for this flag: a click landing before the page adopted its server
     // markup is lost.

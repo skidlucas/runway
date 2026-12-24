@@ -1,12 +1,12 @@
 import { expect, type Locator, type Page, test } from "@playwright/test"
 import { formatMoney } from "../src/domain/money"
-import { amountIn, cents, open, pickInCommand, visible, waitForToast } from "./helpers"
+import { amountIn, cents, inDays, open, pickInCommand, visible, waitForToast } from "./helpers"
 
 const tabs = [
   { name: "Accueil", url: /\/forecast/ },
   { name: "Budget", url: /\/budget/ },
-  { name: "Comptes", url: /\/accounts/ },
-  { name: "Insights", url: /\/insights/ },
+  { name: "Compte", url: /\/accounts\/[^/?]+$/ },
+  { name: "Échéances", url: /\/schedules/ },
   { name: "Plus", url: /\/more/ },
 ]
 
@@ -22,6 +22,37 @@ test("the tab bar reaches every section without horizontal scroll", async ({ pag
   await page.getByRole("link", { name: /Patrimoine/ }).click()
   await expect(page).toHaveURL(/\/wealth/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test("the main tabs open without waiting for the server", async ({ page }) => {
+  const asked: string[] = []
+  page.on("request", (request) => asked.push(...Array.from((request.postData() ?? "").matchAll(/"tag":"(\w+)"/g), (match) => match[1]!)))
+  await open(page, "/wealth")
+  await expect.poll(() => asked, { timeout: 10_000 }).toEqual(expect.arrayContaining(["ListTransactions", "GetSchedules", "GetBudgetMonth"]))
+  await page.waitForLoadState("networkidle")
+  asked.length = 0
+  const nav = page.getByRole("navigation", { name: "Navigation" })
+  await nav.getByRole("link", { name: "Accueil" }).click()
+  await expect(page.getByRole("region", { name: "Solde du mois" })).toBeVisible()
+  await nav.getByRole("link", { name: "Compte" }).click()
+  await expect(page.getByLabel("Rechercher une opération")).toBeVisible()
+  await nav.getByRole("link", { name: "Échéances" }).click()
+  await expect(page.getByText("Dépenses récurrentes par mois")).toBeVisible()
+  await nav.getByRole("link", { name: "Budget" }).click()
+  await expect(page.getByRole("main").getByRole("button", { name: /^Courses/ })).toBeVisible()
+  expect(asked).toEqual([])
+})
+
+test("the account header switches to the other accounts", async ({ page }) => {
+  await open(page, "/accounts")
+  await page.getByRole("main").getByRole("link", { name: /^Compte courant/ }).click()
+  await page.getByRole("button", { name: "Changer de compte : Compte courant" }).click()
+  await page.getByRole("navigation", { name: "Comptes" }).getByRole("link", { name: "Toutes les opérations" }).click()
+  await expect(page).toHaveURL(/\/accounts\/all/)
+  await expect(page.getByRole("navigation", { name: "Comptes" })).toHaveCount(0)
+  await page.getByRole("button", { name: "Changer de compte : Toutes les opérations" }).click()
+  await page.getByRole("navigation", { name: "Comptes" }).getByRole("link", { name: "Gérer les comptes" }).click()
+  await expect(page).toHaveURL(/\/accounts$/)
 })
 
 test("the budget shows one to-budget chip and category rows", async ({ page }) => {
@@ -63,16 +94,46 @@ test("enters an expense from the keypad", async ({ page }) => {
   await pickInCommand(page, sheet.getByRole("button", { name: "Choisir" }).first(), "Fleuriste", "Créer « Fleuriste »")
   await expect(sheet.getByRole("button", { name: "Depuis une photo" })).toHaveCount(0)
   await sheet.getByLabel("Note").fill("Pivoines")
-  await sheet.getByRole("button", { name: "OK", exact: true }).click()
+  await sheet.getByRole("button", { name: "Ajouter", exact: true }).click()
   await waitForToast(page, "Opération ajoutée")
   await expect(sheet).toHaveCount(0)
 
-  await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Comptes" }).click()
-  await page.getByRole("main").getByRole("link", { name: /^Compte courant/ }).click()
+  // The account tab opens the operations of the main account.
+  await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Compte" }).click()
+  await expect(page.getByRole("button", { name: "Changer de compte : Compte courant" })).toBeVisible()
   // Searching the note finds it: the note was saved with the operation.
   await page.getByLabel("Rechercher une opération").fill("Pivoines")
   await expect(page.getByRole("main").getByRole("button", { name: /^Fleuriste/ })).toBeVisible()
   await expect(page.getByRole("main").getByText("−12,40 €", { exact: true })).toBeVisible()
+})
+
+test("the + button adds what the page shows: to the open account, or a schedule", async ({ page }) => {
+  await open(page, "/accounts")
+  const other = page.getByRole("region", { name: "Budget", exact: true }).getByTestId("account-row").nth(1).getByRole("link")
+  const name = (await other.locator("span").nth(1).innerText()).trim()
+  await other.click()
+  await expect(page.getByRole("button", { name: `Changer de compte : ${name}` })).toBeVisible()
+  await page.getByRole("button", { name: "Nouvelle opération" }).click()
+  const sheet = page.getByRole("dialog", { name: "Nouvelle opération" })
+  await expect(sheet.getByRole("combobox")).toContainText(name)
+
+  // In a browser's shorter page, the keypad stays whole and the button above it takes over.
+  await page.setViewportSize({ width: 390, height: 620 })
+  await expect(sheet.getByRole("button", { name: "Effacer" })).toBeInViewport({ ratio: 1 })
+  await expect(sheet.getByRole("button", { name: "OK", exact: true })).toBeVisible()
+  await expect(sheet.getByRole("button", { name: "Ajouter", exact: true })).toBeHidden()
+  await sheet.getByRole("button", { name: "Annuler" }).click()
+
+  await open(page, "/forecast")
+  await page.getByRole("tab", { name, exact: true }).click()
+  await expect(page).toHaveURL(/account=/)
+  await page.getByRole("button", { name: "Nouvelle opération" }).click()
+  await expect(sheet.getByRole("combobox")).toContainText(name)
+  await sheet.getByRole("button", { name: "Annuler" }).click()
+
+  await open(page, "/schedules")
+  await page.getByRole("button", { name: "Ajouter une échéance" }).click()
+  await expect(page.getByRole("dialog", { name: "Nouvelle échéance" })).toBeVisible()
 })
 
 test("the account header keeps the balance and the cleared balance in view while the operations scroll", async ({ page }) => {
@@ -156,7 +217,21 @@ test("a long press opens a row's menu without opening the row", async ({ page })
   const header = page.locator("header").filter({ hasText: "Compte courant" })
   const clearedBalance = async () => cents((await header.getByText(/^Pointé/).innerText()).replace("Pointé", ""))
   const before = await clearedBalance()
-  await page.getByLabel("Rechercher une opération").fill("Fleuriste")
+  const rows = page.getByRole("main").getByRole("listitem")
+  const search = page.getByLabel("Rechercher une opération")
+
+  // The search takes the first row away while a finger holds it.
+  const first = await rows.first().boundingBox()
+  if (!first) throw new Error("First row not laid out")
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: first.x + first.width / 2, y: first.y + first.height / 2 }] })
+  await search.fill("Fleuriste")
+  await page.waitForTimeout(700)
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] })
+  await cdp.detach()
+  await expect(rows).toHaveCount(1)
+  await expect(page.getByRole("menu")).toHaveCount(0)
+
   await longPress(page, page.getByRole("main").getByRole("button", { name: /^Fleuriste/ }))
   await page.getByRole("menuitem", { name: "Dépointer" }).click()
   await expect.poll(clearedBalance).toBe(before + 1240)
@@ -170,7 +245,7 @@ test("toasts wait for an open dialog to close instead of covering its buttons", 
   const sheet = page.getByRole("dialog", { name: "Nouvelle opération" })
   for (const key of ["0", ",", "0", "3"]) await sheet.getByRole("button", { name: key, exact: true }).click()
   await sheet.getByLabel("Note").fill("Toast sous la fenêtre")
-  await sheet.getByRole("button", { name: "OK", exact: true }).click()
+  await sheet.getByRole("button", { name: "Ajouter", exact: true }).click()
   await waitForToast(page, "Opération ajoutée")
   // The next entry starts from the "+" button: the toast leaves it uncovered.
   const fab = page.getByRole("button", { name: "Nouvelle opération" })
@@ -192,4 +267,42 @@ test("toasts wait for an open dialog to close instead of covering its buttons", 
   await expect(editor).toHaveCount(0)
   await waitForToast(page, "1 opération supprimée")
   await expect(page.getByRole("status").getByRole("button", { name: "Annuler" })).toBeVisible()
+})
+
+test("a schedule booked at opening shows on the tabs loaded before it", async ({ page }) => {
+  const payee = `Kiné ${Date.now()}`
+  await open(page, "/schedules")
+  await page.getByRole("button", { name: "Ajouter une échéance" }).click()
+  const dialog = page.getByRole("dialog", { name: "Nouvelle échéance" })
+  await dialog.getByLabel("Nom").fill(payee)
+  await dialog.getByLabel("Montant").fill("50")
+  await pickInCommand(page, dialog.getByRole("button", { name: "Bénéficiaire" }), payee, new RegExp(payee))
+  await dialog.getByLabel("Première date", { exact: true }).fill(inDays(0))
+  await dialog.getByRole("switch").first().click()
+  await dialog.getByRole("button", { name: "Enregistrer" }).click()
+  await waitForToast(page, "Échéance créée")
+
+  // The worst order: the tabs' data is read before the booking, and arrives after it.
+  let read = () => {}
+  let booked = () => {}
+  const tabsRead = new Promise<void>((resolve) => (read = resolve))
+  const scheduleBooked = new Promise<void>((resolve) => (booked = resolve))
+  await page.route(/\/rpc\/?$/, async (route) => {
+    const body = route.request().postData() ?? ""
+    if (body.includes('"SyncSchedules"')) {
+      await tabsRead
+      await route.fulfill({ response: await route.fetch() })
+      booked()
+    } else if (body.includes('"ListTransactions"')) {
+      const response = await route.fetch()
+      read()
+      await scheduleBooked
+      await route.fulfill({ response })
+    } else await route.continue()
+  })
+  await open(page, "/forecast")
+  await scheduleBooked
+  await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Compte" }).click()
+  // Only a booked operation opens from its row: one still planned shows the same name and amount.
+  await expect(page.getByRole("main").getByRole("button", { name: new RegExp(`^${payee}`) })).toBeVisible()
 })

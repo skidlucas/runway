@@ -104,6 +104,7 @@ export const RulesSettings = Html.component({
     const names = ruleNames(dataOf(h.queries.categories) ?? [], dataOf(h.queries.payees) ?? [], dataOf(h.queries.accounts) ?? [])
     return h.div.class("contents").children(
       PageHeader(h, {
+        fromMore: true,
         title: "Réglages",
         crumb: "Règles",
         right: Button(h, { icon: Plus }).on("click", Message.OpenedEditor({ editing: "new" })).children("Nouvelle règle"),
@@ -159,10 +160,19 @@ const suggestionRow = (h: H, s: RuleSuggestionItem, names: RuleNames, creating: 
     .key(`${s.payeeId}-${s.categoryId}`)
     .class("flex items-center gap-3 border-t border-line-subtle px-5 py-2")
     .children(
-      h.span.class("min-w-0 flex-1 truncate").children(
-        `« ${s.payeeName} » → `,
-        h.span.class("text-fg").children(names.category(s.categoryId) ?? "?"),
-        h.span.class("ml-2 text-[12px] text-faint").children(`${s.matching}/${s.total} opérations${s.uncategorized ? ` · ${s.uncategorized} à catégoriser` : ""}`),
+      h.span.class("flex min-w-0 flex-1 items-center gap-2").children(
+        h.span
+          .class("flex min-w-0 max-md:flex-col")
+          .children(
+            h.span.class("truncate").children(`« ${s.payeeName} »`),
+            h.span.class("truncate text-fg md:pl-1").children(`→ ${names.category(s.categoryId) ?? "?"}`),
+          ),
+        h.span
+          .class("shrink-0 text-[12px] text-faint")
+          .children(
+            `${s.matching}/${s.total}`,
+            h.span.class("max-md:hidden").children(` opérations${s.uncategorized ? ` · ${s.uncategorized} à catégoriser` : ""}`),
+          ),
       ),
       Button(h, { size: "sm", loading: creating === s.payeeName })
         .on("click", Message.CreatedSuggested({ payeeName: s.payeeName, categoryId: s.categoryId }))

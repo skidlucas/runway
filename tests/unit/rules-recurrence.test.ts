@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { addMonths, daysInMonth, formatDayShort, formatMonthLong, monthRange, todayIn, weekday } from "#domain/dates"
 import { describeRecurrence, nextOnOrAfter, occurrence, occurrencesBetween, sameRecurrence, toMonday } from "#domain/recurrence"
-import { detectRecurring, type HistoryTransaction } from "#domain/recurring-detection"
+import { detectRecurring, type HistoryTransaction, isScheduled, type ScheduledPayment } from "#domain/recurring-detection"
 import { applyRules, compileRules, describeRule, patternProblem, type Rule } from "#domain/rules"
 
 describe("dates", () => {
@@ -137,6 +137,33 @@ describe("recurring detection", () => {
     const groceries = [tx("2026-09-01", -4000, "monop"), tx("2026-09-03", -1200, "monop"), tx("2026-09-20", -8000, "monop")]
     const stopped = [tx("2026-01-05", -900, "gym"), tx("2026-02-05", -900, "gym"), tx("2026-03-05", -900, "gym")]
     expect(detectRecurring([...groceries, ...stopped], "2026-10-02")).toEqual([])
+  })
+
+  it("knows a payment already planned, even by a schedule without a payee", () => {
+    const [found] = detectRecurring([tx("2026-07-28", -1349), tx("2026-08-28", -1349), tx("2026-09-28", -1349)], "2026-10-02")
+    if (!found) throw new Error("Nothing detected")
+    const planned = (over: Partial<ScheduledPayment>) =>
+      isScheduled(
+        { ...found, categoryId: "leisure" },
+        {
+          name: "Films",
+          payeeId: null,
+          accountId: found.accountId,
+          categoryId: "leisure",
+          amount: -1400,
+          recurrence: { unit: "month", interval: 1, skipWeekend: true },
+          ...over,
+        },
+      )
+    expect(planned({})).toBe(true)
+    expect(planned({ name: found.payeeName.toUpperCase(), categoryId: null, amount: -5000 })).toBe(true)
+    expect(planned({ payeeId: found.payeeId, categoryId: null, amount: -5000 })).toBe(true)
+    expect(planned({ payeeId: "other" })).toBe(false)
+    expect(planned({ amount: -5000 })).toBe(false)
+    expect(planned({ amount: 1349 })).toBe(false)
+    expect(planned({ categoryId: null })).toBe(false)
+    expect(planned({ accountId: "other" })).toBe(false)
+    expect(planned({ recurrence: { unit: "year", interval: 1 } })).toBe(false)
   })
 })
 

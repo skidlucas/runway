@@ -35,7 +35,7 @@ import { formatMonthLong } from "#domain/dates"
 import { parseAmount } from "#domain/money"
 import { count } from "#domain/text"
 import { AppNavigation } from "#navigation"
-import { accountSummary, mobileAccountSummary } from "./account-summary.ts"
+import { accountSummary, accountSwitcher, furtherSchedules, mobileAccountSummary } from "./account-summary.ts"
 import { CONFIDENT, ruleCandidate } from "./actions.ts"
 import { interleave, isFiltered, scheduledFilterOf, txFilterOf } from "./filter.ts"
 import { ActiveCell, RegisterDialog, RegisterMessage, SearchField, Suggestion, Swipe } from "./messages.ts"
@@ -155,7 +155,7 @@ export const RegisterPage = Html.component({
         ? cleared.run(AppNavigation.Register.push({ params: { accountId }, search: {} }).pipe(Command.asNoop))
         : cleared
     },
-    ChangedFilters: ($) => $.evolve({ selected: [], suggestions: [] }),
+    ChangedFilters: ($) => $.evolve({ selected: [], suggestions: [], overlay: null }),
     ToggledRow: ($, { id, checked }) =>
       $.evolve({ selected: checked ? [...$.model.selected.filter((s) => s !== id), id] : $.model.selected.filter((s) => s !== id) }),
     ToggledAll: ($, { checked }) => $.evolve({ selected: checked ? rowsOf($.queries.txs).map((r) => r.id) : [] }),
@@ -398,10 +398,11 @@ export const RegisterPage = Html.component({
 
     return h.div.class("contents").children(
       PageHeader(h, {
-        title: "Comptes",
-        crumb: all ? "Toutes les opérations" : (account?.name ?? "Compte"),
+        title: mobile ? accountSwitcher(h, { current: props.accountId, accounts, overlay: m.overlay, onOverlay }) : "Comptes",
+        crumb: mobile ? null : all ? "Toutes les opérations" : (account?.name ?? "Compte"),
+        class: mobile ? "hero" : "",
+        below: mobile && account ? mobileAccountSummary(h, account, forecast) : null,
         right: [
-          mobile && account ? mobileAccountSummary(h, account, forecast) : null,
           Button(h, { variant: "primary", icon: Plus, class: "max-md:hidden" }).on("click", RegisterMessage.AddedTransaction()).children("Opération"),
           account
             ? Button(h, { class: "max-md:hidden" })
@@ -463,7 +464,10 @@ export const RegisterPage = Html.component({
                 action: Button(h, { variant: "primary" }).on("click", RegisterMessage.AddedTransaction()).children("Ajouter"),
               })
           : mobile
-            ? mobileList(h, { lines, swipe: m.swipe, ctx })
+            ? h.div.class("contents").children(
+                account && !filtered && !m.text.trim() ? furtherSchedules(h, account, forecast) : null,
+                mobileList(h, { lines, swipe: m.swipe, ctx, showAccount: all }),
+              )
             : transactionTable(h, {
                 lines,
                 rows,
@@ -489,7 +493,7 @@ export const RegisterPage = Html.component({
 const bulkBar = (h: H, ids: ReadonlyArray<string>, rows: ReadonlyArray<TxRow>) => {
   const chosen = new Set(ids)
   const allCleared = rows.filter((r) => chosen.has(r.id)).every((r) => r.cleared)
-  return h.div.class("sticky top-12 z-20 flex items-center gap-2 border-b border-line bg-accent-soft px-5 py-2").children(
+  return h.div.class("sticky top-[60px] z-20 flex items-center gap-2 border-b border-line bg-accent-soft px-5 py-2").children(
     h.span.class("font-medium").children(count(ids.length, "sélectionnée")),
     CategoryPicker(h, {
       key: "bulk-category",

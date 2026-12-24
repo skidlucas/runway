@@ -25,7 +25,7 @@ const MonthlyBars = chartMount(
         barY(bars, { x: "month", y: "value", fill: barColor, radius: { end: 3 } }),
         lineY(
           bars.filter((b) => b.average !== null),
-          { x: "month", y: "average", stroke: "var(--warning)", strokeWidth: 1.25, strokeDasharray: "4 3" },
+          { x: "month", y: "average", stroke: "var(--text)", strokeWidth: 1.25, strokeDasharray: "4 3" },
         ),
       ],
       scales: {
@@ -55,7 +55,7 @@ const MonthlyBars = chartMount(
             title: capitalize(formatMonthLong(bar.month)),
             rows: [
               { label: "Total", value: formatMoney(bar.value), color: barColor(bar) },
-              ...(bar.average === null ? [] : [{ label: "Moyenne", value: formatMoney(bar.average), color: "var(--warning)" }]),
+              ...(bar.average === null ? [] : [{ label: "Moyenne", value: formatMoney(bar.average), color: "var(--text)" }]),
             ],
           }
         },
@@ -103,8 +103,8 @@ export const MonthlyChart = <M>(
       ),
       hasAverage && !compact
         ? h.p
-            .class("mt-1 flex items-center justify-end gap-1.5 text-[11px] text-warning")
-            .children(h.span.class("w-4 border-t border-dashed border-warning").attr("aria-hidden", "true"), `moy. glissante ${v.query.rolling} m`)
+            .class("mt-1 flex items-center justify-end gap-1.5 text-[12px] text-muted")
+            .children(h.span.class("w-4 border-t border-dashed border-fg").attr("aria-hidden", "true"), `moy. glissante ${v.query.rolling} m`)
         : null,
     )
 }

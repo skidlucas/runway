@@ -10,7 +10,7 @@ import { Button, cx, Icon, IconButton, Kbd } from "./ui.ts"
 type H<M> = Html.H<M>
 type Content<M, R = never> = View.Input<M, R>
 
-export const popupClass = "animate-pop rounded-[10px] border border-line-control bg-elevated shadow-[var(--shadow-modal)] outline-none"
+export const popupClass = "surface animate-pop rounded-[10px] border border-line-strong bg-elevated shadow-[var(--shadow-popup)] outline-none"
 
 /**
  * The menu, select or popover a component has open: at most one at a time, named by the id its
@@ -54,7 +54,7 @@ export const Dialog = <M, R = never>(
           .popup(
             h.div
               .class(
-                "animate-pop fixed left-1/2 top-[12vh] z-50 flex max-h-[80vh] w-[calc(100vw-24px)] -translate-x-1/2 flex-col rounded-[12px] border border-line-control bg-elevated shadow-[var(--shadow-modal)] outline-none",
+                "animate-pop fixed left-1/2 top-[12vh] z-50 flex max-h-[80vh] w-[calc(100vw-24px)] -translate-x-1/2 flex-col paper outline-none",
               )
               .style({ maxWidth: `${options.width ?? 520}px` })
               .onMount(ReturnFocusToOpener({})),
@@ -62,7 +62,7 @@ export const Dialog = <M, R = never>(
           .children(
             h.div.class("flex items-start gap-3 border-b border-line px-5 pb-3.5 pt-[18px]").children(
               h.div.class("flex min-w-0 flex-1 flex-col gap-1").children(
-                dialog.title(h.h2.class("text-[15px] font-medium")).children(options.title),
+                dialog.title(h.h2.class("display text-[19px] leading-tight")).children(options.title),
                 options.description ? dialog.description(h.p.class("text-muted")).children(options.description) : null,
               ),
               dialog.close(IconButton(h, { label: "Fermer", icon: X, size: "sm", iconSize: 14 })),
@@ -212,7 +212,7 @@ export type MenuEntry<M> =
 
 type Picked<M> = { readonly label: string; readonly msg: M; readonly disabled?: boolean }
 
-const menuItemClass = "flex cursor-default items-center gap-2 rounded-[6px] px-2 py-1.5 outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-hover"
+const menuItemClass = "flex cursor-default items-center gap-2 rounded-[6px] px-2 py-1.5 outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-hover max-md:min-h-[44px]"
 
 // Item values are their place in the menu, which is all a pick needs to find the entry's message.
 const valued = <M>(entries: ReadonlyArray<MenuEntry<M>>) =>
@@ -345,7 +345,9 @@ export const ContextMenu = <M, R = never>(
     // Once closed, the kit keeps the row it opened on, so the focus can go back there.
     props: { open: rowId !== null, items: valued(items), ...(rowId === null ? {} : { triggerId: `${prefix}${rowId}` }) },
     onEmit: {
-      RequestedOpen: ({ triggerId }) => (triggerId?.startsWith(prefix) ? options.onOverlay(opened(triggerId)) : undefined),
+      // A row with nothing to offer opens no empty menu. A search or a refresh can also take the row away under a held finger.
+      RequestedOpen: ({ triggerId }) =>
+        triggerId?.startsWith(prefix) && options.itemsFor(triggerId.slice(prefix.length)).length > 0 ? options.onOverlay(opened(triggerId)) : undefined,
       RequestedClose: () => options.onOverlay(null),
       Picked: ({ value }) => pickedMsg(items, value),
       Highlighted: () => undefined,
@@ -421,7 +423,7 @@ export const Select = <M, T extends string>(
             element: h.div
               .key(o.value)
               .class(
-                "flex cursor-default select-none items-center gap-2 rounded-[6px] py-1.5 pl-2 pr-2.5 text-fg-2 outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-hover data-[selected]:text-fg",
+                "flex cursor-default select-none items-center gap-2 rounded-[6px] py-1.5 pl-2 pr-2.5 max-md:min-h-[44px] text-fg-2 outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-hover data-[selected]:text-fg",
               ),
             value: o.value,
           })
@@ -439,7 +441,7 @@ export const Select = <M, T extends string>(
               .attrs({ ...(options.triggerId ? { id: options.triggerId } : {}), ...(options.ariaLabel ? { "aria-label": options.ariaLabel } : {}) })
               .class(
                 "flex h-8 min-w-0 items-center gap-2 rounded-[8px] border border-line-control bg-transparent pl-2.5 pr-2 text-left text-fg outline-none transition-colors hover:bg-hover focus-visible:border-accent-line data-[disabled]:opacity-50 data-[popup-open]:border-accent-line",
-                options.fit ? "w-auto" : "w-full",
+                options.fit ? "w-auto" : "w-full max-md:h-[44px]",
                 options.class,
               ),
           )

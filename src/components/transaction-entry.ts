@@ -67,6 +67,9 @@ const pressKey = (amount: string, key: string) => {
   return amount === "0" ? key : amount + key
 }
 
+/** "12345,6" as "12 345,6": the amount being typed keeps its unfinished decimals. */
+const grouped = (amount: string) => amount.replace(/^\d+/, (whole) => whole.replace(/\B(?=(\d{3})+$)/g, "\u202f"))
+
 const defaultAccount = (accounts: ReadonlyArray<{ readonly id: string; readonly closed: boolean; readonly offBudget: boolean }>) =>
   (accounts.find((a) => !a.closed && !a.offBudget) ?? accounts[0])?.id ?? ""
 
@@ -247,7 +250,7 @@ export const TransactionEntry = Html.component({
           value: m.payee,
           ...(inline ? {} : { triggerId: "entry-payee", autoOpen: m.payeeOpens > 0 }),
           ...(accountId ? { currentAccountId: accountId } : {}),
-          ...(inline ? { variant: "inline", class: "min-w-0 flex-1", triggerClass: "justify-end text-right font-medium", placeholder: "Choisir" } : {}),
+          ...(inline ? { variant: "inline", class: "min-w-0 flex-1", triggerClass: "justify-end text-right font-medium after:absolute after:inset-0", placeholder: "Choisir" } : {}),
         },
         onEmit: ({ value }) => Message.PickedPayee({ payee: value }),
       })
@@ -258,7 +261,7 @@ export const TransactionEntry = Html.component({
           value: m.categoryId,
           ...(inline ? {} : { triggerId: "entry-category", autoOpen: m.categoryOpens > 0 }),
           available,
-          ...(inline ? { variant: "inline", class: "min-w-0", triggerClass: "justify-end text-right font-medium", placeholder: "Choisir" } : {}),
+          ...(inline ? { variant: "inline", class: "min-w-0", triggerClass: "justify-end text-right font-medium after:absolute after:inset-0", placeholder: "Choisir" } : {}),
         },
         onEmit: ({ value }) => Message.PickedCategory({ categoryId: value }),
       })
@@ -266,107 +269,123 @@ export const TransactionEntry = Html.component({
 
     if (mobile) {
       const chips = readable
-      const row = "flex items-center justify-between gap-3 border-b border-line px-3.5 py-[7px]"
+      const rowBase = "relative flex min-h-[44px] items-center justify-between gap-3 px-3.5"
+      const row = `${rowBase} border-b border-line`
+      // The whole row opens the picker, not its value alone.
+      const wholeRow = "after:absolute after:inset-0"
       return Sheet(h, {
         open: true,
         onClose: Message.Cancelled(),
         title: "Nouvelle opération",
         children: h.div.class("flex h-full flex-col pt-[env(safe-area-inset-top)]").children(
-          h.div.class("flex items-center justify-between px-5 pb-3 pt-4").children(
-            h.button.attr("type", "button").class("text-muted", touchHitArea).on("click", Message.Cancelled()).children("Annuler"),
-            h.span.class("font-semibold").children(future ? "Nouvelle échéance" : "Nouvelle opération"),
-            h.button
-              .attr("type", "button")
-              .class("font-semibold", touchHitArea, canSubmit ? "text-accent" : "text-ghost")
-              .disabled(!canSubmit || pending)
+          h.div.class("grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-5 pb-3 pt-3").children(
+            h.button.attr("type", "button").class("justify-self-start text-muted", touchHitArea).on("click", Message.Cancelled()).children("Annuler"),
+            h.span.class("display text-[17px]").children(future ? "Nouvelle échéance" : "Nouvelle opération"),
+            // On a taller screen, the button under the keypad takes its place.
+            Button(h, { variant: "primary", disabled: !canSubmit, loading: pending, class: "justify-self-end tall:hidden" })
               .on("click", Message.Submitted())
-              .children(pending ? Spinner(h) : "OK"),
+              .children(pending ? null : "OK"),
           ),
-          kindPicker("mx-5"),
-          chips
-            ? h.div.class("mx-5 mt-2 flex justify-center gap-2").children(
-                readable
-                  ? // A label opens its file input itself, which a phone allows from a tap.
-                    h.label
-                      .class(
-                        "flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] border border-line-control bg-subtle px-2.5 text-[13px]",
-                        reading && "pointer-events-none opacity-60",
-                      )
-                      .children(
-                        reading ? Spinner(h) : Icon(h, Camera, { size: 14, class: "text-muted" }),
-                        reading ? "Lecture du document…" : "Depuis une photo",
-                        h.input
-                          .attrs({ type: "file", accept: RECEIPT_ACCEPT })
-                          .class("hidden")
-                          .on("change", ({ files }) => (files[0] ? Message.GotFile({ file: files[0] }) : undefined)),
-                      )
-                  : null,
-              )
-            : null,
-          // Every row above the keypad counts: on a phone browser the keypad's last row is the first to fall off
-          // screen. The rows stay at 38px so the keypad still fits in Safari on a 6.1" iPhone (667px of page).
-          h.div
-            .attr("aria-live", "polite")
-            .class("num px-5 pb-4 text-center text-[52px] font-medium leading-[1.15] tracking-[-0.03em]", chips ? "pt-3" : "pt-8")
-            .children(m.amount || "0", h.span.class("text-faint").children(" €")),
-          h.div.class("mx-5 flex flex-col rounded-[10px] border border-line").children(
-            h.div.class(row).children(h.span.class("text-muted").children("Bénéficiaire"), payeePicker(true)),
-            h.div.class(row).children(
-              h.span.class("text-muted").children("Catégorie"),
-              h.span.class("flex min-w-0 flex-1 items-center justify-end gap-2").children(
-                categoryPicker(true),
-                remaining !== null ? h.span.class("num shrink-0 text-[12px]", remainingTone).children(`${formatMoney(remaining)} dispo`) : null,
-              ),
-            ),
-            h.div.class(row).children(
-              h.span.class("text-muted").children("Compte"),
-              AccountSelect(h, {
-                id: "account",
-                overlay: m.overlay,
-                onOverlay,
-                accounts,
-                value: accountId,
-                onChange: (id) => Message.PickedAccount({ accountId: id }),
-                class: "h-auto flex-1 border-0 px-0 font-medium hover:bg-transparent [&>span:first-child]:text-right",
-              }),
-            ),
-            h.label.class(row).children(
-              h.span.class("text-muted").children("Date"),
-              h.span.class("relative font-medium").children(
-                date ? formatDayRelative(date, today) : "—",
-                h.input
-                  .attrs({ type: "date", "aria-label": "Date" })
-                  .class("absolute inset-0 opacity-0")
-                  .value(date)
-                  .on("change", ({ value }) => Message.PickedDate({ date: value })),
-              ),
-            ),
-            h.label.class("flex items-center justify-between gap-3 px-3.5 py-[7px]", !future && "border-b border-line").children(
-              h.span.class("shrink-0 text-muted").children("Note"),
-              Input(h, "h-auto min-w-0 flex-1 border-0 px-0 text-right font-medium max-md:h-auto!")
-                .attr("placeholder", "Optionnel")
-                .value(m.notes)
-                .on("input", ({ value }) => Message.TypedNotes({ notes: value })),
-            ),
-            future
-              ? null
-              : h.div.class("flex items-center justify-between gap-3 px-3.5 py-[7px]").children(
-                  h.span.class("text-muted").children("Pointée"),
-                  Switch(h, { checked: m.cleared, onChange: (cleared) => Message.ToggledCleared({ cleared }), label: "Pointée" }),
-                ),
-          ),
-          future ? h.p.class("mx-5 mt-2 text-[12px] text-muted").children("Datée dans le futur : sera créée comme échéance.") : null,
-          h.div.class("mt-auto grid grid-cols-3 gap-1.5 bg-subtle px-3 pb-[calc(34px+env(safe-area-inset-bottom))] pt-3").children(
-            KEYS.map((k) =>
-              h.button
-                .key(k)
-                .attrs({ type: "button", "aria-label": k === "⌫" ? "Effacer" : k })
-                .class(
-                  "num flex h-[50px] items-center justify-center rounded-[8px] bg-[var(--key-bg)] text-[22px] shadow-[0_1px_0_rgba(0,0,0,0.06)] active:opacity-70",
+          // The keypad always stays on screen: what does not fit above it scrolls.
+          // Its padding leaves room above for the touch area of the first control, which it would cut.
+          h.div.class("-mt-2 flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 pt-2").children(
+            kindPicker("mx-5 shrink-0"),
+            chips
+              ? h.div.class("mx-5 mt-2 flex shrink-0 justify-center gap-2").children(
+                  readable
+                    ? // A label opens its file input itself, which a phone allows from a tap.
+                      h.label
+                        .class(
+                          "flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] border border-line-control bg-subtle px-2.5 text-[13px]",
+                          reading && "pointer-events-none opacity-60",
+                        )
+                        .children(
+                          reading ? Spinner(h) : Icon(h, Camera, { size: 14, class: "text-muted" }),
+                          reading ? "Lecture du document…" : "Depuis une photo",
+                          h.input
+                            .attrs({ type: "file", accept: RECEIPT_ACCEPT })
+                            .class("hidden")
+                            .on("change", ({ files }) => (files[0] ? Message.GotFile({ file: files[0] }) : undefined)),
+                        )
+                    : null,
                 )
-                .on("click", Message.PressedKey({ key: k }))
-                .children(k === "⌫" ? Icon(h, Delete, { size: 20 }) : k),
+              : null,
+            h.div
+              .attr("aria-live", "polite")
+              .class("flex shrink-0 items-end justify-center px-5 pb-3 pt-2 text-[46px] leading-[1.1] tall:pb-4 tall:text-[54px]", chips ? "tall:pt-3" : "tall:pt-8")
+              .children(
+                h.span
+                  .class("display whitespace-nowrap")
+                  .children(
+                    grouped(m.amount) || "0",
+                    h.span.attr("aria-hidden", "true").class("ml-1 inline-block h-[0.75em] w-[2.5px] rounded-full bg-accent-fg align-baseline"),
+                    h.span.class("text-[0.58em] text-muted").children(" €"),
+                  ),
+              ),
+            h.div.class("mx-5 flex shrink-0 flex-col rounded-[10px] border border-line").children(
+              h.div.class(row).children(h.span.class("text-muted").children("Bénéficiaire"), payeePicker(true)),
+              h.div.class(row).children(
+                h.span.class("text-muted").children("Catégorie"),
+                h.span.class("flex min-w-0 flex-1 items-center justify-end gap-2").children(
+                  categoryPicker(true),
+                  remaining !== null ? h.span.class("num shrink-0 text-[12px]", remainingTone).children(`${formatMoney(remaining)} dispo`) : null,
+                ),
+              ),
+              h.div.class(row).children(
+                h.span.class("text-muted").children("Compte"),
+                AccountSelect(h, {
+                  id: "account",
+                  overlay: m.overlay,
+                  onOverlay,
+                  accounts,
+                  value: accountId,
+                  onChange: (id) => Message.PickedAccount({ accountId: id }),
+                  class: `h-auto flex-1 border-0 px-0 font-medium hover:bg-transparent [&>span:first-child]:text-right ${wholeRow}`,
+                }),
+              ),
+              h.label.class(row).children(
+                h.span.class("text-muted").children("Date"),
+                h.span.class("font-medium").children(
+                  date ? formatDayRelative(date, today) : "—",
+                  h.input
+                    .attrs({ type: "date", "aria-label": "Date" })
+                    .class("absolute inset-0 opacity-0")
+                    .value(date)
+                    .on("change", ({ value }) => Message.PickedDate({ date: value })),
+                ),
+              ),
+              h.label.class(rowBase, !future && "border-b border-line").children(
+                h.span.class("shrink-0 text-muted").children("Note"),
+                Input(h, "h-auto min-w-0 flex-1 border-0 px-0 text-right font-medium max-md:h-auto!")
+                  .attr("placeholder", "Optionnel")
+                  .value(m.notes)
+                  .on("input", ({ value }) => Message.TypedNotes({ notes: value })),
+              ),
+              future
+                ? null
+                : h.div.class(rowBase).children(
+                    h.span.class("text-muted").children("Pointée"),
+                    Switch(h, { checked: m.cleared, onChange: (cleared) => Message.ToggledCleared({ cleared }), label: "Pointée" }),
+                  ),
             ),
+            future ? h.p.class("mx-5 mt-2 shrink-0 text-[12px] text-muted").children("Datée dans le futur : sera créée comme échéance.") : null,
+          ),
+          h.div.class("hero flex shrink-0 flex-col gap-2.5 px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3").children(
+            h.div.class("grid grid-cols-3 gap-1.5").children(
+              KEYS.map((k) =>
+                h.button
+                  .key(k)
+                  .attrs({ type: "button", "aria-label": k === "⌫" ? "Effacer" : k })
+                  .class(
+                    "display flex h-[46px] items-center justify-center tall:h-[50px] rounded-[9px] bg-cream text-[23px] text-ink active:opacity-80",
+                  )
+                  .on("click", Message.PressedKey({ key: k }))
+                  .children(k === "⌫" ? Icon(h, Delete, { size: 20 }) : k),
+              ),
+            ),
+            Button(h, { variant: "inverse", size: "lg", disabled: !canSubmit, loading: pending, class: "h-[50px]! w-full bg-ink! text-[16px]! font-semibold! text-cream! not-tall:hidden" })
+              .on("click", Message.Submitted())
+              .children(future ? "Créer l'échéance" : "Ajouter"),
           ),
         ),
       })
@@ -401,13 +420,13 @@ export const TransactionEntry = Html.component({
             h.input
               .attrs({ "aria-label": "Montant", autofocus: "", inputmode: "decimal", placeholder: "0,00" })
               .style({ outline: "none" })
-              .class("num w-[260px] bg-transparent text-center text-[40px] font-medium tracking-[-0.03em] placeholder:text-ghost")
+              .class("display w-[260px] bg-transparent text-center text-[44px] placeholder:text-faint")
               .value(m.amount)
               .on("input", ({ value }) => Message.TypedAmount({ amount: value }))
               .on("keydown", ({ key, shift }) => (key === "Tab" && !shift ? Message.TabbedTo({ picker: "payee" }) : undefined), {
                 preventDefault: true,
               }),
-            h.span.class("num text-[28px] text-faint").children("€"),
+            h.span.class("display text-[28px] text-muted").children("€"),
           ),
           h.div.class("grid grid-cols-2 gap-3").children(
             Field(h, {

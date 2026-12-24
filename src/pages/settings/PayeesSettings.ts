@@ -2,12 +2,14 @@ import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { VirtualList } from "effect/ui/kit"
+import { AppContext } from "#components/app-context"
 import { InlineEdit } from "#components/dates"
-import { Confirm, Dialog, Overlay, Select } from "#components/overlays"
+import { MoreHorizontal, Trash2 } from "#components/icons"
+import { Confirm, Dialog, Menu, Overlay, Select } from "#components/overlays"
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
 import { toast, toastThen } from "#components/toast"
-import { Button, Checkbox, EmptyState, ErrorState, Field, SearchInput, SkeletonRows } from "#components/ui"
+import { Button, Checkbox, EmptyState, ErrorState, Field, IconButton, SearchInput, SkeletonRows, touchHitArea } from "#components/ui"
 import { act, DeleteUnusedPayees, fire, MergePayees, RefreshData, RenamePayee } from "#data/commands"
 import { GetCategories, GetPayees } from "#data/queries"
 import type { CategoryGroup, Payee } from "#data/types"
@@ -27,6 +29,7 @@ const Message = UiSchema.TaggedEnum({
   ClosedMerge: {},
   Merged: {},
   AskedCleanup: { open: Schema.Boolean },
+  ChangedOverlay: { overlay: Overlay },
   ConfirmedCleanup: {},
   CleanedUp: { deleted: Schema.Number },
 })
@@ -73,14 +76,16 @@ export const PayeesSettings = Html.component({
     /** The payees being merged, captured when the dialog opens: the merge removes them from the list. */
     merging: Schema.NullOr(Schema.Array(MergeOption)),
     cleaning: Schema.Boolean,
+    overlay: Overlay,
   }),
   message: Message,
+  reads: { app: AppContext },
   queries: {
     payees: { query: GetPayees, args: () => ({}) },
     categories: { query: GetCategories, args: () => ({}) },
   },
 }).make({
-  init: () => ({ filter: "", selected: [], merging: null, cleaning: false }),
+  init: () => ({ filter: "", selected: [], merging: null, cleaning: false, overlay: null }),
   update: {
     Retried: ($) => $.run(RefreshData.make({ kinds: ["payees"] })),
     Filtered: ($, { filter }) => $.evolve({ filter }),
@@ -93,7 +98,8 @@ export const PayeesSettings = Html.component({
     },
     ClosedMerge: ($) => $.evolve({ merging: null }),
     Merged: ($) => $.evolve({ merging: null, selected: [] }),
-    AskedCleanup: ($, { open }) => $.evolve({ cleaning: open }),
+    AskedCleanup: ($, { open }) => $.evolve({ cleaning: open, overlay: null }),
+    ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
     ConfirmedCleanup: ($) => $.evolve({ cleaning: false }).run(DeleteUnusedPayees.make({}).pipe(act((deleted) => Message.CleanedUp({ deleted }), { awaitRefresh: false }))),
     CleanedUp: ($, { deleted }) => $.run(toast(`${count(deleted, "bénéficiaire")} ${plural(deleted, "supprimé")}`)),
   },
@@ -106,13 +112,22 @@ export const PayeesSettings = Html.component({
     const search = SearchInput(h, { class: "max-md:h-[44px]", wrapperClass: "mx-5 my-3 w-[300px] max-md:w-auto" })
     return h.div.class("contents").children(
       PageHeader(h, {
+        fromMore: true,
         title: "Réglages",
         crumb: "Bénéficiaires",
         right: [
           chosen.length >= 2
             ? Button(h, { variant: "primary" }).on("click", Message.OpenedMerge()).children(`Fusionner ${chosen.length} bénéficiaires`)
             : null,
-          Button(h, { variant: "ghost", loading: h.isRunning(DeleteUnusedPayees) }).on("click", Message.AskedCleanup({ open: true })).children("Supprimer les inutilisés"),
+          h.reads.app.mobile
+            ? Menu(h, {
+                id: "actions",
+                overlay: m.overlay,
+                onOverlay: (overlay) => Message.ChangedOverlay({ overlay }),
+                trigger: IconButton(h, { label: "Actions", icon: MoreHorizontal }),
+                items: [{ label: "Supprimer les inutilisés", icon: Trash2, danger: true, msg: Message.AskedCleanup({ open: true }) }],
+              })
+            : Button(h, { variant: "ghost", loading: h.isRunning(DeleteUnusedPayees) }).on("click", Message.AskedCleanup({ open: true })).children("Supprimer les inutilisés"),
         ],
       }),
       search.wrap(
@@ -141,13 +156,13 @@ export const PayeesSettings = Html.component({
               ),
             VirtualList(h, {
               key: "payees",
-              props: { count: list.length, itemSize: 36, keys: list.map((p) => p.id), overscan: 10, initialCount: 30, layout: "absolute" },
+              props: { count: list.length, itemSize: h.reads.app.mobile ? 44 : 36, keys: list.map((p) => p.id), overscan: 10, initialCount: 30, layout: "absolute" },
               view: (rows) =>
                 rows.list(h.div).children(
                   rows.items.map((index) => {
                     const p = list[index]!
                     return rows
-                      .item({ element: h.div.key(p.id).class(COLUMNS, "h-9 border-b border-line-subtle hover:bg-hover"), index })
+                      .item({ element: h.div.key(p.id).class(COLUMNS, "h-9 max-md:h-[44px] border-b border-line-subtle hover:bg-hover"), index })
                       .children(payeeLine(h, p, selected.has(p.id), p.lastCategoryId ? names.get(p.lastCategoryId) : undefined))
                   }),
                 ),
@@ -169,14 +184,14 @@ const payeeLine = (h: H, p: Payee, checked: boolean, categoryName: string | unde
   Checkbox(h, { checked, label: `Sélectionner ${p.name}`, onChange: (on) => Message.Toggled({ id: p.id, checked: on }) }),
   InlineEdit(h, {
     key: `name:${p.id}`,
-    props: { value: p.name, label: "Nom du bénéficiaire", class: "truncate text-left hover:underline" },
+    props: { value: p.name, label: "Nom du bénéficiaire", class: "truncate text-left hover:underline max-md:h-[44px]" },
     onEmit: ({ text }) => Message.Renamed({ id: p.id, name: text }),
     slots: { content: p.name },
   }),
   h.span.class("truncate text-muted max-md:hidden").children(categoryName ?? "—"),
   h.a
     .attr("href", AppRoute.Register.href({ params: { accountId: "all" }, search: { q: p.name } }))
-    .class("num text-right text-[12px] text-muted hover:text-fg")
+    .class("num text-right text-[12px] text-muted hover:text-fg", touchHitArea)
     .children(String(p.transactionCount)),
   h.span.class("num text-right text-[12px] text-faint max-md:hidden").children(p.lastUsed ? formatDayShort(p.lastUsed) : "—"),
 ]

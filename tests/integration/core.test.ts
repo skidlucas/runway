@@ -197,11 +197,12 @@ describe("core flows on D1", () => {
     }
   })
 
-  it("lists payee names with their last category, as the full payee list does", async () => {
+  it("lists payee names with their last category and use, as the full payee list does", async () => {
     const full = await h.run(Payees.use((p) => p.list))
     const names = await h.run(Payees.use((p) => p.names))
-    expect(names).toEqual(full.map(({ id, name, transferAccountId, lastCategoryId }) => ({ id, name, transferAccountId, lastCategoryId })))
+    expect(names).toEqual(full.map(({ transactionCount: _, ...p }) => ({ ...p, lastUsed: p.transferAccountId === null ? p.lastUsed : null })))
     expect(names.some((p) => p.lastCategoryId !== null)).toBe(true)
+    expect(names.some((p) => p.lastUsed !== null)).toBe(true)
   })
 
   it("reconciles an account and books the difference", async () => {

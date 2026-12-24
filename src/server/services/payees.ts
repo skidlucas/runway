@@ -12,11 +12,11 @@ export type PayeeNameDto = {
   name: string
   transferAccountId: string | null
   lastCategoryId: string | null
+  lastUsed: string | null
 }
 
 export type PayeeDto = PayeeNameDto & {
   transactionCount: number
-  lastUsed: string | null
 }
 
 // A payee's last category, read from the end of its (payee, date) index: a few rows per payee.
@@ -68,7 +68,9 @@ export class Payees extends Context.Service<
             // Transfers clear the category when picked, and between budget accounts they never carry one:
             // looking for it would walk every transfer of the account.
             `SELECT p.id, COALESCE(a.name, p.name) AS name, p.transfer_account_id AS transferAccountId,
-                    CASE WHEN p.transfer_account_id IS NULL THEN ${LAST_CATEGORY} END AS lastCategoryId
+                    CASE WHEN p.transfer_account_id IS NULL THEN ${LAST_CATEGORY} END AS lastCategoryId,
+                    CASE WHEN p.transfer_account_id IS NULL
+                      THEN (SELECT MAX(t3.date) FROM transactions t3 WHERE t3.payee_id = p.id) END AS lastUsed
              FROM payees p
              LEFT JOIN accounts a ON a.id = p.transfer_account_id
              ORDER BY p.transfer_account_id IS NOT NULL, name COLLATE NOCASE`,

@@ -13,23 +13,23 @@ const NAV: ReadonlyArray<{ readonly route: SettingsRoute; readonly href: string;
   { route: "SettingsData", href: AppRoute.SettingsData.href(), label: "Données" },
 ]
 
-/** The settings pages, beside their menu (above it on a phone). */
+/** The settings pages, beside their menu; on a phone, the "Plus" tab is their menu. */
 export const SettingsLayout = <M, R>(h: Html.H<M>, current: SettingsRoute, page: View.Input<M, R>) =>
   h.div.class("grid min-h-0 flex-1 grid-cols-[180px_minmax(0,1fr)] max-md:grid-cols-1").children(
     h.nav
       .attr("aria-label", "Réglages")
       .class(
-        "sticky top-0 flex h-dvh flex-col gap-px border-r border-line px-2.5 py-3 max-md:static max-md:h-auto max-md:flex-row max-md:overflow-x-auto max-md:border-r-0 max-md:border-b max-md:py-1.5",
+        "sticky top-0 flex h-dvh flex-col gap-px border-r border-line px-2.5 py-3 max-md:hidden",
       )
       .children(
-        h.span.class("px-2 pb-2 pt-1 text-[11px] font-medium text-faint max-md:hidden").children("Réglages"),
+        h.span.class("px-2 pb-2 pt-1 text-[11px] font-medium text-faint").children("Réglages"),
         NAV.map((item) =>
           h.a
             .key(item.route)
             .attrs({ href: item.href, ...(item.route === current ? { "aria-current": "page" } : {}) })
             .class(
               cx(
-                "whitespace-nowrap rounded-[6px] px-2 py-1.5 max-md:flex max-md:h-[44px] max-md:items-center",
+                "whitespace-nowrap rounded-[6px] px-2 py-1.5",
                 item.route === current ? "bg-active font-medium text-fg" : "text-fg-3 hover:bg-hover hover:text-fg",
               ),
             )

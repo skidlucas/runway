@@ -110,7 +110,7 @@ export const CommandPalette = Html.component({
           dialog
             .popup(
               h.div.class(
-                "animate-pop fixed left-1/2 top-[14vh] z-50 w-[calc(100vw-24px)] max-w-[560px] -translate-x-1/2 overflow-hidden rounded-[12px] border border-line-control bg-elevated shadow-[var(--shadow-modal)] outline-none",
+                "animate-pop fixed left-1/2 top-[14vh] z-50 w-[calc(100vw-24px)] max-w-[560px] -translate-x-1/2 overflow-hidden rounded-[12px] border border-line-strong bg-elevated shadow-[var(--shadow-popup)] outline-none",
               ),
             )
             .children(

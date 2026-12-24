@@ -8,13 +8,13 @@ import { Confirm, Dialog, Menu, Overlay, Popover } from "#components/overlays"
 import { type CommandGroup, CommandList, dataOf, MAX_PAYEE_OPTIONS, showActive } from "#components/pickers"
 import { PageHeader } from "#components/shell"
 import { toast } from "#components/toast"
-import { Button, ChipButton, Dot, EmptyState, ErrorState, Field, Icon, Input, Kpi, Money, SkeletonRows, Spinner, Tabs } from "#components/ui"
+import { BigMoney, Button, ChipButton, Dot, EmptyState, ErrorState, Field, Icon, Input, Kpi, SkeletonRows, Spinner, Tabs } from "#components/ui"
 import { DeleteView, GetAiAnalysis, InterpretQuestion, RefreshData, SaveView } from "#data/commands"
 import { GetAiStatus, GetCategories, GetFindings, GetInsightView, GetPayees, GetSavedViews } from "#data/queries"
 import type { CategoryGroup, InsightView, Payee } from "#data/types"
 import { formatMonthName } from "#domain/dates"
 import { type Finding, type FindingTone, INSIGHT_MONTHS, INSIGHT_ROLLING } from "#domain/insights"
-import { formatCompact, formatMoney } from "#domain/money"
+import { formatMoney } from "#domain/money"
 import { normalizeText } from "#domain/rules"
 import { capitalize, count } from "#domain/text"
 import { parseInsightSearch, queryToSearch, searchToQuery } from "#lib/insight-search"
@@ -218,6 +218,7 @@ export const InsightsPage = Html.component({
     const deleting = m.deleting
     return h.div.class("contents").children(
       PageHeader(h, {
+        fromMore: true,
         title: "Insights",
         crumb: v?.label ?? "…",
         right: ai?.analysis ? askBox(h, m) : null,
@@ -278,7 +279,7 @@ export const InsightsPage = Html.component({
           : SkeletonRows(h, { rows: 10 })
         : h.div.class("contents").children(
             h.div
-              .class("grid grid-cols-[minmax(0,1fr)_360px] max-[1100px]:grid-cols-1 max-md:hidden")
+              .class("grid min-h-[calc(100vh-48px)] grid-cols-[minmax(0,1fr)_360px] max-[1100px]:grid-cols-1 max-md:hidden")
               .children(
                 h.div
                   .class("flex min-w-0 flex-col border-r border-line pb-6 max-[1100px]:border-r-0")
@@ -357,7 +358,7 @@ const askBox = (h: H, m: { readonly question: string; readonly asking: boolean; 
       m.answer
         ? h.span
             .class(
-              "absolute right-0 top-[calc(100%+6px)] z-20 w-[300px] rounded-[8px] border border-line-control bg-elevated px-3 py-2 text-[12px] text-muted",
+              "absolute right-0 top-[calc(100%+6px)] z-20 w-[300px] rounded-[8px] border border-line-strong bg-elevated px-3 py-2 text-[12px] text-muted",
             )
             .children(m.answer)
         : null,
@@ -494,7 +495,7 @@ const breakdown = (h: H, v: InsightView, query: InsightViewConfig) => {
             .children(
               h.span.class("truncate").attr("title", r.name).children(r.name),
               h.span
-                .class("h-1 rounded-[2px] bg-pill")
+                .class("h-1 rounded-[2px] bg-active")
                 .children(h.span.class("block h-1 rounded-[2px] bg-accent").style({ width: `${(r.amount / top) * 100}%` })),
               h.span.class("num text-right text-[12px]").children(formatMoney(r.amount)),
               h.span.class("num text-right text-[12px] text-muted").children(`${r.count} opé.`),
@@ -536,7 +537,7 @@ const aiPanel = (
   if (ai && !ai.analysis)
     return h.p
       .class("border-t border-line-subtle py-3 text-[12px] text-faint", px)
-      .children("Ajoute une clé OPENAI_API_KEY ou ANTHROPIC_API_KEY pour obtenir une analyse rédigée par l'IA.")
+      .children("L'analyse rédigée par l'IA n'est pas activée sur ce serveur.")
   const analysis = m.analysis
   return h.section
     .attr("aria-label", "Analyse IA")
@@ -579,14 +580,14 @@ const mobileInsights = (
 ) => {
   const vsAverage = v.average && v.query.rolling > 0 ? v.projection / v.average - 1 : null
   return h.div.class("flex flex-col pb-8").children(
-    h.div.class("px-5 pb-3.5 text-[13px] text-muted").children(capitalize(formatMonthName(v.month))),
+    h.div.class("px-5 pb-3.5 text-[13px] text-muted").children(`Insights · ${formatMonthName(v.month)}`),
     h.div
-      .class("mx-5 flex flex-col gap-1.5 rounded-[12px] bg-highlight p-4 text-highlight-fg")
+      .class("mx-5 flex flex-col hero gap-1.5 rounded-[14px] p-4")
       .children(
-        h.span.class("text-[12px] text-highlight-muted").children(`${v.label} · ce mois`),
-        Money(h, v.current, { class: "text-[28px]" }),
+        h.span.class("text-[13px] font-medium").children(`${v.label} · ce mois`),
+        BigMoney(h, v.current, "text-[34px]"),
         h.span
-          .class("text-[13px] text-highlight-fg-2")
+          .class("text-[13px]")
           .children(
             `Projection ${formatMoney(v.projection)}`,
             vsAverage !== null && Math.abs(vsAverage) >= 0.01
@@ -594,6 +595,7 @@ const mobileInsights = (
               : ".",
           ),
       ),
+    v.bars.length > 6 ? h.div.class("px-5 pt-5 text-[13px] text-muted").children("6 derniers mois") : null,
     MonthlyChart(h, { v, compact: true }),
     h.div
       .class("mt-2")
@@ -619,7 +621,7 @@ const mobileInsights = (
               h.span.class("truncate font-medium").attr("title", r.name).children(r.name),
               h.span.class("text-[12px] text-faint").children(count(r.count, "opération")),
             ),
-          h.span.class("num").children(formatCompact(r.amount)),
+          h.span.class("num").children(formatMoney(r.amount)),
         ),
     ),
   )

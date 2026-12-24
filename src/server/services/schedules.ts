@@ -3,7 +3,7 @@ import { Context, Effect, Layer, Option, Result, Schema } from "effect"
 import { addDays, addMonths, compareIso, type Day, diffDays, firstDay, isDay, monthOf } from "#domain/dates"
 import { describeRecurrence, nextOnOrAfter, occurrencesBetween, type Recurrence, sameRecurrence } from "#domain/recurrence"
 import { type Remaining, remainingOccurrences } from "#domain/planned"
-import { detectRecurring, type HistoryTransaction, MIN_OCCURRENCES, type RecurringCandidate } from "#domain/recurring-detection"
+import { detectRecurring, type HistoryTransaction, isScheduled, MIN_OCCURRENCES, type RecurringCandidate } from "#domain/recurring-detection"
 import { chunkRows, Db, type DbError, newId } from "../db/client"
 import { schedules } from "../db/schema"
 import { Invalid, NotFound } from "../errors"
@@ -720,7 +720,18 @@ export class Schedules extends Context.Service<
           return results
         })
         const [existing, names] = yield* Effect.all([
-          db.use((orm) => orm.select({ payeeId: schedules.payeeId, accountId: schedules.accountId }).from(schedules)),
+          db.use((orm) => 
+            orm
+              .select({
+                name: schedules.name,
+                payeeId: schedules.payeeId,
+                accountId: schedules.accountId,
+                categoryId: schedules.categoryId,
+                amount: schedules.amount,
+                recurrence: schedules.recurrence,
+              })
+              .from(schedules),
+          ),
           db
             .use((_, d1) => d1.batch([d1.prepare("SELECT id, name FROM accounts"), d1.prepare("SELECT id, name FROM categories")]))
             .pipe(
@@ -730,9 +741,8 @@ export class Schedules extends Context.Service<
               })),
             ),
         ], { concurrency: "unbounded" })
-        const scheduled = new Set(existing.map((e) => `${e.payeeId}|${e.accountId}`))
         return detectRecurring(history, today)
-          .filter((c) => !scheduled.has(`${c.payeeId}|${c.accountId}`))
+          .filter((c) => !existing.some((schedule) => isScheduled(c, schedule)))
           .filter((c) => diffDays(c.lastDate, today) <= SUGGESTION_MONTHLY_SILENCE_DAYS || c.recurrence.unit !== "month")
           .map((c) => ({
             ...c,

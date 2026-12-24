@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect"
+import { Effect, Schema, Stream } from "effect"
 import { Command, Component, Mount, type Renderer } from "effect/ui"
 import { HtmlCommand } from "effect/ui/html"
 
@@ -61,6 +61,56 @@ export const NoClickAfterLongPress = Mount.make("components/NoClickAfterLongPres
       }),
     ),
   )
+})
+
+/**
+ * Marks its element `data-away` while the page scrolls down, until it scrolls up or reaches an end:
+ * a floating button then leaves the rows it covers.
+ */
+export const AwayOnScrollDown = Mount.make("components/AwayOnScrollDown", {}, (node: HTMLElement) => {
+  let last = window.scrollY
+  const onScroll = () => {
+    const y = window.scrollY
+    const atEnd = y <= 0 || y + window.innerHeight >= document.documentElement.scrollHeight - 8
+    if (!atEnd && Math.abs(y - last) < 8) return
+    node.toggleAttribute("data-away", !atEnd && y > last)
+    last = y
+  }
+  return Effect.sync(() => window.addEventListener("scroll", onScroll, { passive: true })).pipe(
+    Effect.andThen(Effect.never),
+    Effect.ensuring(Effect.sync(() => window.removeEventListener("scroll", onScroll))),
+  )
+})
+
+/** A touch belongs to the element it started on. Given up, it enters the ones it slides over, as a mouse does. */
+export const SlidingTouch = Mount.make("components/SlidingTouch", {}, (node: HTMLElement) => {
+  const onDown = (event: PointerEvent) => {
+    if (event.target instanceof Element && event.target.hasPointerCapture(event.pointerId)) event.target.releasePointerCapture(event.pointerId)
+  }
+  return Effect.sync(() => node.addEventListener("pointerdown", onDown)).pipe(
+    Effect.andThen(Effect.never),
+    Effect.ensuring(Effect.sync(() => node.removeEventListener("pointerdown", onDown))),
+  )
+})
+
+/** Emits on each press that lands outside the element. */
+export const PressOutside = Mount.makeStream("components/PressOutside", {}, (node: HTMLElement) =>
+  Stream.fromEventListener<PointerEvent>(document, "pointerdown").pipe(Stream.filter((event) => !node.contains(event.target as Node))),
+)
+
+/** Keeps the selected tab of a list that scrolls sideways in view, when it appears and when another is picked. */
+export const SelectedTabInView = Mount.make("components/SelectedTabInView", {}, (node: HTMLElement) => {
+  const reveal = () => {
+    const tab = node.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!tab || node.scrollWidth <= node.clientWidth) return
+    const [list, box] = [node.getBoundingClientRect(), tab.getBoundingClientRect()]
+    if (box.left < list.left || box.right > list.right) node.scrollLeft += box.left + box.width / 2 - (list.left + list.width / 2)
+  }
+  const observer = new MutationObserver(reveal)
+  return Effect.sync(() => {
+    reveal()
+    observer.observe(node, { subtree: true, attributeFilter: ["aria-selected"] })
+  }).pipe(Effect.andThen(Effect.never), Effect.ensuring(Effect.sync(() => observer.disconnect())))
 })
 
 /**

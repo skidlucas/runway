@@ -263,6 +263,19 @@ describe("Schedules", () => {
     expect(await h.fail(ForecastService.use((f) => f.month({ accountId: "nope" })))).toMatchObject({ _tag: "NotFound" })
   })
 
+  it("announces an overdraft that falls just after the end of the month", async () => {
+    const id = await h.run(
+      Accounts.use((a) => a.create({ name: "Bientôt vide", kind: "checking", offBudget: false, startingBalance: 50_000, startingDate: "2020-01-01" })),
+    )
+    await h.run(
+      Schedules.use((s) => s.create(monthly("2026-11-02", { accountId: id, amount: -85_000, autoPost: false, recurrence: { unit: "once", interval: 1 } }))),
+    )
+    const f = await h.run(ForecastService.use((s) => s.month({ accountId: id })))
+    expect(f.overdraft).toBe("2026-11-02")
+    expect(f.projectedEndBalance).toBe(50_000)
+    expect(f.upcoming).toEqual([])
+  })
+
   it("resumes an ended schedule after its last booked occurrence when its end date moves later", async () => {
     const start = `${addMonths(today.slice(0, 7), -3)}-10`
     const end = `${addMonths(today.slice(0, 7), -2)}-10`
@@ -399,5 +412,24 @@ describe("Schedule suggestions", () => {
     const suggested = (await h.run(Schedules.use((s) => s.suggestions))).map((c) => c.payeeName)
     expect(suggested).toContain("Streaming")
     expect(suggested).not.toContain("Salle de sport")
+  })
+
+  it("does not suggest a payment planned by a schedule without a payee", async () => {
+    await h.run(
+      Schedules.use((s) =>
+        s.create({
+          name: "Streaming",
+          payee: { kind: "none" },
+          accountId: other,
+          categoryId: null,
+          amount: -1_399,
+          recurrence: { unit: "month", interval: 1 },
+          startDate: addDays(today, 5),
+          autoPost: false,
+        }),
+      ),
+    )
+    const suggested = (await h.run(Schedules.use((s) => s.suggestions))).map((c) => c.payeeName)
+    expect(suggested).not.toContain("Streaming")
   })
 })

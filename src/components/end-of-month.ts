@@ -4,12 +4,13 @@ import { defaultForecastAccount, forecastScope } from "#data/forecast"
 import { GetAccounts, GetForecast } from "#data/queries"
 import { formatMoney } from "#domain/money"
 import { AppRoute } from "#routes"
+import { ChevronRight } from "./icons.ts"
 import { dataOf } from "./pickers.ts"
-import { StatChip } from "./ui.ts"
+import { Icon, Kpi } from "./ui.ts"
 
-/** The projected end-of-month balance, shown in the top bar of the budget. */
-export const ForecastChip = Html.component({
-  name: "ForecastChip",
+/** The projected end-of-month balance, next to the totals of the budget. It leads to the forecast. */
+export const EndOfMonth = Html.component({
+  name: "EndOfMonth",
   model: Schema.Null,
   message: Schema.Never,
   queries: {
@@ -30,11 +31,11 @@ export const ForecastChip = Html.component({
     if (forecast === undefined) return h.span.class("hidden")
     return h.a
       .attrs({ href: AppRoute.Forecast.href(), "aria-label": "Voir la prévision" })
-      .class("flex items-center gap-2 max-md:hidden")
+      .class("group/end rounded-[6px]")
       .children(
-        StatChip(h, {
-          tone: "accent",
-          label: "Fin de mois",
+        Kpi(h, {
+          id: "end-of-month",
+          label: h.span.class("inline-flex items-center gap-1 text-accent-fg group-hover/end:underline").children("Fin de mois", Icon(h, ChevronRight, { size: 12 })),
           value: h.span.attr("data-testid", "chip-end-of-month").children(formatMoney(forecast.projectedEndBalance)),
         }),
       )

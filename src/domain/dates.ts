@@ -152,17 +152,23 @@ export const formatMonthName = (month: Month): string => MONTHS_LONG[Number(mont
 /** "oct." */
 export const formatMonthShort = (month: Month): string => MONTHS_SHORT[Number(month.slice(5, 7)) - 1] ?? ""
 
-/** "2 oct." */
+const dayOfMonth = (d: number) => (d === 1 ? "1er" : String(d))
+
+/** "2 oct.", "1er oct." */
 export const formatDayShort = (day: Day): string => {
   const { m, d } = parseDay(day)
-  return `${d} ${MONTHS_SHORT[m - 1]}`
+  return `${dayOfMonth(d)} ${MONTHS_SHORT[m - 1]}`
 }
 
 /** "2 oct. 2026" */
 export const formatDayLong = (day: Day): string => {
   const { y, m, d } = parseDay(day)
-  return `${d} ${MONTHS_SHORT[m - 1]} ${y}`
+  return `${dayOfMonth(d)} ${MONTHS_SHORT[m - 1]} ${y}`
 }
+
+/** "2 oct.", with the year when it is not today's. */
+export const formatDayNear = (day: Day, today: Day): string =>
+  day.slice(0, 4) === today.slice(0, 4) ? formatDayShort(day) : formatDayLong(day)
 
 /** "Aujourd'hui", "Hier", "Demain", otherwise "2 oct.". */
 export const formatDayRelative = (day: Day, today: Day): string => {
@@ -170,5 +176,5 @@ export const formatDayRelative = (day: Day, today: Day): string => {
   if (delta === 0) return "Aujourd'hui"
   if (delta === -1) return "Hier"
   if (delta === 1) return "Demain"
-  return day.slice(0, 4) === today.slice(0, 4) ? formatDayShort(day) : formatDayLong(day)
+  return formatDayNear(day, today)
 }

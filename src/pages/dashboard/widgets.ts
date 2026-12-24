@@ -11,7 +11,7 @@ import { chartHost, chartMount } from "#components/chart"
 import { LineChart } from "#components/charts"
 import { MonthlyChart } from "#components/monthly-chart"
 import { dataOf } from "#components/pickers"
-import { cx, ErrorState, Money } from "#components/ui"
+import { BigMoney, cx, ErrorState, Money } from "#components/ui"
 import { UpcomingList } from "#components/upcoming-list"
 import { RefreshData } from "#data/commands"
 import {
@@ -92,7 +92,7 @@ const headline = (h: H, value: number, children: View.Input<Message>, negative =
   h.div
     .class("flex items-baseline gap-2 pb-3")
     .children(
-      Money(h, value, { class: cx("text-[22px] font-medium tracking-[-0.02em]", negative && "text-negative") }),
+      BigMoney(h, value, cx("text-[26px]", negative && "text-negative")),
       children ? h.span.class("text-[12px] text-muted").children(children) : null,
     )
 
@@ -191,14 +191,14 @@ export const WidgetBody = Html.component({
           headline(h, r.net, "solde net", r.net < 0),
           h.div.class("flex flex-wrap gap-x-4 gap-y-1 pb-3 text-[12px]").children(legend("bg-positive", "Revenus", r.income), legend("bg-control-off", "Dépenses", r.expenses)),
           (widget.months ?? 1) === 1
-            ? h.div.class("mt-auto flex flex-col gap-2").children(
+            ? h.div.class("flex flex-col gap-2").children(
                 [
                   { label: "Revenus", value: r.income, color: "var(--positive)" },
                   { label: "Dépenses", value: r.expenses, color: "var(--control-off)" },
                 ].map((b) =>
                   h.div
                     .key(b.label)
-                    .class("h-3 rounded-[3px] bg-pill")
+                    .class("h-3 rounded-[3px] bg-active")
                     .attr("title", `${b.label} · ${formatMoney(b.value)}`)
                     .children(h.div.class("h-3 rounded-[3px]").style({ width: `${(b.value / max) * 100}%`, background: b.color })),
                 ),
@@ -251,7 +251,7 @@ export const WidgetBody = Html.component({
               const content = [
                 h.span.class("truncate").attr("title", row.name).children(row.name),
                 h.span
-                  .class("h-1 rounded-[2px] bg-pill")
+                  .class("h-1 rounded-[2px] bg-active")
                   .children(h.span.class("block h-1 rounded-[2px] bg-accent").style({ width: `${(row.amount / top) * 100}%` })),
                 h.span.class("num text-right text-[12px]").children(formatMoney(row.amount)),
               ]
@@ -315,7 +315,7 @@ export const WidgetBody = Html.component({
           .class("contents")
           .children(
             h.div
-              .class("pb-3 text-[22px] font-medium tracking-[-0.02em]")
+              .class("display pb-3 text-[24px]")
               .attr("data-testid", "age-of-money")
               .children(age === null ? "—" : count(age, "jour")),
             h.p

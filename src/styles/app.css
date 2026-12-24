@@ -6,118 +6,132 @@
 @import "@fontsource/geist/latin-600.css";
 @import "@fontsource/geist-mono/latin-400.css";
 @import "@fontsource/geist-mono/latin-500.css";
+@import "@fontsource/bricolage-grotesque/latin-800.css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* An installed app on a 6.1" iPhone or larger, whose status bar stays out of the page. A browser's own bars leave less, and get the compact layout. */
+@custom-variant tall (@media (min-height: 780px));
 /* A mouse or trackpad: touch screens (tablets included) have no hover to reveal anything. */
 @custom-variant hoverable (@media (hover: hover) and (pointer: fine));
 
-/* Design tokens: "Précision" direction. Dark is the reference theme. */
+/*
+ * Design tokens, from the poster of the app icon: ink, cream, indigo, amber. Dark is the reference theme.
+ * Each thing the icon draws has one meaning: solid cream already happened, dots have not happened
+ * yet, and the amber dash marks where you are. Amber is therefore never a status color.
+ * A popup is a `surface`: opened from a `hero` block, it takes the theme's own tokens back.
+ */
 :root,
-[data-theme="dark"] {
+[data-theme="dark"],
+[data-theme="dark"] .surface {
   color-scheme: dark;
-  --bg: #0e0f11;
-  --bg-sidebar: #0b0c0d;
-  --bg-panel: #111215;
-  --bg-elevated: #16171a;
-  --bg-subtle: rgba(255, 255, 255, 0.03);
-  --bg-row-group: rgba(255, 255, 255, 0.025);
-  --bg-hover: rgba(255, 255, 255, 0.04);
-  --bg-active: rgba(255, 255, 255, 0.06);
-  --border: rgba(255, 255, 255, 0.06);
-  --border-subtle: rgba(255, 255, 255, 0.04);
-  --border-control: rgba(255, 255, 255, 0.1);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --ink: #201322;
+  --cream: #fffadf;
+  --amber: #ffb32e;
+  /* The icon's indigo, one step darker: cream text on it reaches 4.5:1. */
+  --hero: #4f5bd3;
+  --hero-fill: #7782e2;
+  --red: #c5352b;
+  --bg: #17101a;
+  --bg-sidebar: #120c14;
+  --bg-panel: #211724;
+  --bg-elevated: #2a1e2e;
+  --bg-subtle: #211724;
+  --bg-row-group: #1f1522;
+  --bg-hover: #271b2a;
+  --bg-active: #322536;
+  --border: #322536;
+  --border-subtle: #2a1e2d;
+  --border-control: #806f84;
+  --border-strong: #54445a;
   /* Outline of an unchecked checkbox or switch: must stand out 3:1 from the surface. */
-  --control-off: rgba(255, 255, 255, 0.38);
-  --text: #e6e7ea;
-  --text-2: #c3c6cc;
-  --text-3: #9ba0a9;
-  --text-muted: #8a8f98;
-  --text-faint: #7d828c;
-  --text-ghost: #4b4f57;
-  --accent: oklch(0.62 0.17 275);
-  /* Fills that carry white text (primary button, selected day): darker than --accent in both themes for 4.5:1. */
-  --accent-solid: oklch(0.55 0.18 275);
-  --accent-solid-hover: oklch(0.5 0.18 275);
-  --accent-soft-bg: oklch(0.62 0.17 275 / 0.14);
-  --accent-soft-border: oklch(0.62 0.17 275 / 0.35);
-  --accent-text: #b8bdf5;
-  --accent-strong-text: #ffffff;
-  --logo-dash: oklch(0.68 0.16 275);
-  --positive: oklch(0.8 0.13 155);
-  --positive-bg: oklch(0.72 0.14 155 / 0.13);
-  --negative: oklch(0.78 0.13 25);
-  --negative-bg: oklch(0.68 0.16 25 / 0.16);
-  --negative-solid: oklch(0.55 0.17 25);
-  --warning: oklch(0.82 0.12 70);
-  --warning-bg: oklch(0.75 0.14 70 / 0.12);
-  --warning-border: oklch(0.75 0.14 70 / 0.25);
-  --neutral-pill-bg: rgba(255, 255, 255, 0.05);
-  --bar-inactive: rgba(255, 255, 255, 0.14);
-  --chart-1: oklch(0.62 0.17 275);
-  --chart-2: oklch(0.72 0.14 155);
-  --chart-3: oklch(0.75 0.14 70);
-  --chart-4: oklch(0.7 0.12 220);
-  --chart-5: #8a8f98;
-  --chart-6: oklch(0.7 0.15 340);
-  /* A dark card in both themes. */
-  --highlight-card: #17181b;
-  --highlight-card-text: #e6e7ea;
-  --highlight-card-text-2: #c3c6cc;
-  --highlight-card-muted: #8a8f98;
-  /* Forecast bars of the days to come: plain, or with a schedule due. */
-  --forecast-projected: color-mix(in oklch, var(--accent) 65%, transparent);
-  --forecast-scheduled: color-mix(in oklch, var(--accent) 85%, transparent);
-  --key-bg: rgba(255, 255, 255, 0.06);
-  --overlay: rgba(5, 6, 8, 0.6);
-  --shadow-modal: 0 30px 80px rgba(0, 0, 0, 0.5);
+  --control-off: #806f84;
+  --text: #fffadf;
+  --text-2: #e4dad6;
+  --text-3: #c9bcc7;
+  --text-muted: #b3a6b5;
+  --text-faint: #a99cab;
+  --text-ghost: #6d5c71;
+  --accent: #a9b2ff;
+  /* Fills that carry cream text (primary button, selected day), in both themes. */
+  --accent-solid: #4f5bd3;
+  --accent-solid-hover: #434ec0;
+  --accent-soft-bg: #2a2547;
+  --accent-soft-border: #5b62b4;
+  --accent-text: #a9b2ff;
+  --positive: #7fd9a3;
+  --positive-bg: #1c3529;
+  --negative: #ff9a8c;
+  --negative-bg: #45201f;
+  --negative-solid: #c5352b;
+  --warning: #f29ec4;
+  --warning-bg: #3a1f30;
+  --warning-border: #7a4362;
+  --bar-inactive: #43344a;
+  --dots: #6572e8;
+  --chart-1: #7782ea;
+  --chart-2: #1f8f60;
+  --chart-3: #c4692a;
+  --chart-4: #2e9bc0;
+  --chart-5: #cbbfc9;
+  --chart-6: #d874c4;
+  --overlay: rgba(11, 7, 13, 0.75);
+  --shadow-popup: 4px 4px 0 rgba(0, 0, 0, 0.4);
 }
 
-[data-theme="light"] {
+[data-theme="light"],
+[data-theme="light"] .surface {
   color-scheme: light;
-  --bg: #fbfbfc;
-  --bg-sidebar: #f5f5f7;
-  --bg-panel: #f7f7f9;
+  --bg: #fffcf0;
+  --bg-sidebar: #f8f0d6;
+  --bg-panel: #fffef8;
   --bg-elevated: #ffffff;
-  --bg-subtle: #f0f0f3;
-  --bg-row-group: #f5f5f7;
-  --bg-hover: rgba(0, 0, 0, 0.035);
-  --bg-active: rgba(0, 0, 0, 0.06);
-  --border: #ececef;
-  --border-subtle: #f0f0f3;
-  --border-control: #dcdde3;
-  --border-strong: #c9cad0;
-  --control-off: #868b94;
-  --text: #17181b;
-  --text-2: #2c2e33;
-  --text-3: #55585f;
-  --text-muted: #5f636b;
-  --text-faint: #646973;
-  --text-ghost: #b4b7be;
-  --accent: oklch(0.55 0.18 275);
-  --accent-soft-bg: oklch(0.62 0.17 275 / 0.1);
-  --accent-soft-border: oklch(0.62 0.17 275 / 0.3);
-  --accent-text: oklch(0.45 0.17 275);
-  --accent-strong-text: #17181b;
-  --positive: oklch(0.5 0.13 155);
-  --positive-bg: oklch(0.72 0.14 155 / 0.14);
-  --negative: oklch(0.52 0.17 25);
-  --negative-bg: oklch(0.68 0.16 25 / 0.12);
-  --warning: oklch(0.5 0.13 70);
-  --warning-bg: oklch(0.75 0.14 70 / 0.14);
-  --warning-border: oklch(0.75 0.14 70 / 0.35);
-  --neutral-pill-bg: #f0f0f3;
-  --bar-inactive: #dcdde3;
-  --highlight-card: #17181b;
-  --highlight-card-text: #e6e7ea;
-  --key-bg: #ffffff;
-  --overlay: rgba(23, 24, 27, 0.35);
-  --shadow-modal: 0 30px 80px rgba(0, 0, 0, 0.18);
+  --bg-subtle: #f8f1da;
+  --bg-row-group: #f8f1da;
+  --bg-hover: #f5edd2;
+  --bg-active: #ede3c3;
+  --border: #e8dfc4;
+  --border-subtle: #f0e8cf;
+  --border-control: #857a86;
+  --border-strong: #c9bda6;
+  --control-off: #857a86;
+  --text: #201322;
+  --text-2: #3d2f40;
+  --text-3: #54465a;
+  --text-muted: #615362;
+  --text-faint: #6b5d6c;
+  --text-ghost: #b0a397;
+  --accent: #4350c4;
+  --accent-soft-bg: #e9e9fa;
+  --accent-soft-border: #a3aae6;
+  --accent-text: #4350c4;
+  --positive: #0f6b41;
+  --positive-bg: #d8efdc;
+  --negative: #b3261e;
+  --negative-bg: #fbe0d8;
+  --warning: #9c2f6b;
+  --warning-bg: #fae3ec;
+  --warning-border: #dba3bf;
+  --bar-inactive: #ddd2b4;
+  --dots: #201322;
+  --chart-1: #4f5bd3;
+  --chart-2: #17865a;
+  --chart-3: #b8571a;
+  --chart-4: #1a83a8;
+  --chart-5: #4b3d4e;
+  --chart-6: #a83fa0;
+  --overlay: rgba(32, 19, 34, 0.45);
+  --shadow-popup: 4px 4px 0 rgba(32, 19, 34, 0.18);
 }
 
 @theme inline {
   --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-ink: var(--ink);
+  --color-cream: var(--cream);
+  --color-amber: var(--amber);
+  --color-hero: var(--hero);
+  --color-red: var(--red);
   --color-bg: var(--bg);
   --color-sidebar: var(--bg-sidebar);
   --color-panel: var(--bg-panel);
@@ -151,7 +165,6 @@
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-bg);
   --color-warning-line: var(--warning-border);
-  --color-pill: var(--neutral-pill-bg);
   --color-bar: var(--bar-inactive);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -160,10 +173,6 @@
   --color-chart-5: var(--chart-5);
   --color-chart-6: var(--chart-6);
   --color-overlay: var(--overlay);
-  --color-highlight: var(--highlight-card);
-  --color-highlight-fg: var(--highlight-card-text);
-  --color-highlight-fg-2: var(--highlight-card-text-2);
-  --color-highlight-muted: var(--highlight-card-muted);
   --ease-crisp: cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -182,6 +191,10 @@ body {
   html,
   body {
     font-size: 15px;
+  }
+  /* What the keyboard reaches stops above the tab bar. */
+  html {
+    scroll-padding-bottom: 80px;
   }
 }
 
@@ -213,6 +226,14 @@ body {
   --ts-chart-tooltip-active-row-background: transparent;
   --ts-chart-tooltip-active-row-font-weight: inherit;
 }
+/* The library draws its axis labels at 68% opacity, too pale for their size. */
+.ts-chart__axes text {
+  fill-opacity: 1;
+}
+/* The chart takes the focus when it is touched, which browsers outline as a plain `:focus`. */
+.ts-chart:focus:not(:focus-visible) {
+  outline: none;
+}
 
 .num {
   font-family: var(--font-mono);
@@ -224,9 +245,119 @@ body {
   outline-offset: 1px;
 }
 
+@layer base {
+  .surface {
+    color: var(--text);
+    font: 400 1rem / 1.45 var(--font-sans);
+    letter-spacing: normal;
+  }
+}
+
+/* Titles and headline amounts. One weight, the only one loaded. */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+/* The tilted dash of the icon: "you are here". Sized by its user. */
+@utility dash {
+  display: inline-block;
+  flex: none;
+  border-radius: 26% / 32%;
+  background: var(--amber);
+  transform: rotate(-11deg);
+}
+
+/* Amber alone is too pale on paper: it takes the icon's ink outline there, not on an indigo block. */
+[data-theme="light"] .dash {
+  box-shadow: 0 0 0 1.25px var(--ink);
+}
+[data-theme="light"] .tab-on {
+  box-shadow: inset 0 -1.25px 0 var(--ink);
+}
+[data-theme="light"] .hero :is(.dash, .tab-on) {
+  box-shadow: none;
+}
+
+/* Halftone in the text color: what has not happened yet. */
+@utility halftone {
+  background-image: radial-gradient(circle, currentColor 1.35px, transparent 1.55px);
+  background-size: 4px 4px;
+}
+
+/*
+ * An indigo block in either theme. It redefines the tokens for what it holds, so tabs, buttons,
+ * links and focus rings inside turn cream without knowing where they are.
+ */
+@utility hero {
+  --text: var(--cream);
+  --text-2: var(--cream);
+  --text-3: var(--cream);
+  --text-muted: var(--cream);
+  --text-faint: var(--cream);
+  --text-ghost: #a3abec;
+  --accent: var(--cream);
+  --accent-text: var(--cream);
+  --negative: var(--cream);
+  --border: #7782e2;
+  --border-control: var(--cream);
+  --bg: var(--hero);
+  --bg-hover: #434ec0;
+  --bg-active: #434ec0;
+  background-color: var(--hero);
+  color: var(--cream);
+}
+
+/*
+ * A sheet of paper laid slightly askew, its content straight. Both layers sit behind the content
+ * in the element's own stacking context, so the element itself takes no background.
+ */
+@utility cutout {
+  position: relative;
+  isolation: isolate;
+  color: var(--ink);
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 4px;
+    background: var(--cream);
+    transform: rotate(-1.6deg);
+  }
+  &::before {
+    inset: 7px -7px -7px 7px;
+    z-index: -2;
+    background: radial-gradient(circle, var(--dots) 1.5px, transparent 1.75px) 0 0 / 4.6px 4.6px;
+  }
+}
+[data-theme="light"] .cutout::after {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+/* A dialog on its halftone shadow, drawn like the cutout: no background of its own. */
+@utility paper {
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 14px;
+    background: var(--bg-elevated);
+  }
+  &::before {
+    inset: 12px -12px -12px 12px;
+    z-index: -2;
+    background: radial-gradient(circle, #6572e8 2px, transparent 2.3px) 0 0 / 6.4px 6.4px;
+  }
+}
+
 ::selection {
   background: var(--accent-solid);
-  color: #fff;
+  color: var(--cream);
 }
 
 /* Amounts fade from the old to the new value instead of counting up. */
@@ -280,6 +411,34 @@ body {
     view-transition-name: fab;
   }
 }
+.fab {
+  transition:
+    translate 160ms var(--ease-crisp),
+    opacity 160ms var(--ease-crisp);
+}
+/* Out of the way while the page scrolls down, or while a swiped row shows its actions. */
+.fab[data-away]:not(:focus-visible),
+body:has([data-swiped]) .fab {
+  translate: 0 24px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A line under the phone's header once rows pass beneath it. */
+@supports (animation-timeline: scroll()) {
+  @media (max-width: 767px) {
+    .page-header:not(.hero) {
+      animation: header-line linear both;
+      animation-timeline: scroll();
+      animation-range: 0 12px;
+    }
+  }
+}
+@keyframes header-line {
+  to {
+    box-shadow: 0 1px 0 var(--border);
+  }
+}
 @keyframes fade-out {
   to {
     opacity: 0;
@@ -306,6 +465,10 @@ body {
     transform: translateX(-25%);
     opacity: 0.6;
   }
+}
+/* The group lasts 250 ms by default, during which the page takes no tap: longer than the fades it holds. */
+html:active-view-transition-type(tab)::view-transition-group(*) {
+  animation-duration: 160ms;
 }
 html:active-view-transition-type(tab)::view-transition-old(root) {
   animation: fade-out 90ms var(--ease-crisp) both;

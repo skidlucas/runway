@@ -193,7 +193,7 @@ export const DashboardPage = Html.component({
     const current = currentOf(list, h.props.id)
     if (!current)
       return h.div.class("contents").children(
-        PageHeader(h, { title: "Tableau de bord" }),
+        PageHeader(h, { title: "Tableau de bord", fromMore: true }),
         h.queries.dashboards._tag === "Failure"
           ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-4" })
           : h.queries.dashboards._tag === "Success"
@@ -219,13 +219,14 @@ export const DashboardPage = Html.component({
       })
     return h.div.class("contents").children(
       PageHeader(h, {
+        fromMore: true,
         title: "Tableau de bord",
         crumb: Menu(h, {
           id: "dashboards",
           overlay: m.overlay,
           onOverlay,
           align: "start",
-          trigger: Button(h, { variant: "ghost", size: "sm", class: "-ml-2.5 max-md:h-auto max-md:text-[22px] max-md:font-semibold max-md:text-fg" })
+          trigger: Button(h, { variant: "ghost", size: "sm", class: "-ml-2.5 max-md:h-auto max-md:text-[23px] max-md:display max-md:text-fg" })
             .attr("title", "Changer de tableau de bord")
             .children(current.name, Icon(h, ChevronDown, { size: 13 })),
           items: [
@@ -346,7 +347,7 @@ const widgetCard = (
   return h.section
     .key(widget.id)
     .attrs({ "aria-label": title, "data-testid": "dashboard-widget" })
-    .class("flex min-h-[220px] min-w-0 flex-col rounded-[10px] border border-line p-4", SPAN[widget.size], editing && "border-dashed")
+    .class("flex min-w-0 md:min-h-[220px] flex-col rounded-[10px] border border-line p-4", SPAN[widget.size], editing && "border-dashed")
     .children(
       h.header
         .class("flex items-center gap-2 pb-3")

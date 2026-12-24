@@ -14,7 +14,7 @@ import { CommandsLive, RefreshData, SyncSchedules } from "#data/commands"
 import { QueriesLive } from "#data/queries"
 import { browserTimeZone, localToday } from "#lib/local-time"
 import { pageTransition } from "#lib/page-transitions"
-import { Pages } from "#pages/Pages"
+import { PageData, Pages } from "#pages/Pages"
 import { LoginPage } from "#pages/login/LoginPage"
 import { AppRoute } from "#routes"
 
@@ -63,6 +63,15 @@ const pageTitle = (route: AppRoute) => {
   return title ? `${title} · runway` : "runway"
 }
 
+/** The pages with a floating button that adds an operation. The others add something else, or nothing. */
+const ENTRY_PAGES: ReadonlySet<AppRoute["_tag"]> = new Set(["Forecast", "Budget", "Register"])
+
+/** A new operation goes to the account on screen. */
+const entryDefaults = (route: AppRoute): EntryDefaults => {
+  const account = route._tag === "Register" ? route.params.accountId : route._tag === "Forecast" ? route.search.account : undefined
+  return account === undefined || account === "all" ? {} : { accountId: account }
+}
+
 const syncSchedules = () =>
   SyncSchedules.make({ timeZone: browserTimeZone() }).pipe(
     Command.match({
@@ -98,7 +107,9 @@ const AppNoDeps = Html.component({
     // Due schedules are booked by an explicit call once a day per tab, not by the data reads: a
     // read must not write. What it books then refreshes the data on screen.
     Ticked: ($, { today }) => {
-      const next = $.evolve({ today })
+      const newDay = $.evolve({ today })
+      // Forecasts and due dates count from today: a page left open past midnight would keep yesterday's.
+      const next = today === $.model.today ? newDay : newDay.run(RefreshData.make({ kinds: ["transactions", "schedules"] }).pipe(Command.asNoop))
       if ($.model.syncedOn === today || $.model.route._tag === "Login") return next
       return next.evolve({ syncedOn: today }).run(syncSchedules())
     },
@@ -139,7 +150,7 @@ const AppNoDeps = Html.component({
         "keydown",
         (key) => {
           if ((key.meta || key.ctrl) && key.key.toLowerCase() === "k") return AppMessage.ToggledPalette()
-          if ((key.key === "n" || key.key === "N") && !shortcutBlocked(key)) return AppMessage.RequestedEntry({ defaults: {} })
+          if ((key.key === "n" || key.key === "N") && !shortcutBlocked(key)) return AppMessage.RequestedEntry({ defaults: entryDefaults(model.route) })
           return undefined
         },
         { preventDefault: true },
@@ -170,11 +181,18 @@ const AppNoDeps = Html.component({
                     h.div.class("max-md:hidden").children(Sidebar(h, { key: "sidebar", props: { route: model.route } })),
                     h.main
                       .attrs({ id: "main", tabindex: "-1" })
-                      .class("flex min-w-0 flex-col outline-none max-md:pb-[calc(148px+env(safe-area-inset-bottom))]")
+                      .class("flex min-w-0 flex-col outline-none max-md:pb-[calc(148px+env(safe-area-inset-bottom))] md:pointer-coarse:pb-[88px]")
                       .children(Pages(h, model.route)),
                   ),
-                TabBar(h, model.route),
-                Fab(h, AppMessage.RequestedEntry({ defaults: {} })),
+                TabBar(h, { key: "tabs", props: { route: model.route } }),
+                PageData(h, { key: "page-data", props: { mobile: model.mobile } }),
+                ENTRY_PAGES.has(model.route._tag)
+                  ? Fab(h, {
+                      label: "Nouvelle opération",
+                      onClick: AppMessage.RequestedEntry({ defaults: entryDefaults(model.route) }),
+                      inHeader: model.route._tag === "Register",
+                    })
+                  : null,
                 model.palette ? CommandPalette(h, { key: "palette", onEmit: () => AppMessage.ClosedPalette() }) : null,
                 model.entry ? TransactionEntry(h, { key: "entry", props: model.entry, onEmit: () => AppMessage.ClosedEntry() }) : null,
               ],
