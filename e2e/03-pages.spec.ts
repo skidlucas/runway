@@ -34,6 +34,15 @@ test("the forecast steps through the next twelve months, never before the curren
   await expect(next).toBeDisabled()
 })
 
+test("a forecast left open past midnight is read again for the new day", async ({ page }) => {
+  await open(page, "/forecast")
+  await expect(page.getByText("Aujourd'hui", { exact: true }).first()).toBeVisible()
+  const read = page.waitForRequest((request) => (request.postData() ?? "").includes('"GetForecast"'))
+  await page.clock.setFixedTime(Date.now() + 86_400_000)
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+  await read
+})
+
 test("the forecast opens on the first budget account, in the order set on the accounts page", async ({ page }) => {
   // The forecast's account tabs list the budget accounts in the accounts page order, then "Tous".
   await open(page, "/forecast")

@@ -107,7 +107,9 @@ const AppNoDeps = Html.component({
     // Due schedules are booked by an explicit call once a day per tab, not by the data reads: a
     // read must not write. What it books then refreshes the data on screen.
     Ticked: ($, { today }) => {
-      const next = $.evolve({ today })
+      const newDay = $.evolve({ today })
+      // Forecasts and due dates count from today: a page left open past midnight would keep yesterday's.
+      const next = today === $.model.today ? newDay : newDay.run(RefreshData.make({ kinds: ["transactions", "schedules"] }).pipe(Command.asNoop))
       if ($.model.syncedOn === today || $.model.route._tag === "Login") return next
       return next.evolve({ syncedOn: today }).run(syncSchedules())
     },
