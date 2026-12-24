@@ -345,7 +345,9 @@ export const ContextMenu = <M, R = never>(
     // Once closed, the kit keeps the row it opened on, so the focus can go back there.
     props: { open: rowId !== null, items: valued(items), ...(rowId === null ? {} : { triggerId: `${prefix}${rowId}` }) },
     onEmit: {
-      RequestedOpen: ({ triggerId }) => (triggerId?.startsWith(prefix) ? options.onOverlay(opened(triggerId)) : undefined),
+      // A row with nothing to offer opens no empty menu. A search or a refresh can also take the row away under a held finger.
+      RequestedOpen: ({ triggerId }) =>
+        triggerId?.startsWith(prefix) && options.itemsFor(triggerId.slice(prefix.length)).length > 0 ? options.onOverlay(opened(triggerId)) : undefined,
       RequestedClose: () => options.onOverlay(null),
       Picked: ({ value }) => pickedMsg(items, value),
       Highlighted: () => undefined,
