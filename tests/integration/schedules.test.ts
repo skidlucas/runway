@@ -413,4 +413,23 @@ describe("Schedule suggestions", () => {
     expect(suggested).toContain("Streaming")
     expect(suggested).not.toContain("Salle de sport")
   })
+
+  it("does not suggest a payment planned by a schedule without a payee", async () => {
+    await h.run(
+      Schedules.use((s) =>
+        s.create({
+          name: "Streaming",
+          payee: { kind: "none" },
+          accountId: other,
+          categoryId: null,
+          amount: -1_399,
+          recurrence: { unit: "month", interval: 1 },
+          startDate: addDays(today, 5),
+          autoPost: false,
+        }),
+      ),
+    )
+    const suggested = (await h.run(Schedules.use((s) => s.suggestions))).map((c) => c.payeeName)
+    expect(suggested).not.toContain("Streaming")
+  })
 })

@@ -54,10 +54,36 @@ const MIN_REGULAR_FRACTION = 0.75
 /** A series silent for longer than this many periods has stopped. */
 const STOPPED_AFTER_PERIODS = 2
 
+const closeAmount = (amount: number, reference: number) =>
+  Math.abs(amount - reference) <= Math.max(Math.abs(reference) * AMOUNT_TOLERANCE.ratio, AMOUNT_TOLERANCE.minCents)
+
 /** Fraction of the amounts close enough to `reference`. */
-const stableAmountFraction = (amounts: ReadonlyArray<number>, reference: number) => {
-  const tolerance = Math.max(Math.abs(reference) * AMOUNT_TOLERANCE.ratio, AMOUNT_TOLERANCE.minCents)
-  return amounts.filter((a) => Math.abs(a - reference) <= tolerance).length / amounts.length
+const stableAmountFraction = (amounts: ReadonlyArray<number>, reference: number) =>
+  amounts.filter((a) => closeAmount(a, reference)).length / amounts.length
+
+export type ScheduledPayment = {
+  readonly name: string | null
+  readonly payeeId: string | null
+  readonly accountId: string
+  readonly categoryId: string | null
+  readonly amount: number
+  readonly recurrence: Recurrence
+}
+
+/**
+ * Whether a schedule already plans the payment found. A schedule may have no payee: its name, or
+ * its category and amount, then tell which payment it is.
+ */
+export const isScheduled = (found: RecurringCandidate, schedule: ScheduledPayment) => {
+  if (schedule.accountId !== found.accountId) return false
+  if (schedule.payeeId !== null) return schedule.payeeId === found.payeeId
+  return (
+    schedule.amount < 0 === found.amount < 0 &&
+    schedule.recurrence.unit === found.recurrence.unit &&
+    schedule.recurrence.interval === found.recurrence.interval &&
+    (schedule.name?.trim().toLowerCase() === found.payeeName.trim().toLowerCase() ||
+      (schedule.categoryId !== null && schedule.categoryId === found.categoryId && closeAmount(schedule.amount, found.amount)))
+  )
 }
 
 /**
