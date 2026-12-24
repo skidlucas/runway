@@ -10,7 +10,10 @@ const expected = JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/act
   accounts: Record<string, { balance: number; count: number }>
 }
 const euros = (c: number) =>
-  new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(c / 100).replace(/[  ]/g, " ").replace("-", "−")
+  new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" })
+    .format(c / 100)
+    .replace(/[  ]/g, " ")
+    .replace("-", "−")
 
 test("loads the demo only into an empty budget, after wiping everything", async ({ page }) => {
   await open(page, "/settings/data")

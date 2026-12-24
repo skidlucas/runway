@@ -80,9 +80,7 @@ export const buttonClass = ({ variant = "secondary", size = "md" }: { variant?: 
   )
 
 export const Spinner = <M>(h: H<M>, className?: string) =>
-  h.span
-    .attr("aria-hidden", "true")
-    .class("inline-block h-3.5 w-3.5 animate-spin rounded-full border-[1.5px] border-current border-t-transparent", className)
+  h.span.attr("aria-hidden", "true").class("inline-block h-3.5 w-3.5 animate-spin rounded-full border-[1.5px] border-current border-t-transparent", className)
 
 /**
  * A button: the caller chains `.on("click", …)` and its children. `loading` shows a spinner in
@@ -159,7 +157,13 @@ export const Textarea = <M>(h: H<M>, className?: string) =>
  */
 export const Field = <M, R = never>(
   h: H<M>,
-  options: { readonly label: string; readonly hint?: string | undefined; readonly class?: string; readonly group?: boolean; readonly children: View.Input<M, R> },
+  options: {
+    readonly label: string
+    readonly hint?: string | undefined
+    readonly class?: string
+    readonly group?: boolean
+    readonly children: View.Input<M, R>
+  },
 ) =>
   (options.group ? h.div.attrs({ role: "group", "aria-label": options.label }) : h.label)
     .class("flex flex-col gap-1.5", options.class)
@@ -170,12 +174,15 @@ export const Field = <M, R = never>(
     )
 
 export const SearchInput = <M>(h: H<M>, options: { readonly shortcut?: string; readonly class?: string; readonly wrapperClass?: string } = {}) => ({
+  // oxlint-disable-next-line typescript/no-explicit-any -- the input's own type is kept by `I`.
   wrap: <I extends View.Content<M, any>>(input: I) =>
-    h.div.class("relative", options.wrapperClass).children(
-      Icon(h, Search, { size: 14, class: "pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" }),
-      input,
-      options.shortcut ? Kbd(h, "pointer-events-none absolute right-2 top-1/2 -translate-y-1/2").children(options.shortcut) : null,
-    ),
+    h.div
+      .class("relative", options.wrapperClass)
+      .children(
+        Icon(h, Search, { size: 14, class: "pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" }),
+        input,
+        options.shortcut ? Kbd(h, "pointer-events-none absolute right-2 top-1/2 -translate-y-1/2").children(options.shortcut) : null,
+      ),
   input: Input(h, cx("pl-8", options.shortcut && "pr-8", options.class)),
 })
 
@@ -264,7 +271,11 @@ export const Tabs = <M, T extends string, R = never>(
     readonly key?: string
     readonly value: T | null
     readonly onChange: (value: T) => M
-    readonly items: ReadonlyArray<{ readonly value: T; readonly label: View.Input<M, R>; readonly action?: { readonly label: string; readonly icon: IconNode; readonly msg: M } }>
+    readonly items: ReadonlyArray<{
+      readonly value: T
+      readonly label: View.Input<M, R>
+      readonly action?: { readonly label: string; readonly icon: IconNode; readonly msg: M }
+    }>
     readonly label: string
     readonly class?: string
     /** After the last tab, e.g. a menu holding the less used ones. */
@@ -277,7 +288,12 @@ export const Tabs = <M, T extends string, R = never>(
     onEmit: { Selected: ({ value }) => options.onChange(value as T) },
     view: (tabs) =>
       tabs
-        .list(h.div.attr("aria-label", options.label).onMount(SelectedTabInView({})).class("flex items-end gap-1 overflow-x-auto border-b border-line px-5", options.class))
+        .list(
+          h.div
+            .attr("aria-label", options.label)
+            .onMount(SelectedTabInView({}))
+            .class("flex items-end gap-1 overflow-x-auto border-b border-line px-5", options.class),
+        )
         .children(
           options.items.map((item) => {
             const active = item.value === options.value
@@ -292,7 +308,11 @@ export const Tabs = <M, T extends string, R = never>(
                   .tab({
                     element: h.button
                       .key(item.value)
-                      .class("h-9 whitespace-nowrap px-2.5 outline-none focus-visible:text-fg max-md:h-[44px]", active && "font-semibold", item.action && "pr-1"),
+                      .class(
+                        "h-9 whitespace-nowrap px-2.5 outline-none focus-visible:text-fg max-md:h-[44px]",
+                        active && "font-semibold",
+                        item.action && "pr-1",
+                      ),
                     value: item.value,
                   })
                   .children(item.label),
@@ -376,7 +396,16 @@ export const Money = <M>(
 /** Says "overspent" without its color: a stroke and a dot, readable at the size of the figures. */
 export const OverspentMark = <M>(h: H<M>, height = 10) =>
   h.svg
-    .attrs({ width: String(height * 0.4), height: String(height), viewBox: "0 0 4 10", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "aria-hidden": "true" })
+    .attrs({
+      width: String(height * 0.4),
+      height: String(height),
+      viewBox: "0 0 4 10",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "aria-hidden": "true",
+    })
     .children(h.path.attrs({ d: "M2 1v4.5M2 9h.01" }))
 
 export const AmountPill = <M>(h: H<M>, value: number, options: { readonly currency?: boolean; readonly class?: string } = {}) =>
@@ -403,7 +432,9 @@ export const BigMoney = <M>(h: H<M>, value: number, className?: string) => {
 /** The headline amount of a `hero` block, whose indigo leaves no room for red text: overdrawn, it sits on red. */
 export const HeroMoney = <M>(h: H<M>, value: number, className?: string) =>
   value < 0
-    ? h.span.class("inline-flex w-fit items-center gap-2 rounded-[10px] bg-red px-2.5 pb-1.5 pt-1").children(OverspentMark(h, 22), BigMoney(h, value, className))
+    ? h.span
+        .class("inline-flex w-fit items-center gap-2 rounded-[10px] bg-red px-2.5 pb-1.5 pt-1")
+        .children(OverspentMark(h, 22), BigMoney(h, value, className))
     : BigMoney(h, value, className)
 
 /** The day an account goes below zero. */
@@ -454,7 +485,14 @@ export const Dot = <M>(h: H<M>, color: string, className?: string) =>
 
 /** Gives each child of a table row the cell role, so a screen reader names the column of what it reads. */
 export const asCells = <M, C extends ReadonlyArray<unknown>>(h: H<M>, role: "cell" | "columnheader", children: C): C =>
-  children.map((child) => (child === null ? null : h.div.class("contents").attr("role", role).children(child as never))) as never
+  children.map((child) =>
+    child === null
+      ? null
+      : h.div
+          .class("contents")
+          .attr("role", role)
+          .children(child as never),
+  ) as never
 
 export const EmptyState = <M, R = never>(
   h: H<M>,

@@ -46,7 +46,13 @@ export class Accounts extends Context.Service<
     create(input: AccountInput): Effect.Effect<string, DbError | Invalid | NotFound>
     update(
       id: string,
-      patch: { name?: string | undefined; kind?: AccountKind | undefined; offBudget?: boolean | undefined; inForecast?: boolean | undefined; inNetWorth?: boolean | undefined },
+      patch: {
+        name?: string | undefined
+        kind?: AccountKind | undefined
+        offBudget?: boolean | undefined
+        inForecast?: boolean | undefined
+        inNetWorth?: boolean | undefined
+      },
     ): Effect.Effect<void, DbError | Invalid | NotFound>
     setClosed(id: string, closed: boolean): Effect.Effect<void, DbError | NotFound>
     /** Deletes an account and its transactions. Transfers to it become plain transactions on the other side. */
@@ -162,7 +168,13 @@ export class Accounts extends Context.Service<
 
       const update = Effect.fn("Accounts.update")(function* (
         id: string,
-        patch: { name?: string | undefined; kind?: AccountKind | undefined; offBudget?: boolean | undefined; inForecast?: boolean | undefined; inNetWorth?: boolean | undefined },
+        patch: {
+          name?: string | undefined
+          kind?: AccountKind | undefined
+          offBudget?: boolean | undefined
+          inForecast?: boolean | undefined
+          inNetWorth?: boolean | undefined
+        },
       ) {
         const before = yield* find(id)
         const values: Partial<typeof accounts.$inferInsert> = {}
@@ -194,9 +206,7 @@ export class Accounts extends Context.Service<
               )
               .bind(id),
             // A starting balance funds the budget only from a budgeted account.
-            db.d1
-              .prepare("UPDATE transactions SET category_id = ? WHERE account_id = ? AND starting_balance = 1")
-              .bind(startingBalanceCategory, id),
+            db.d1.prepare("UPDATE transactions SET category_id = ? WHERE account_id = ? AND starting_balance = 1").bind(startingBalanceCategory, id),
           ])
         }
       })
@@ -230,9 +240,7 @@ export class Accounts extends Context.Service<
             // "Account is …" can no longer match: a rule that required it is switched off rather
             // than left to apply to every account.
             const enabled = r.enabled && r.conditionsOp === "or" && conditions.length > 0
-            return db.d1
-              .prepare("UPDATE rules SET conditions = ?, enabled = ? WHERE id = ?")
-              .bind(JSON.stringify(conditions), enabled ? 1 : 0, r.id)
+            return db.d1.prepare("UPDATE rules SET conditions = ?, enabled = ? WHERE id = ?").bind(JSON.stringify(conditions), enabled ? 1 : 0, r.id)
           })
         yield* db.use(async (_, d1) => {
           await d1.batch([
@@ -244,12 +252,8 @@ export class Accounts extends Context.Service<
               .bind(id, payeeId),
             d1.prepare("DELETE FROM transactions WHERE account_id = ?").bind(id),
             d1.prepare("DELETE FROM schedules WHERE account_id = ?").bind(id),
-            d1
-              .prepare("UPDATE transactions SET payee_id = ?2 WHERE payee_id IN (SELECT id FROM payees WHERE transfer_account_id = ?1)")
-              .bind(id, payeeId),
-            d1
-              .prepare("UPDATE schedules SET payee_id = ?2 WHERE payee_id IN (SELECT id FROM payees WHERE transfer_account_id = ?1)")
-              .bind(id, payeeId),
+            d1.prepare("UPDATE transactions SET payee_id = ?2 WHERE payee_id IN (SELECT id FROM payees WHERE transfer_account_id = ?1)").bind(id, payeeId),
+            d1.prepare("UPDATE schedules SET payee_id = ?2 WHERE payee_id IN (SELECT id FROM payees WHERE transfer_account_id = ?1)").bind(id, payeeId),
             ...ruleUpdates,
             d1.prepare("DELETE FROM payees WHERE transfer_account_id = ?").bind(id),
             d1.prepare("DELETE FROM accounts WHERE id = ?").bind(id),

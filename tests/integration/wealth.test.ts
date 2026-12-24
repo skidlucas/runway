@@ -30,11 +30,7 @@ const manual = (overrides: Partial<AssetInput> = {}): AssetInput => ({
 const coin = (price: number): CoinMarket => ({ price, change24h: null, change7d: null, hourly: [], updatedAt: null })
 
 const openCourant = (h: Harness, name = "Courant") =>
-  h.run(
-    Accounts.use((a) =>
-      a.create({ name, kind: "checking", offBudget: false, startingBalance: 2_000_00, startingDate: `${addMonths(month, -14)}-01` }),
-    ),
-  )
+  h.run(Accounts.use((a) => a.create({ name, kind: "checking", offBudget: false, startingBalance: 2_000_00, startingDate: `${addMonths(month, -14)}-01` })))
 
 describe("Wealth with only a budget account", () => {
   let h: Harness
@@ -154,17 +150,62 @@ describe("Wealth", () => {
   it("refreshes automatic estimates in one call per source", async () => {
     const btc = await h.run(
       Wealth.use((w) =>
-        w.create(manual({ name: "Bitcoin", type: "crypto", purchase: null, declared: null, retained: "estimated", source: { kind: "crypto", coinId: "bitcoin", quantity: 0.5 } })),
+        w.create(
+          manual({
+            name: "Bitcoin",
+            type: "crypto",
+            purchase: null,
+            declared: null,
+            retained: "estimated",
+            source: { kind: "crypto", coinId: "bitcoin", quantity: 0.5 },
+          }),
+        ),
       ),
     )
     expect(calls.crypto).toBe(1)
     await h.run(
       Wealth.use((w) =>
         Effect.all([
-          w.create(manual({ name: "Ether", type: "crypto", purchase: null, declared: null, retained: "estimated", source: { kind: "crypto", coinId: "ethereum", quantity: 2 } })),
-          w.create(manual({ name: "PEA", type: "investment", purchase: { amount: 31_000_00, date: null }, declared: null, retained: "estimated", source: { kind: "stock", symbol: "CW8.PA", quantity: 10 } })),
-          w.create(manual({ name: "Appartement", type: "real_estate", purchase: { amount: 245_000_00, date: "2019-06-01" }, declared: null, retained: "estimated", source: { kind: "real_estate", inseeCode: "69387", surface: 62, propertyType: "apartment" } })),
-          w.create(manual({ name: "Maison", type: "real_estate", purchase: { amount: 150_000_00, date: "2010-01-01" }, declared: null, retained: "estimated", source: { kind: "real_estate", inseeCode: "01001", surface: 90, propertyType: "house" } })),
+          w.create(
+            manual({
+              name: "Ether",
+              type: "crypto",
+              purchase: null,
+              declared: null,
+              retained: "estimated",
+              source: { kind: "crypto", coinId: "ethereum", quantity: 2 },
+            }),
+          ),
+          w.create(
+            manual({
+              name: "PEA",
+              type: "investment",
+              purchase: { amount: 31_000_00, date: null },
+              declared: null,
+              retained: "estimated",
+              source: { kind: "stock", symbol: "CW8.PA", quantity: 10 },
+            }),
+          ),
+          w.create(
+            manual({
+              name: "Appartement",
+              type: "real_estate",
+              purchase: { amount: 245_000_00, date: "2019-06-01" },
+              declared: null,
+              retained: "estimated",
+              source: { kind: "real_estate", inseeCode: "69387", surface: 62, propertyType: "apartment" },
+            }),
+          ),
+          w.create(
+            manual({
+              name: "Maison",
+              type: "real_estate",
+              purchase: { amount: 150_000_00, date: "2010-01-01" },
+              declared: null,
+              retained: "estimated",
+              source: { kind: "real_estate", inseeCode: "01001", surface: 90, propertyType: "house" },
+            }),
+          ),
         ]),
       ),
     )
@@ -193,10 +234,7 @@ describe("Wealth", () => {
     expect(historyCalls).toBe(1)
     await h.run(Wealth.use((w) => w.refresh({ ids: [btc] })))
     expect(historyCalls).toBe(1)
-    const { results: valuations } = await h.d1
-      .prepare("SELECT date FROM asset_valuations WHERE asset_id = ? ORDER BY date")
-      .bind(btc)
-      .all<{ date: string }>()
+    const { results: valuations } = await h.d1.prepare("SELECT date FROM asset_valuations WHERE asset_id = ? ORDER BY date").bind(btc).all<{ date: string }>()
     expect(valuations.filter((v) => v.date === today)).toHaveLength(1)
     // Backfilled: one automatic estimate per past month-end, from the price history.
     const monthEnds = monthRange(addMonths(month, -12), addMonths(month, -1)).map(lastDay)
@@ -208,7 +246,17 @@ describe("Wealth", () => {
 
   it("builds the history from month-end values", async () => {
     const id = await h.run(
-      Wealth.use((w) => w.create(manual({ name: "Voiture", type: "vehicle", purchase: { amount: 20_000_00, date: `${addMonths(month, -6)}-15` }, declared: null, retained: "estimated" }))),
+      Wealth.use((w) =>
+        w.create(
+          manual({
+            name: "Voiture",
+            type: "vehicle",
+            purchase: { amount: 20_000_00, date: `${addMonths(month, -6)}-15` },
+            declared: null,
+            retained: "estimated",
+          }),
+        ),
+      ),
     )
     await h.run(Wealth.use((w) => w.addValuation({ assetId: id, date: lastDay(addMonths(month, -3)), amount: 18_000_00 })))
     const overview = await h.run(Wealth.use((w) => w.overview))
@@ -228,7 +276,16 @@ describe("Wealth", () => {
   it("counts only the part owned, from amounts entered for the whole asset", async () => {
     const flat = await h.run(
       Wealth.use((w) =>
-        w.create(manual({ name: "Appartement à deux", type: "real_estate", share: 5_000, declared: null, retained: "purchase", purchase: { amount: 300_000_00, date: "2020-01-01" } })),
+        w.create(
+          manual({
+            name: "Appartement à deux",
+            type: "real_estate",
+            share: 5_000,
+            declared: null,
+            retained: "purchase",
+            purchase: { amount: 300_000_00, date: "2020-01-01" },
+          }),
+        ),
       ),
     )
     const loan = await h.run(
@@ -301,7 +358,20 @@ describe("Wealth", () => {
   it("dates a loan stored with its drawdown date by its first installment, one month later", async () => {
     const terms = { kind: "loan" as const, principal: 100_000_00, annualRatePct: 0, months: 100, overrides: [{ installment: 2, payment: 0 }] }
     const legacy = { ...terms, startDate: "2026-01-31" }
-    const id = await h.run(Wealth.use((w) => w.create(manual({ name: "Ancien prêt", type: "loan", purchase: null, declared: null, retained: "estimated", source: { ...terms, firstPaymentDate: "2026-02-28" } }))))
+    const id = await h.run(
+      Wealth.use((w) =>
+        w.create(
+          manual({
+            name: "Ancien prêt",
+            type: "loan",
+            purchase: null,
+            declared: null,
+            retained: "estimated",
+            source: { ...terms, firstPaymentDate: "2026-02-28" },
+          }),
+        ),
+      ),
+    )
     await h.d1.prepare("UPDATE assets SET source = ? WHERE id = ?").bind(JSON.stringify(legacy), id).run()
     const sql = readFileSync(join(process.cwd(), "drizzle/20261005080641_loan_first_payment/migration.sql"), "utf8")
     await h.d1.prepare(sql).run()
@@ -322,9 +392,9 @@ describe("Wealth", () => {
     await expect(h.run(Wealth.use((w) => w.create(manual({ type: "loan" }))))).rejects.toThrow(/capital/)
     await expect(h.run(Wealth.use((w) => w.create(manual({ share: 0 }))))).rejects.toThrow(/part détenue/)
     await expect(h.run(Wealth.use((w) => w.create(manual({ share: 12_000 }))))).rejects.toThrow(/part détenue/)
-    await expect(
-      h.run(Wealth.use((w) => w.create(manual({ type: "crypto", source: { kind: "crypto", coinId: "bitcoin", quantity: 0 } })))),
-    ).rejects.toThrow(/quantité/)
+    await expect(h.run(Wealth.use((w) => w.create(manual({ type: "crypto", source: { kind: "crypto", coinId: "bitcoin", quantity: 0 } }))))).rejects.toThrow(
+      /quantité/,
+    )
     const asset = await h.run(Wealth.use((w) => w.create(manual({ name: "Bague" }))))
     await expect(h.run(Wealth.use((w) => w.addValuation({ assetId: asset, date: addDays(today, 1), amount: 1 })))).rejects.toThrow(/futur/)
     await h.run(Wealth.use((w) => w.addValuation({ assetId: asset, date: today, amount: 1 })))
@@ -350,13 +420,17 @@ describe("Wealth", () => {
     const [courant] = await h.run(Accounts.use((a) => a.list))
     const before = await h.run(Wealth.use((w) => w.overview))
     const pea = await h.run(
-      Accounts.use((a) =>
-        a.create({ name: "PEA", kind: "investment", offBudget: true, startingBalance: 400_00, startingDate: `${addMonths(month, -14)}-01` }),
-      ),
+      Accounts.use((a) => a.create({ name: "PEA", kind: "investment", offBudget: true, startingBalance: 400_00, startingDate: `${addMonths(month, -14)}-01` })),
     )
     await h.run(
       Transactions.use((t) =>
-        t.create({ accountId: pea, date: `${addMonths(month, -2)}-05`, amount: -400_00, payee: { kind: "transfer", accountId: courant!.id }, categoryId: null }),
+        t.create({
+          accountId: pea,
+          date: `${addMonths(month, -2)}-05`,
+          amount: -400_00,
+          payee: { kind: "transfer", accountId: courant!.id },
+          categoryId: null,
+        }),
       ),
     )
     await h.run(Accounts.use((a) => a.setClosed(pea, true)))
@@ -408,7 +482,9 @@ describe("Coin histories", () => {
       ids.push(
         await h.run(
           Wealth.use((w) =>
-            w.create(manual({ name: coinId, type: "crypto", purchase: null, declared: null, retained: "estimated", source: { kind: "crypto", coinId, quantity: 1 } })),
+            w.create(
+              manual({ name: coinId, type: "crypto", purchase: null, declared: null, retained: "estimated", source: { kind: "crypto", coinId, quantity: 1 } }),
+            ),
           ),
         ),
       )
@@ -496,7 +572,16 @@ describe("Coin histories", () => {
       const create = (name: string) =>
         h.run(
           Wealth.use((w) =>
-            w.create(manual({ name, type: "crypto", purchase: null, declared: null, retained: "estimated", source: { kind: "crypto", coinId: "solana", quantity: 1 } })),
+            w.create(
+              manual({
+                name,
+                type: "crypto",
+                purchase: null,
+                declared: null,
+                retained: "estimated",
+                source: { kind: "crypto", coinId: "solana", quantity: 1 },
+              }),
+            ),
           ),
         )
       await create("Wallet 1")
@@ -516,7 +601,10 @@ describe("Coin histories", () => {
       // Today's row is the refresh's price, not the history's.
       expect(daily.at(-1)).toEqual({ date: today, price: 120 })
       expect(stored).toEqual({ at: updatedAt, prices: hourly })
-      const { results } = await h.d1.prepare("SELECT COUNT(DISTINCT asset_id) AS n FROM asset_valuations WHERE date < ?").bind(`${month}-01`).all<{ n: number }>()
+      const { results } = await h.d1
+        .prepare("SELECT COUNT(DISTINCT asset_id) AS n FROM asset_valuations WHERE date < ?")
+        .bind(`${month}-01`)
+        .all<{ n: number }>()
       expect(results[0]!.n).toBe(2)
 
       await h.run(Wealth.use((w) => w.refresh({ ids: overview.items.map((i) => i.id) })))
@@ -543,7 +631,16 @@ describe("Coin histories", () => {
     try {
       const asset = await h.run(
         Wealth.use((w) =>
-          w.create(manual({ name: "Solana", type: "crypto", purchase: null, declared: null, retained: "estimated", source: { kind: "crypto", coinId: "solana", quantity: 1 } })),
+          w.create(
+            manual({
+              name: "Solana",
+              type: "crypto",
+              purchase: null,
+              declared: null,
+              retained: "estimated",
+              source: { kind: "crypto", coinId: "solana", quantity: 1 },
+            }),
+          ),
         ),
       )
       const refresh = () => h.run(Wealth.use((w) => w.refresh({ ids: [asset] })))
@@ -578,7 +675,16 @@ describe("Coin histories", () => {
     try {
       await h.run(
         Wealth.use((w) =>
-          w.create(manual({ name: "Solana", type: "crypto", purchase: null, declared: null, retained: "estimated", source: { kind: "crypto", coinId: "solana", quantity: 1 } })),
+          w.create(
+            manual({
+              name: "Solana",
+              type: "crypto",
+              purchase: null,
+              declared: null,
+              retained: "estimated",
+              source: { kind: "crypto", coinId: "solana", quantity: 1 },
+            }),
+          ),
         ),
       )
       await h.d1.prepare("UPDATE coins SET sparkline = '[1, \"oops\"' WHERE id = 'solana'").run()
@@ -599,7 +705,16 @@ describe("Coin histories", () => {
     try {
       const id = await h.run(
         Wealth.use((w) =>
-          w.create(manual({ name: "Delisted", type: "crypto", purchase: null, declared: null, retained: "estimated", source: { kind: "crypto", coinId: "gone", quantity: 1 } })),
+          w.create(
+            manual({
+              name: "Delisted",
+              type: "crypto",
+              purchase: null,
+              declared: null,
+              retained: "estimated",
+              source: { kind: "crypto", coinId: "gone", quantity: 1 },
+            }),
+          ),
         ),
       )
       const result = await h.run(Wealth.use((w) => w.refresh({ ids: [id] })))

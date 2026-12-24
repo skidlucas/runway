@@ -34,13 +34,15 @@ export const cumulativeByDay = (daily: ReadonlyMap<Day, number>, month: Month, u
 }
 
 /** The `n` largest rows, then one row that adds up the rest (when there is a rest). */
-export const topWithRest = <T extends { readonly amount: number }>(
-  rows: ReadonlyArray<T>,
-  n: number,
-  rest: (amount: number, count: number) => T,
-): T[] => {
+export const topWithRest = <T extends { readonly amount: number }>(rows: ReadonlyArray<T>, n: number, rest: (amount: number, count: number) => T): T[] => {
   const sorted = [...rows].sort((a, b) => b.amount - a.amount)
   if (sorted.length <= n + 1) return sorted
   const others = sorted.slice(n)
-  return [...sorted.slice(0, n), rest(others.reduce((sum, r) => sum + r.amount, 0), others.length)]
+  return [
+    ...sorted.slice(0, n),
+    rest(
+      others.reduce((sum, r) => sum + r.amount, 0),
+      others.length,
+    ),
+  ]
 }

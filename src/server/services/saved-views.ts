@@ -6,12 +6,7 @@ import type { InsightViewConfig } from "../db/schema"
  * being deleted or merged) at `next`, so the views and the dashboard widgets showing them keep
  * working. Meant to run in the same batch as the deletion.
  */
-export const retargetViews = (
-  d1: D1Database,
-  kind: InsightTargetKind,
-  ids: ReadonlyArray<string>,
-  next: InsightViewConfig["target"],
-) =>
+export const retargetViews = (d1: D1Database, kind: InsightTargetKind, ids: ReadonlyArray<string>, next: InsightViewConfig["target"]) =>
   d1
     .prepare(
       `UPDATE saved_views SET config = json_set(config, '$.target', json(?))

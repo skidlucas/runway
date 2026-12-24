@@ -21,7 +21,8 @@ describe("Transfers", () => {
     h.run(Accounts.use((a) => a.create({ name, kind: "checking", offBudget, startingBalance: 0, startingDate: "2026-01-01" })))
   const create = (accountId: string, amount: number, payee: TxPayeeInput, categoryId?: string | null) =>
     h.run(Transactions.use((t) => t.create({ accountId, date: "2026-09-10", amount, payee, categoryId })))
-  const transfer = (from: string, to: string, amount: number, categoryId?: string | null) => create(from, amount, { kind: "transfer", accountId: to }, categoryId)
+  const transfer = (from: string, to: string, amount: number, categoryId?: string | null) =>
+    create(from, amount, { kind: "transfer", accountId: to }, categoryId)
   /** The rows linked to `id`: itself and its mirror, `id` first. */
   const sides = async (id: string) =>
     (
@@ -100,7 +101,9 @@ describe("Transfers", () => {
     const mirror = (await sides(id))[1]!.id
     await h.run(Transactions.use((t) => t.update(id, { payee: { kind: "name", name: "Supermarché" }, categoryId: groceries })))
     expect(await exists(mirror)).toBe(false)
-    expect(await sides(id)).toEqual([{ id, accountId: checking, amount: -10_000, date: "2026-09-10", transferId: null, categoryId: groceries, payeeAccount: null }])
+    expect(await sides(id)).toEqual([
+      { id, accountId: checking, amount: -10_000, date: "2026-09-10", transferId: null, categoryId: groceries, payeeAccount: null },
+    ])
 
     await h.run(Transactions.use((t) => t.update(id, { payee: { kind: "transfer", accountId: savings } })))
     const [out, into] = await sides(id)
@@ -126,9 +129,17 @@ describe("Transfers", () => {
   it("counts a transfer leaving the budget as spending, and one between budget accounts as nothing", async () => {
     const spent = async () => (await h.run(Budget.use((b) => b.month("2026-10")))).spent + 0
     const before = await spent()
-    await h.run(Transactions.use((t) => t.create({ accountId: checking, date: "2026-10-02", amount: -7_000, payee: { kind: "transfer", accountId: savings }, categoryId: groceries })))
+    await h.run(
+      Transactions.use((t) =>
+        t.create({ accountId: checking, date: "2026-10-02", amount: -7_000, payee: { kind: "transfer", accountId: savings }, categoryId: groceries }),
+      ),
+    )
     expect(await spent()).toBe(before)
-    await h.run(Transactions.use((t) => t.create({ accountId: checking, date: "2026-10-03", amount: -3_000, payee: { kind: "transfer", accountId: broker }, categoryId: groceries })))
+    await h.run(
+      Transactions.use((t) =>
+        t.create({ accountId: checking, date: "2026-10-03", amount: -3_000, payee: { kind: "transfer", accountId: broker }, categoryId: groceries }),
+      ),
+    )
     expect(await spent()).toBe(before + 3_000)
   })
 
@@ -163,7 +174,10 @@ describe("Removing an account", () => {
   const account = (name: string, startingBalance = 0) =>
     h.run(Accounts.use((a) => a.create({ name, kind: "checking", offBudget: false, startingBalance, startingDate: "2026-01-01" })))
   const count = async (sql: string, ...params: unknown[]) =>
-    (await h.d1.prepare(sql).bind(...params).first<{ n: number }>())!.n
+    (await h.d1
+      .prepare(sql)
+      .bind(...params)
+      .first<{ n: number }>())!.n
 
   beforeAll(async () => {
     h = await createHarness({ now: "2026-10-04T10:00:00Z" })
@@ -255,7 +269,16 @@ describe("Removing an account", () => {
     const schedule = (accountId: string, payee: TxPayeeInput, name: string) =>
       h.run(
         Schedules.use((s) =>
-          s.create({ name, payee, accountId, categoryId: null, amount: -5_000, recurrence: { unit: "month", interval: 1 }, startDate: "2026-11-01", autoPost: false }),
+          s.create({
+            name,
+            payee,
+            accountId,
+            categoryId: null,
+            amount: -5_000,
+            recurrence: { unit: "month", interval: 1 },
+            startDate: "2026-11-01",
+            autoPost: false,
+          }),
         ),
       )
     const own = await schedule(doomed, { kind: "name", name: "Box" }, "Box")

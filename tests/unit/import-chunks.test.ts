@@ -20,7 +20,12 @@ describe("chunkFamilies", () => {
   it("keeps every row exactly once", () => {
     const rows = Array.from({ length: 250 }, (_, i) => row(`r${i}`, `2026-0${1 + (i % 9)}-${String(1 + (i % 28)).padStart(2, "0")}`))
     const chunks = chunkFamilies(rows, 40)
-    expect(chunks.flat().map((r) => r.id).sort()).toEqual(rows.map((r) => r.id).sort())
+    expect(
+      chunks
+        .flat()
+        .map((r) => r.id)
+        .sort(),
+    ).toEqual(rows.map((r) => r.id).sort())
     expect(chunks.every((c) => c.length > 0)).toBe(true)
   })
 })
@@ -64,6 +69,12 @@ describe("countBundleDuplicates", () => {
   })
 
   it("gives up once cancelled", async () => {
-    expect(await countBundleDuplicates(bundle([tx("a", "2026-09-01")]), async () => 1, () => true)).toBeNull()
+    expect(
+      await countBundleDuplicates(
+        bundle([tx("a", "2026-09-01")]),
+        async () => 1,
+        () => true,
+      ),
+    ).toBeNull()
   })
 })

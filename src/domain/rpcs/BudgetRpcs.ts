@@ -12,10 +12,7 @@ export const FillMode = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("planned") }),
 ])
 
-export const MoveTarget = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("category"), id: Id }),
-  Schema.Struct({ kind: Schema.Literal("toBudget") }),
-])
+export const MoveTarget = Schema.Union([Schema.Struct({ kind: Schema.Literal("category"), id: Id }), Schema.Struct({ kind: Schema.Literal("toBudget") })])
 
 export const BudgetRpcs = RpcGroup.make(
   Rpc.make("GetBudgetMonth", { payload: { month: Month }, success: returns<typeof Budget, "month">(), error: AppFailure, defect: OpaqueDefect }),
@@ -23,21 +20,25 @@ export const BudgetRpcs = RpcGroup.make(
   Rpc.make("SetBudgetAmount", {
     payload: { month: Month, categoryId: Id, amount: Cents },
     success: returns<typeof Budget, "setAmount">(),
-    error: AppFailure, defect: OpaqueDefect,
+    error: AppFailure,
+    defect: OpaqueDefect,
   }),
   Rpc.make("SetBudgetCarryover", {
     payload: { month: Month, categoryId: Id, carryover: Schema.Boolean },
     success: returns<typeof Budget, "setCarryover">(),
-    error: AppFailure, defect: OpaqueDefect,
+    error: AppFailure,
+    defect: OpaqueDefect,
   }),
   Rpc.make("FillBudget", {
     payload: { month: Month, mode: FillMode, categoryIds: Schema.optional(Ids) },
     success: returns<typeof Budget, "fill">(),
-    error: AppFailure, defect: OpaqueDefect,
+    error: AppFailure,
+    defect: OpaqueDefect,
   }),
   Rpc.make("MoveBudget", {
     payload: { month: Month, from: MoveTarget, to: MoveTarget, amount: Cents },
     success: returns<typeof Budget, "move">(),
-    error: AppFailure, defect: OpaqueDefect,
+    error: AppFailure,
+    defect: OpaqueDefect,
   }),
 )

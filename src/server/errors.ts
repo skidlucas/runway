@@ -28,8 +28,7 @@ const isForeignKeyViolation = (error: unknown, depth = 0): boolean =>
   depth < 5 &&
   typeof error === "object" &&
   error !== null &&
-  ((error instanceof Error && error.message.includes(FOREIGN_KEY_FAILED)) ||
-    isForeignKeyViolation((error as { cause?: unknown }).cause, depth + 1))
+  ((error instanceof Error && error.message.includes(FOREIGN_KEY_FAILED)) || isForeignKeyViolation((error as { cause?: unknown }).cause, depth + 1))
 
 /**
  * The French message a failure shows to the user, or null when only the logs should know.

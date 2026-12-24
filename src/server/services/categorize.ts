@@ -46,21 +46,24 @@ export class Categorizer extends Context.Service<
       const settings = yield* Settings
 
       const suggest = Effect.fn("Categorizer.suggest")(function* (ids?: ReadonlyArray<string>) {
-        const [rows, tree, startingId] = yield* Effect.all([
-          db.use(async (_, d1) => {
-            const idFilter = ids?.length ? `AND t.id IN (SELECT value FROM json_each(?))` : ""
-            const statement = d1.prepare(
-              `SELECT t.id, t.amount, p.name AS payee, t.imported_payee AS importedPayee, t.notes
+        const [rows, tree, startingId] = yield* Effect.all(
+          [
+            db.use(async (_, d1) => {
+              const idFilter = ids?.length ? `AND t.id IN (SELECT value FROM json_each(?))` : ""
+              const statement = d1.prepare(
+                `SELECT t.id, t.amount, p.name AS payee, t.imported_payee AS importedPayee, t.notes
                FROM transactions t JOIN accounts a ON a.id = t.account_id LEFT JOIN payees p ON p.id = t.payee_id
                WHERE ${UNCATEGORIZED} ${idFilter}
                ORDER BY t.date DESC LIMIT ${MAX_TRANSACTIONS}`,
-            )
-            const { results } = await (ids?.length ? statement.bind(JSON.stringify(ids)) : statement).all<Row>()
-            return results
-          }),
-          categoriesService.tree,
-          settings.get("startingBalanceCategoryId"),
-        ], { concurrency: "unbounded" })
+              )
+              const { results } = await (ids?.length ? statement.bind(JSON.stringify(ids)) : statement).all<Row>()
+              return results
+            }),
+            categoriesService.tree,
+            settings.get("startingBalanceCategoryId"),
+          ],
+          { concurrency: "unbounded" },
+        )
 
         const groups = new Map<string, { sample: Row; ids: string[] }>()
         for (const row of rows) {
@@ -77,9 +80,7 @@ export class Categorizer extends Context.Service<
           Object.fromEntries(
             tree
               .filter((g) => g.isIncome === income && !g.hidden)
-              .flatMap((g) =>
-                g.categories.filter((c) => !c.hidden && c.id !== startingId).map((c) => [c.id, `${g.name} › ${c.name}`] as const),
-              ),
+              .flatMap((g) => g.categories.filter((c) => !c.hidden && c.id !== startingId).map((c) => [c.id, `${g.name} › ${c.name}`] as const)),
           ) as Record<string, string>
 
         const itemsFor = (income: boolean) =>
@@ -96,8 +97,7 @@ export class Categorizer extends Context.Service<
               },
             }))
 
-        const instructions =
-          "Which budget category does this bank transaction belong to? The data comes from a French personal budget."
+        const instructions = "Which budget category does this bank transaction belong to? The data comes from a French personal budget."
         // One after the other: each call already uses the 6 connections a Worker may open at once,
         // and queued requests would spend their timeout waiting.
         const [expenses, income] = yield* Effect.all([

@@ -77,7 +77,15 @@ describe("forecast", () => {
   })
 
   describe("coming overdraft", () => {
-    const item = (date: string, amount: number) => ({ date, name: "x", amount, categoryId: null, source: "schedule" as const, scheduleId: date, overdue: false })
+    const item = (date: string, amount: number) => ({
+      date,
+      name: "x",
+      amount,
+      categoryId: null,
+      source: "schedule" as const,
+      scheduleId: date,
+      overdue: false,
+    })
     const overdraft = (today: string, balance: number, ...upcoming: ReadonlyArray<ReturnType<typeof item>>) =>
       computeForecast({ today, month: today.slice(0, 7), dailyBalances: new Map([[today, balance]]), openingBalance: balance, upcoming }).overdraft
 

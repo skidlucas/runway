@@ -209,7 +209,15 @@ describe("loans", () => {
     expect(loanChangesProblem({ ...terms, steps: [{ installment: 3, payment: 0 }] })).toMatch(/positif/)
     expect(loanChangesProblem({ ...terms, overrides: [{ installment: 480, payment: 0 }] })).toBeNull()
     expect(loanChangesProblem({ ...terms, overrides: [{ installment: 481, payment: 0 }] })).toMatch(/hors du tableau/)
-    expect(loanChangesProblem({ ...terms, overrides: [{ installment: 3, payment: 0 }, { installment: 3, payment: 1 }] })).toMatch(/hors du tableau/)
+    expect(
+      loanChangesProblem({
+        ...terms,
+        overrides: [
+          { installment: 3, payment: 0 },
+          { installment: 3, payment: 1 },
+        ],
+      }),
+    ).toMatch(/hors du tableau/)
     expect(loanChangesProblem({ ...terms, overrides: [{ installment: 3, payment: -1 }] })).toMatch(/positif/)
     expect(loanChangesProblem({ ...terms, insurance: 12.5 })).toMatch(/assurance/)
   })

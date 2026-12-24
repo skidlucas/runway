@@ -79,9 +79,7 @@ describe("Transactions", () => {
       ),
     )
     const cleared = async () =>
-      (await h.d1.prepare("SELECT cleared FROM transactions WHERE id = ?1 OR parent_id = ?1").bind(id).all<{ cleared: number }>()).results.map(
-        (r) => r.cleared,
-      )
+      (await h.d1.prepare("SELECT cleared FROM transactions WHERE id = ?1 OR parent_id = ?1").bind(id).all<{ cleared: number }>()).results.map((r) => r.cleared)
     await h.run(Transactions.use((t) => t.setCleared([id], true)))
     expect(await cleared()).toEqual([1, 1, 1])
     await h.run(Transactions.use((t) => t.setCleared([id], false)))
@@ -144,9 +142,7 @@ describe("Transactions", () => {
       )
     }
     await h.run(Transactions.use((t) => t.remove([...ids, ...Array.from({ length: 5_000 }, (_, i) => `missing-${i}`)])))
-    const { results } = await h.d1
-      .prepare("SELECT COUNT(*) AS n FROM transactions WHERE date = '2026-09-15'")
-      .all<{ n: number }>()
+    const { results } = await h.d1.prepare("SELECT COUNT(*) AS n FROM transactions WHERE date = '2026-09-15'").all<{ n: number }>()
     expect(results[0]!.n).toBe(0)
   })
 
@@ -202,7 +198,9 @@ describe("Transactions", () => {
   it("keeps the bank id, the opening flag and the other side's status when an edit rewrites a transaction", async () => {
     const row = (id: string) =>
       h.d1
-        .prepare("SELECT imported_id AS importedId, starting_balance AS startingBalance, cleared, reconciled, transfer_id AS transferId FROM transactions WHERE id = ?")
+        .prepare(
+          "SELECT imported_id AS importedId, starting_balance AS startingBalance, cleared, reconciled, transfer_id AS transferId FROM transactions WHERE id = ?",
+        )
         .bind(id)
         .first<{ importedId: string | null; startingBalance: number; cleared: number; reconciled: number; transferId: string | null }>()
 
@@ -213,10 +211,7 @@ describe("Transactions", () => {
     await h.run(Transactions.use((t) => t.update(imported, { payee: { kind: "name", name: "Boulangerie du coin" } })))
     expect((await row(imported))?.importedId).toBe("FIT-42")
 
-    const opening = await h.d1
-      .prepare("SELECT id FROM transactions WHERE account_id = ? AND starting_balance = 1")
-      .bind(account)
-      .first<{ id: string }>()
+    const opening = await h.d1.prepare("SELECT id FROM transactions WHERE account_id = ? AND starting_balance = 1").bind(account).first<{ id: string }>()
     await h.run(Transactions.use((t) => t.update(opening!.id, { payee: { kind: "name", name: "Report" } })))
     expect((await row(opening!.id))?.startingBalance).toBe(1)
 
@@ -254,8 +249,7 @@ describe("Transactions", () => {
   it("never categorizes a transfer between two budget accounts, but does one leaving the budget", async () => {
     const categoryOf = async (id: string) =>
       (await h.d1.prepare("SELECT category_id AS c FROM transactions WHERE id = ?").bind(id).first<{ c: string | null }>())?.c
-    const mirrorOf = async (id: string) =>
-      (await h.d1.prepare("SELECT transfer_id AS m FROM transactions WHERE id = ?").bind(id).first<{ m: string }>())!.m
+    const mirrorOf = async (id: string) => (await h.d1.prepare("SELECT transfer_id AS m FROM transactions WHERE id = ?").bind(id).first<{ m: string }>())!.m
     const spent = async () => (await h.run(Budget.use((b) => b.month("2026-10")))).spent + 0
 
     const before = await spent()

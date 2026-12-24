@@ -79,10 +79,7 @@ const MonthlyBars = chartMount(
  * Monthly totals of an insight view, with its rolling average as a dashed line. With `onSelect`, a
  * click on a month sends its message (the full chart of a category opens its operations).
  */
-export const MonthlyChart = <M>(
-  h: Html.H<M>,
-  options: { readonly v: InsightView; readonly compact?: boolean; readonly onSelect?: (month: string) => M },
-) => {
+export const MonthlyChart = <M>(h: Html.H<M>, options: { readonly v: InsightView; readonly compact?: boolean; readonly onSelect?: (month: string) => M }) => {
   const { v, compact = false, onSelect } = options
   const bars = compact ? v.bars.slice(-6) : v.bars
   const hasAverage = bars.some((b) => b.average !== null)
@@ -93,18 +90,16 @@ export const MonthlyChart = <M>(
     label: v.label,
     clickable: onSelect !== undefined,
   })
-  return h.div
-    .class(compact ? "px-5 pt-4" : "px-5 pt-6")
-    .children(
-      chartHost(
-        h,
-        Mount.map(mount, (month) => onSelect?.(month) as M),
-        { height, class: onSelect && "cursor-pointer" },
-      ),
-      hasAverage && !compact
-        ? h.p
-            .class("mt-1 flex items-center justify-end gap-1.5 text-[12px] text-muted")
-            .children(h.span.class("w-4 border-t border-dashed border-fg").attr("aria-hidden", "true"), `moy. glissante ${v.query.rolling} m`)
-        : null,
-    )
+  return h.div.class(compact ? "px-5 pt-4" : "px-5 pt-6").children(
+    chartHost(
+      h,
+      Mount.map(mount, (month) => onSelect?.(month) as M),
+      { height, class: onSelect && "cursor-pointer" },
+    ),
+    hasAverage && !compact
+      ? h.p
+          .class("mt-1 flex items-center justify-end gap-1.5 text-[12px] text-muted")
+          .children(h.span.class("w-4 border-t border-dashed border-fg").attr("aria-hidden", "true"), `moy. glissante ${v.query.rolling} m`)
+      : null,
+  )
 }

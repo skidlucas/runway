@@ -262,8 +262,7 @@ export const AssetDialog = Html.component({
   init: ($) => ({ draft: draftOf($.props.item), overlay: null, saving: false, created: null }),
   update: {
     Typed: ($, { field, value }) => $.evolve({ draft: { ...$.model.draft, [field]: value } }),
-    PickedType: ($, { type }) =>
-      $.evolve({ draft: { ...$.model.draft, type, sourceKind: type === "loan" ? "loan" : (AUTO_SOURCE[type]?.kind ?? "manual") } }),
+    PickedType: ($, { type }) => $.evolve({ draft: { ...$.model.draft, type, sourceKind: type === "loan" ? "loan" : (AUTO_SOURCE[type]?.kind ?? "manual") } }),
     PickedEstimation: ($, { auto }) => {
       const kind = AUTO_SOURCE[$.model.draft.type]?.kind
       return $.evolve({ draft: { ...$.model.draft, sourceKind: auto && kind ? kind : "manual" } })
@@ -333,10 +332,12 @@ export const AssetDialog = Html.component({
             }),
           }),
         ),
-        h.div.class("grid grid-cols-[1fr_120px] gap-3").children(
-          Field(h, { label: "Détail (facultatif)", children: text("subtitle").attr("placeholder", SUBTITLE_HINTS[d.type] ?? "") }),
-          Field(h, { label: "Part détenue (%)", children: amount("share", "100") }),
-        ),
+        h.div
+          .class("grid grid-cols-[1fr_120px] gap-3")
+          .children(
+            Field(h, { label: "Détail (facultatif)", children: text("subtitle").attr("placeholder", SUBTITLE_HINTS[d.type] ?? "") }),
+            Field(h, { label: "Part détenue (%)", children: amount("share", "100") }),
+          ),
         "input" in parsed && parsed.input.share !== FULL_SHARE
           ? h.p
               .class("-mt-1 text-[12px] text-faint")
@@ -345,23 +346,29 @@ export const AssetDialog = Html.component({
               )
           : null,
         d.type === "loan"
-          ? h.div.class("contents").children(
-              h.div.class("grid grid-cols-2 gap-3").children(
-                Field(h, { label: "Capital emprunté", children: amount("principal", "200 000") }),
-                Field(h, { label: "Taux annuel (%)", children: amount("rate", "3,1") }),
-                Field(h, { label: "Durée (années)", children: amount("years", "20") }),
-                Field(h, { label: "Date de 1re échéance", children: date("firstPaymentDate", false) }),
-                Field(h, { label: "Assurance mensuelle", children: amount("insurance", "—") }),
-              ),
-              loanPreview(h, parsed, h.reads.app.today),
-            )
+          ? h.div
+              .class("contents")
+              .children(
+                h.div
+                  .class("grid grid-cols-2 gap-3")
+                  .children(
+                    Field(h, { label: "Capital emprunté", children: amount("principal", "200 000") }),
+                    Field(h, { label: "Taux annuel (%)", children: amount("rate", "3,1") }),
+                    Field(h, { label: "Durée (années)", children: amount("years", "20") }),
+                    Field(h, { label: "Date de 1re échéance", children: date("firstPaymentDate", false) }),
+                    Field(h, { label: "Assurance mensuelle", children: amount("insurance", "—") }),
+                  ),
+                loanPreview(h, parsed, h.reads.app.today),
+              )
           : h.div.class("contents").children(
-              h.div.class("grid grid-cols-[1fr_150px] gap-x-3 gap-y-3").children(
-                Field(h, { label: "Prix d'achat", children: amount("purchase", "—") }),
-                Field(h, { label: "Date d'achat", children: date("purchaseDate", true) }),
-                Field(h, { label: "Valeur déclarée", children: amount("declared", "—") }),
-                Field(h, { label: "Déclarée le", children: date("declaredDate", true) }),
-              ),
+              h.div
+                .class("grid grid-cols-[1fr_150px] gap-x-3 gap-y-3")
+                .children(
+                  Field(h, { label: "Prix d'achat", children: amount("purchase", "—") }),
+                  Field(h, { label: "Date d'achat", children: date("purchaseDate", true) }),
+                  Field(h, { label: "Valeur déclarée", children: amount("declared", "—") }),
+                  Field(h, { label: "Déclarée le", children: date("declaredDate", true) }),
+                ),
               h.div.class("flex flex-col gap-2 rounded-[10px] border border-line p-3").children(
                 h.div.class("flex items-center justify-between gap-2").children(
                   h.span.class("text-[12px] text-muted").children("Estimation"),
@@ -401,7 +408,10 @@ export const AssetDialog = Html.component({
         }),
       ),
       footer: [
-        h.span.attr("aria-live", "polite").class("text-[12px] text-negative").children("error" in parsed && d.name.trim() ? parsed.error : ""),
+        h.span
+          .attr("aria-live", "polite")
+          .class("text-[12px] text-negative")
+          .children("error" in parsed && d.name.trim() ? parsed.error : ""),
         h.div.class("flex gap-2").children(
           Button(h).on("click", Message.Cancelled()).children("Annuler"),
           Button(h, { variant: "primary", disabled: d.name.trim() === "" || "error" in parsed, loading: m.saving })
@@ -427,13 +437,7 @@ const loanPreview = (h: H, parsed: ReturnType<typeof toInput>, today: string) =>
     )
 }
 
-const remotePicker = (
-  h: H,
-  kind: RemoteKind,
-  value: { readonly label: string } | null,
-  placeholder: string,
-  searchPlaceholder: string,
-) =>
+const remotePicker = (h: H, kind: RemoteKind, value: { readonly label: string } | null, placeholder: string, searchPlaceholder: string) =>
   RemotePicker(h, {
     key: kind,
     props: { kind, value: value?.label ?? null, placeholder, searchPlaceholder },
@@ -468,26 +472,31 @@ const sourceFields = (h: H, d: Draft) => {
           ),
       )
     case "crypto":
-      return h.div.class("grid grid-cols-[1fr_120px] gap-2").children(
-        remotePicker(h, "coin", d.coin, "Crypto-monnaie", "Bitcoin, ETH…"),
-        amount("quantity", "Quantité", "Quantité"),
-        h.p.class("col-span-2 text-[12px] text-faint").children("Cours en euros, mis à jour chaque jour · ", DataCredit(h, "coingecko", "text-[12px]")),
-      )
+      return h.div
+        .class("grid grid-cols-[1fr_120px] gap-2")
+        .children(
+          remotePicker(h, "coin", d.coin, "Crypto-monnaie", "Bitcoin, ETH…"),
+          amount("quantity", "Quantité", "Quantité"),
+          h.p.class("col-span-2 text-[12px] text-faint").children("Cours en euros, mis à jour chaque jour · ", DataCredit(h, "coingecko", "text-[12px]")),
+        )
     case "stock":
-      return h.div.class("grid grid-cols-[1fr_120px] gap-2").children(
-        remotePicker(h, "symbol", d.symbol, "Titre, ETF ou fonds", "Nom, ISIN ou symbole"),
-        amount("quantity", "Parts", "Nombre de parts"),
-        h.p.class("col-span-2 text-[12px] text-faint").children("Dernier cours connu, converti en euros. Mis à jour chaque jour."),
-      )
+      return h.div
+        .class("grid grid-cols-[1fr_120px] gap-2")
+        .children(
+          remotePicker(h, "symbol", d.symbol, "Titre, ETF ou fonds", "Nom, ISIN ou symbole"),
+          amount("quantity", "Parts", "Nombre de parts"),
+          h.p.class("col-span-2 text-[12px] text-faint").children("Dernier cours connu, converti en euros. Mis à jour chaque jour."),
+        )
     default:
-      return h.div.class("flex flex-col gap-2").children(
-        amount("estimate", "Estimation actuelle (facultatif)", "Estimation actuelle"),
-        h.p
-          .class("text-[12px] text-faint")
-          .children(
-            "Pas de cote automatique fiable pour ce type de bien. Ajoute une estimation de temps en temps depuis le détail du bien : runway signale celles de plus de 6 mois.",
-          ),
-      )
+      return h.div
+        .class("flex flex-col gap-2")
+        .children(
+          amount("estimate", "Estimation actuelle (facultatif)", "Estimation actuelle"),
+          h.p
+            .class("text-[12px] text-faint")
+            .children(
+              "Pas de cote automatique fiable pour ce type de bien. Ajoute une estimation de temps en temps depuis le détail du bien : runway signale celles de plus de 6 mois.",
+            ),
+        )
   }
 }
-

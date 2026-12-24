@@ -24,13 +24,10 @@ export const Database = Effect.gen(function* () {
 
 // Checked when the stack is evaluated, so a deploy fails instead of shipping a guessable
 // password or a session secret the cookie encryption rejects at the first request.
-const secret = (name: string, check: (value: string) => true | string) =>
-  Config.schema(Schema.Redacted(Schema.String.check(Schema.makeFilter(check))), name)
+const secret = (name: string, check: (value: string) => true | string) => Config.schema(Schema.Redacted(Schema.String.check(Schema.makeFilter(check))), name)
 
 const appPassword = secret("APP_PASSWORD", (value) => value.length >= 12 || "APP_PASSWORD must be at least 12 characters")
-const sessionSecret = secret("SESSION_SECRET", (value) =>
-  value.length >= 32 || "SESSION_SECRET must be at least 32 characters (openssl rand -hex 32)",
-)
+const sessionSecret = secret("SESSION_SECRET", (value) => value.length >= 32 || "SESSION_SECRET must be at least 32 characters (openssl rand -hex 32)")
 
 // Unset optional values get no binding at all: an empty string would read as a configured key.
 const optionalEnv = Effect.gen(function* () {

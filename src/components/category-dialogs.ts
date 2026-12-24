@@ -2,15 +2,7 @@ import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
-import {
-  act,
-  CreateCategory,
-  CreateCategoryGroup,
-  DeleteCategory,
-  DeleteCategoryGroup,
-  UpdateCategory,
-  UpdateCategoryGroup,
-} from "#data/commands"
+import { act, CreateCategory, CreateCategoryGroup, DeleteCategory, DeleteCategoryGroup, UpdateCategory, UpdateCategoryGroup } from "#data/commands"
 import { GetCategories } from "#data/queries"
 import { Confirm, Dialog, Overlay, Select } from "./overlays.ts"
 import { CategoryPicker, dataOf } from "./pickers.ts"
@@ -28,7 +20,13 @@ type NameMessage = typeof NameMessage.Type
 
 const nameDialog = (
   h: H<NameMessage>,
-  options: { readonly title: string; readonly action: string; readonly name: string; readonly pending: boolean; readonly extra?: View.Input<NameMessage, never> },
+  options: {
+    readonly title: string
+    readonly action: string
+    readonly name: string
+    readonly pending: boolean
+    readonly extra?: View.Input<NameMessage, never>
+  },
 ) =>
   Dialog(h, {
     open: true,
@@ -109,8 +107,7 @@ export const NewCategoryDialog = Html.component({
     Announced: ($) => $.emit(Closed.Closed()),
     Cancelled: ($) => $.emit(Closed.Closed()),
   },
-  view: (h, m) =>
-    nameDialog(h, { title: `Nouvelle catégorie dans ${h.props.groupName}`, action: "Créer", name: m.name, pending: h.isRunning(CreateCategory) }),
+  view: (h, m) => nameDialog(h, { title: `Nouvelle catégorie dans ${h.props.groupName}`, action: "Créer", name: m.name, pending: h.isRunning(CreateCategory) }),
 })
 
 // --- Edit a category -----------------------------------------------------------------

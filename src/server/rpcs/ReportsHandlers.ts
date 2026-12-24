@@ -11,10 +11,6 @@ export const ReportsHandlers = ReportsRpcs.toLayer({
   GetDashboards: () => runRpc(Dashboards.use((d) => d.list)),
   CreateDashboard: ({ name }) => runRpc(Dashboards.use((d) => d.create(name))),
   SaveDashboard: ({ id, name, widgets }) =>
-    runRpc(
-      Dashboards.use((d) =>
-        d.save(id, { ...(name === undefined ? {} : { name }), ...(widgets === undefined ? {} : { widgets }) }),
-      ),
-    ),
+    runRpc(Dashboards.use((d) => d.save(id, { ...(name === undefined ? {} : { name }), ...(widgets === undefined ? {} : { widgets }) }))),
   DeleteDashboard: ({ id }) => runRpc(Dashboards.use((d) => d.remove(id))),
 })

@@ -69,7 +69,7 @@ const CashFlowBars = chartMount(
           content: (points) => ({
             title: capitalize(formatMonthLong((points[0]?.datum as FlowBar | undefined)?.month ?? months[0]?.month ?? "")),
             rows: points
-              .map((p) => p.datum as FlowBar)
+              .map((p) => p.datum)
               .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "Revenus" ? -1 : 1))
               .map((b) => ({ label: b.kind, value: formatMoney(b.value), color: FLOW_COLOR[b.kind] })),
           }),
@@ -91,10 +91,7 @@ const pending = (h: H, result: AsyncResult.AsyncResult<unknown, unknown>) =>
 const headline = (h: H, value: number, children: View.Input<Message>, negative = false) =>
   h.div
     .class("flex items-baseline gap-2 pb-3")
-    .children(
-      BigMoney(h, value, cx("text-[26px]", negative && "text-negative")),
-      children ? h.span.class("text-[12px] text-muted").children(children) : null,
-    )
+    .children(BigMoney(h, value, cx("text-[26px]", negative && "text-negative")), children ? h.span.class("text-[12px] text-muted").children(children) : null)
 
 const change = (h: H, value: number) => h.span.class(value < 0 ? "text-negative" : "text-positive").children(formatMoney(value, { sign: "always" }))
 
@@ -189,7 +186,9 @@ export const WidgetBody = Html.component({
             )
         return h.div.class("contents").children(
           headline(h, r.net, "solde net", r.net < 0),
-          h.div.class("flex flex-wrap gap-x-4 gap-y-1 pb-3 text-[12px]").children(legend("bg-positive", "Revenus", r.income), legend("bg-control-off", "Dépenses", r.expenses)),
+          h.div
+            .class("flex flex-wrap gap-x-4 gap-y-1 pb-3 text-[12px]")
+            .children(legend("bg-positive", "Revenus", r.income), legend("bg-control-off", "Dépenses", r.expenses)),
           (widget.months ?? 1) === 1
             ? h.div.class("flex flex-col gap-2").children(
                 [
@@ -311,19 +310,15 @@ export const WidgetBody = Html.component({
       case "age_of_money": {
         const age = dataOf(q.age)
         if (age === undefined) return pending(h, q.age)
-        return h.div
-          .class("contents")
-          .children(
-            h.div
-              .class("display pb-3 text-[24px]")
-              .attr("data-testid", "age-of-money")
-              .children(age === null ? "—" : count(age, "jour")),
-            h.p
-              .class("mt-auto text-[12px] text-muted")
-              .children(
-                age === null ? "Pas encore assez d'opérations pour le calculer." : "Depuis combien de temps l'argent dépensé est arrivé, en moyenne.",
-              ),
-          )
+        return h.div.class("contents").children(
+          h.div
+            .class("display pb-3 text-[24px]")
+            .attr("data-testid", "age-of-money")
+            .children(age === null ? "—" : count(age, "jour")),
+          h.p
+            .class("mt-auto text-[12px] text-muted")
+            .children(age === null ? "Pas encore assez d'opérations pour le calculer." : "Depuis combien de temps l'argent dépensé est arrivé, en moyenne."),
+        )
       }
       case "insight_view": {
         const views = dataOf(q.views)
@@ -332,15 +327,13 @@ export const WidgetBody = Html.component({
         if (!config) return h.p.class("text-muted").children("Cette vue a été supprimée.")
         const v = dataOf(q.insight)
         if (!v) return pending(h, q.insight)
-        return h.div
-          .class("contents")
-          .children(
-            headline(h, v.current, `${formatMonthLong(v.month).toLowerCase()} · ${v.label}`),
-            h.a
-              .attr("href", AppRoute.Insights.href({ search: queryToSearch(config) }))
-              .class("-mx-4 mt-auto block")
-              .children(MonthlyChart(h, { v, compact: true })),
-          )
+        return h.div.class("contents").children(
+          headline(h, v.current, `${formatMonthLong(v.month).toLowerCase()} · ${v.label}`),
+          h.a
+            .attr("href", AppRoute.Insights.href({ search: queryToSearch(config) }))
+            .class("-mx-4 mt-auto block")
+            .children(MonthlyChart(h, { v, compact: true })),
+        )
       }
     }
   },

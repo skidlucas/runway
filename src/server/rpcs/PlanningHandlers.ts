@@ -32,8 +32,7 @@ export const PlanningHandlers = PlanningRpcs.toLayer({
   GetSchedules: () => runRpc(Schedules.use((s) => s.list)),
   GetScheduleSuggestions: () => runRpc(Schedules.use((s) => s.suggestions)),
   CreateSchedule: (input) => runRpc(Schedules.use((s) => s.create(input))),
-  UpdateSchedule: ({ id, input, active }) =>
-    runRpc(Schedules.use((s) => s.update(id, { ...input, ...(active === undefined ? {} : { active }) }))),
+  UpdateSchedule: ({ id, input, active }) => runRpc(Schedules.use((s) => s.update(id, { ...input, ...(active === undefined ? {} : { active }) }))),
   DeleteSchedule: ({ id }) => runRpc(Schedules.use((s) => s.remove(id))),
   SkipSchedule: ({ id }) => runRpc(Schedules.use((s) => s.skip(id))),
   PostSchedule: ({ id, date }) => runRpc(Schedules.use((s) => s.post(id, date))),

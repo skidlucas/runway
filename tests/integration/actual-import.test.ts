@@ -56,7 +56,10 @@ describe("Actual parsing", () => {
     const file = unzipActual(new Uint8Array(readFileSync(join(fixture, "actual-fixture.zip"))))
     const db = new SQL.Database(file.db)
     const id = String(db.exec("SELECT id FROM schedules WHERE tombstone = 0 LIMIT 1")[0]!.values[0]![0])
-    db.run("UPDATE schedules_next_date SET local_next_date = 20261003, base_next_date = 20261003, local_next_date_ts = 1, base_next_date_ts = 1 WHERE schedule_id = ?", [id])
+    db.run(
+      "UPDATE schedules_next_date SET local_next_date = 20261003, base_next_date = 20261003, local_next_date_ts = 1, base_next_date_ts = 1 WHERE schedule_id = ?",
+      [id],
+    )
     db.run("UPDATE transactions SET schedule = ?, date = 20261003 WHERE id = (SELECT id FROM transactions WHERE tombstone = 0 AND isChild = 0 LIMIT 1)", [id])
     const parsed = parseActual(SQL, { ...file, db: db.export() })
     const schedule = parsed.schedules.find((s) => s.id === id)!
@@ -79,7 +82,10 @@ describe("Actual parsing", () => {
     const file = unzipActual(new Uint8Array(readFileSync(join(fixture, "actual-fixture.zip"))))
     const db = new SQL.Database(file.db)
     const id = String(db.exec("SELECT id FROM schedules WHERE tombstone = 0 LIMIT 1")[0]!.values[0]![0])
-    db.run("UPDATE schedules_next_date SET local_next_date = 20261003, base_next_date = 20261003, local_next_date_ts = 1, base_next_date_ts = 1 WHERE schedule_id = ?", [id])
+    db.run(
+      "UPDATE schedules_next_date SET local_next_date = 20261003, base_next_date = 20261003, local_next_date_ts = 1, base_next_date_ts = 1 WHERE schedule_id = ?",
+      [id],
+    )
     db.run("UPDATE transactions SET schedule = ?, date = 20260926 WHERE id = (SELECT id FROM transactions WHERE tombstone = 0 AND isChild = 0 LIMIT 1)", [id])
     const parsed = parseActual(SQL, { ...file, db: db.export() })
     expect(parsed.schedules.find((s) => s.id === id)?.nextDate).toBe("2026-10-03")
@@ -100,7 +106,6 @@ describe("Actual parsing", () => {
     const chunks = chunkFamilies([row("1", "2026-01-01"), row("2", "2026-01-02"), row("3", "2026-01-02"), row("4", "2026-01-03")], 2)
     expect(chunks.map((c) => c.map((r) => r.id))).toEqual([["1", "2", "3"], ["4"]])
   })
-
 })
 
 describe("Actual import", () => {
@@ -118,9 +123,8 @@ describe("Actual import", () => {
   it("keeps Actual's order of the operations of a same day", async () => {
     const SQL = await initSqlJs()
     const db = new SQL.Database(unzipActual(new Uint8Array(readFileSync(join(fixture, "actual-fixture.zip")))).db)
-    const source = (db.exec(
-      "SELECT acct || date, id FROM transactions WHERE tombstone = 0 AND isChild = 0 ORDER BY acct, date, sort_order DESC",
-    )[0]?.values ?? []) as Array<[string, string]>
+    const source = (db.exec("SELECT acct || date, id FROM transactions WHERE tombstone = 0 AND isChild = 0 ORDER BY acct, date, sort_order DESC")[0]?.values ??
+      []) as Array<[string, string]>
     const days = new Map<string, string[]>()
     for (const [day, id] of source) days.set(day, [...(days.get(day) ?? []), id])
     const sameDay = [...days.values()].filter((ids) => ids.length > 1)
@@ -183,7 +187,6 @@ describe("Actual import", () => {
       }))
     expect(await h.run(ImportExport.use((s) => s.countDuplicates(probes)))).toBe(10)
   })
-
 })
 
 describe("Wiping an imported budget", () => {
@@ -227,7 +230,11 @@ describe("Actual parsing of edge cases", () => {
       JSON.stringify([
         { field: "account", op: "is", value: "A" },
         { field: "amount", op: "isapprox", value: -30000 },
-        { field: "date", op: "isapprox", value: { start: "2026-01-15", frequency: "monthly", interval: 1, endMode: "after_n_occurrences", endOccurrences: 12, endDate: "2026-01-15" } },
+        {
+          field: "date",
+          op: "isapprox",
+          value: { start: "2026-01-15", frequency: "monthly", interval: 1, endMode: "after_n_occurrences", endOccurrences: 12, endDate: "2026-01-15" },
+        },
       ]),
       JSON.stringify([{ op: "link-schedule", value: "S1" }]),
     ])
@@ -313,7 +320,12 @@ describe("Actual parsing of edge cases", () => {
     const parsed = parse()
     expect(parsed.schedules.map((s) => s.name).sort()).toEqual(["emptyPatterns", "fridayBefore", "lastDay", "mondayAfter", "plain"])
     expect(parsed.schedules.every((s) => s.recurrence.unit === "month")).toBe(true)
-    expect(parsed.schedules.filter((s) => s.recurrence.skipWeekend).map((s) => s.name).sort()).toEqual(["fridayBefore", "mondayAfter"])
+    expect(
+      parsed.schedules
+        .filter((s) => s.recurrence.skipWeekend)
+        .map((s) => s.name)
+        .sort(),
+    ).toEqual(["fridayBefore", "mondayAfter"])
     expect(parsed.schedules.find((s) => s.name === "mondayAfter")?.nextDate).toBe("2026-11-02")
     // Runway only moves to the Monday after: the Friday before is the approximation.
     expect(parsed.approximated.schedules).toBe(2)
@@ -328,7 +340,12 @@ describe("Actual parsing of edge cases", () => {
 
     const parsed = parse()
     expect(parsed.accounts.find((a) => a.id === "OLD")).toMatchObject({ closed: true })
-    expect(parsed.transactions.filter((t) => t.accountId === "OLD").map((t) => t.id).sort()).toEqual(["O1", "O2", "O3"])
+    expect(
+      parsed.transactions
+        .filter((t) => t.accountId === "OLD")
+        .map((t) => t.id)
+        .sort(),
+    ).toEqual(["O1", "O2", "O3"])
     expect(parsed.skipped.transactions).toBe(1)
 
     const fresh = await createHarness({ now: NOW })

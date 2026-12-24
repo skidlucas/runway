@@ -6,7 +6,7 @@ import { Effect, Queue, Stream } from "effect"
 import { type Command, Mount } from "effect/ui"
 import type { Html } from "effect/ui/html"
 
-// biome-ignore lint/suspicious/noExplicitAny: a definition's datum type is its own, the host takes any.
+// oxlint-disable-next-line typescript/no-explicit-any -- a definition's datum type is its own, the host takes any.
 type HostOptions = ChartRendererHostOptions<any, any, any>
 
 /** What a chart mount builds from its args: everything the TanStack host takes but its renderer and ids. */
@@ -62,5 +62,12 @@ export const chartMount = <const Name extends string, const In extends Command.A
  * The element a chart mount draws on. The view owns its class, so `ts-chart-host` (which themes the
  * tooltip) is set here rather than by the mount: a re-render would drop a class the mount added.
  */
-export const chartHost = <M, R>(h: Html.H<M>, mount: Mount.Issued<NoInfer<M>, R, HTMLDivElement, never>, options: { readonly height: number; readonly class?: string | false | undefined }) =>
-  h.div.class("ts-chart-host relative w-full", options.class).style({ height: `${options.height}px` }).onMount(mount)
+export const chartHost = <M, R>(
+  h: Html.H<M>,
+  mount: Mount.Issued<NoInfer<M>, R, HTMLDivElement, never>,
+  options: { readonly height: number; readonly class?: string | false | undefined },
+) =>
+  h.div
+    .class("ts-chart-host relative w-full", options.class)
+    .style({ height: `${options.height}px` })
+    .onMount(mount)

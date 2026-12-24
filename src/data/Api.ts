@@ -46,9 +46,7 @@ const reporting = (api: Client, report: (error: unknown) => Effect.Effect<void>,
       return (...args: ReadonlyArray<unknown>) => {
         // Messages are chosen from a `UiRpcError`, which the Commands and queries only make further out.
         const answer = UiRpc.wrap((call as (...args: ReadonlyArray<unknown>) => Effect.Effect<unknown, unknown>)(...args))
-        return skip.has(tag)
-          ? answer
-          : answer.pipe(Effect.tapCause((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : report(Cause.squash(cause)))))
+        return skip.has(tag) ? answer : answer.pipe(Effect.tapCause((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.void : report(Cause.squash(cause)))))
       }
     },
   })

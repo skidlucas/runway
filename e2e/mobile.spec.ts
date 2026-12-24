@@ -45,7 +45,10 @@ test("the main tabs open without waiting for the server", async ({ page }) => {
 
 test("the account header switches to the other accounts", async ({ page }) => {
   await open(page, "/accounts")
-  await page.getByRole("main").getByRole("link", { name: /^Compte courant/ }).click()
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Compte courant/ })
+    .click()
   await page.getByRole("button", { name: "Changer de compte : Compte courant" }).click()
   await page.getByRole("navigation", { name: "Comptes" }).getByRole("link", { name: "Toutes les opérations" }).click()
   await expect(page).toHaveURL(/\/accounts\/all/)
@@ -65,7 +68,10 @@ test("moves money from a category that is not overspent", async ({ page }) => {
   await open(page, "/budget")
   const restaurants = page.getByRole("main").getByRole("button", { name: /^Restaurants/ })
   const before = await restaurants.textContent()
-  await page.getByRole("main").getByRole("button", { name: /^Courses/ }).click()
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: /^Courses/ })
+    .click()
   await visible(page.getByRole("button", { name: "Transférer…" })).click()
   const dialog = page.getByRole("dialog", { name: "Transférer depuis Courses" })
   await dialog.getByLabel("Montant").fill("10")
@@ -138,7 +144,10 @@ test("the + button adds what the page shows: to the open account, or a schedule"
 
 test("the account header keeps the balance and the cleared balance in view while the operations scroll", async ({ page }) => {
   await open(page, "/accounts")
-  await page.getByRole("main").getByRole("link", { name: /^Compte courant/ }).click()
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Compte courant/ })
+    .click()
   const header = page.locator("header").filter({ hasText: "Compte courant" })
   await expect(header).toContainText(/Pointé\s+[−-]?[\d\s]+,\d\d\s€/)
   await page.mouse.wheel(0, 2000)
@@ -148,7 +157,10 @@ test("the account header keeps the balance and the cleared balance in view while
 
 test("swiping an operation clears it, which moves the cleared balance", async ({ page }) => {
   await open(page, "/accounts")
-  await page.getByRole("main").getByRole("link", { name: /^Compte courant/ }).click()
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Compte courant/ })
+    .click()
   const header = page.locator("header").filter({ hasText: "Compte courant" })
   const clearedBalance = async () => cents((await header.getByText(/^Pointé/).innerText()).replace("Pointé", ""))
   const before = await clearedBalance()
@@ -240,7 +252,10 @@ test("a long press opens a row's menu without opening the row", async ({ page })
 
 test("toasts wait for an open dialog to close instead of covering its buttons", async ({ page }) => {
   await open(page, "/accounts")
-  await page.getByRole("main").getByRole("link", { name: /^Compte courant/ }).click()
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Compte courant/ })
+    .click()
   await page.getByRole("button", { name: "Nouvelle opération" }).click()
   const sheet = page.getByRole("dialog", { name: "Nouvelle opération" })
   for (const key of ["0", ",", "0", "3"]) await sheet.getByRole("button", { name: key, exact: true }).click()
@@ -257,7 +272,10 @@ test("toasts wait for an open dialog to close instead of covering its buttons", 
   ).toBe(true)
 
   // Opened while the toast is still up: the toast steps aside, then the undo offer shows once the dialog is gone.
-  await page.getByRole("main").getByRole("button", { name: /^Toast sous la fenêtre/ }).click()
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: /^Toast sous la fenêtre/ })
+    .click()
   const editor = page.getByRole("dialog", { name: "Modifier l'opération" })
   await expect(editor).toBeVisible()
   // Checked once, not retried: the toast would end up gone on its own. And a CSS locator, as an

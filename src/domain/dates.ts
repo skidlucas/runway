@@ -126,25 +126,11 @@ export const parseDayInput = (text: string, ref: Day): Day | null => {
 
 // --- French labels -----------------------------------------------------------
 
-const MONTHS_LONG = [
-  "janvier",
-  "février",
-  "mars",
-  "avril",
-  "mai",
-  "juin",
-  "juillet",
-  "août",
-  "septembre",
-  "octobre",
-  "novembre",
-  "décembre",
-]
+const MONTHS_LONG = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
 const MONTHS_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 
 /** "Octobre 2026" */
-export const formatMonthLong = (month: Month): string =>
-  `${capitalize(MONTHS_LONG[Number(month.slice(5, 7)) - 1] ?? "")} ${month.slice(0, 4)}`
+export const formatMonthLong = (month: Month): string => `${capitalize(MONTHS_LONG[Number(month.slice(5, 7)) - 1] ?? "")} ${month.slice(0, 4)}`
 
 /** "octobre" */
 export const formatMonthName = (month: Month): string => MONTHS_LONG[Number(month.slice(5, 7)) - 1] ?? ""
@@ -167,8 +153,7 @@ export const formatDayLong = (day: Day): string => {
 }
 
 /** "2 oct.", with the year only from 11 months away, when the month alone could be read as another year's. */
-export const formatDayNear = (day: Day, today: Day): string =>
-  Math.abs(diffDays(today, day)) < 330 ? formatDayShort(day) : formatDayLong(day)
+export const formatDayNear = (day: Day, today: Day): string => (Math.abs(diffDays(today, day)) < 330 ? formatDayShort(day) : formatDayLong(day))
 
 /** "Aujourd'hui", "Hier", "Demain", otherwise "2 oct.". */
 export const formatDayRelative = (day: Day, today: Day): string => {

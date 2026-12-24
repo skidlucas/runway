@@ -22,9 +22,7 @@ export const clientKey = (ip: string | undefined): string => {
   const [head = "", tail = ""] = address.toLowerCase().split("::")
   const left = head ? head.split(":") : []
   const right = tail ? tail.split(":") : []
-  const groups = address.includes("::")
-    ? [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right]
-    : left
+  const groups = address.includes("::") ? [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right] : left
   return `ip:${groups
     .slice(0, 4)
     .map((g) => g.replace(/^0+(?=.)/, ""))
@@ -59,15 +57,9 @@ const upsert = (guard: string, slides: boolean) => `
 
 // Attempts from a locked client are not counted globally, otherwise a single client could push
 // the global counter over its ceiling and lock everyone out.
-const COUNT_GLOBAL = upsert(
-  "NOT EXISTS (SELECT 1 FROM login_attempts WHERE key = ?6 AND locked_until > ?2)",
-  false,
-)
+const COUNT_GLOBAL = upsert("NOT EXISTS (SELECT 1 FROM login_attempts WHERE key = ?6 AND locked_until > ?2)", false)
 // While the global lock holds no client row is created, which bounds the table's size.
-const COUNT_CLIENT = upsert(
-  `NOT EXISTS (SELECT 1 FROM login_attempts WHERE key = '${GLOBAL_KEY}' AND locked_until > ?2)`,
-  true,
-)
+const COUNT_CLIENT = upsert(`NOT EXISTS (SELECT 1 FROM login_attempts WHERE key = '${GLOBAL_KEY}' AND locked_until > ?2)`, true)
 
 export class LoginGuard extends Context.Service<
   LoginGuard,
@@ -97,19 +89,14 @@ export class LoginGuard extends Context.Service<
                  WHERE key <> ?1 AND locked_until <= ?2 AND window_start <= ?2 - ?3`,
               )
               .bind(GLOBAL_KEY, now, WINDOW_MS),
-            d1
-              .prepare(`SELECT max(locked_until) AS lockedUntil FROM login_attempts WHERE key IN (?1, ?2)`)
-              .bind(GLOBAL_KEY, client),
+            d1.prepare(`SELECT max(locked_until) AS lockedUntil FROM login_attempts WHERE key IN (?1, ?2)`).bind(GLOBAL_KEY, client),
           ]),
         )
         const lockedUntil = (results[3]?.results[0] as { lockedUntil: number | null } | undefined)?.lockedUntil ?? 0
         return lockedUntil > now ? lockedUntil : null
       })
 
-      const succeeded = (client: string) =>
-        db
-          .use((_, d1) => d1.prepare("DELETE FROM login_attempts WHERE key = ?").bind(client).run())
-          .pipe(Effect.asVoid)
+      const succeeded = (client: string) => db.use((_, d1) => d1.prepare("DELETE FROM login_attempts WHERE key = ?").bind(client).run()).pipe(Effect.asVoid)
 
       return LoginGuard.of({ attempt, succeeded })
     }),

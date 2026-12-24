@@ -72,7 +72,12 @@ const sidebarLink = <M>(h: H<M>, item: NavItem, active: boolean) =>
 const sectionHeader = <M>(h: H<M>, title: string, href: string, add?: { readonly href: string; readonly label: string }) =>
   h.div.class("flex items-center justify-between px-2 py-1").children(
     h.a.attr("href", href).class("text-[11px] font-medium text-faint hover:text-fg-3").children(title),
-    add ? h.a.attrs({ href: add.href, "aria-label": add.label }).class("text-faint hover:text-fg").children(Icon(h, Plus, { size: 13 })) : null,
+    add
+      ? h.a
+          .attrs({ href: add.href, "aria-label": add.label })
+          .class("text-faint hover:text-fg")
+          .children(Icon(h, Plus, { size: 13 }))
+      : null,
   )
 
 const amount = <M>(h: H<M>, value: number, decimals?: 0) =>
@@ -138,7 +143,8 @@ export const Sidebar = Html.component({
                 "relative flex items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 transition-colors duration-[120ms]",
                 activeAccount === a.id ? "font-semibold text-fg" : "text-fg-2 hover:bg-hover group-data-[popup-open]/row:bg-hover",
               )
-              .children(h.span.class("truncate").attr("title", a.name).children(a.name),
+              .children(
+                h.span.class("truncate").attr("title", a.name).children(a.name),
                 activeAccount === a.id ? hereDash(h, "absolute -left-2.5 h-[5px] w-3") : null,
                 amount(h, a.balance),
               ),
@@ -146,33 +152,41 @@ export const Sidebar = Html.component({
         a.id,
       )
     const section = (title: string, list: ReadonlyArray<AccountItem>, trigger: RowTrigger, canAdd: boolean) =>
-      h.div.key(title).class("flex flex-col gap-px max-[1100px]:hidden").children(
-        sectionHeader(h, title, AppRoute.Accounts.href(), canAdd ? { href: AppRoute.Accounts.href({ search: { new: true } }), label: "Ajouter un compte" } : undefined),
-        list.map((a) => accountLink(trigger, a)),
-      )
+      h.div
+        .key(title)
+        .class("flex flex-col gap-px max-[1100px]:hidden")
+        .children(
+          sectionHeader(
+            h,
+            title,
+            AppRoute.Accounts.href(),
+            canAdd ? { href: AppRoute.Accounts.href({ search: { new: true } }), label: "Ajouter un compte" } : undefined,
+          ),
+          list.map((a) => accountLink(trigger, a)),
+        )
     return h.aside
-      .class(
-        "sticky top-0 flex h-dvh flex-col gap-[18px] overflow-y-auto bg-sidebar px-3 py-4 max-[1100px]:items-center max-[1100px]:px-2",
-      )
+      .class("sticky top-0 flex h-dvh flex-col gap-[18px] overflow-y-auto bg-sidebar px-3 py-4 max-[1100px]:items-center max-[1100px]:px-2")
       .children(
-        h.div.class("flex items-center gap-2 px-1.5 max-[1100px]:px-0").children(
-          h.a.attrs({ href: AppRoute.Budget.href(), "aria-label": "runway" }).class("max-[1100px]:hidden").children(Logo(h)),
-          h.a
-            .attrs({ href: AppRoute.Budget.href(), "aria-label": "runway" })
-            .class("hidden max-[1100px]:block")
-            .children(LogoMark(h, 32)),
-          h.button
-            .attrs({ type: "button", "aria-label": "Ouvrir la palette de commandes" })
-            .class("ml-auto max-[1100px]:hidden")
-            .on("click", SidebarMessage.ClickedPalette())
-            .children(Kbd(h).children("⌘K")),
-        ),
+        h.div
+          .class("flex items-center gap-2 px-1.5 max-[1100px]:px-0")
+          .children(
+            h.a.attrs({ href: AppRoute.Budget.href(), "aria-label": "runway" }).class("max-[1100px]:hidden").children(Logo(h)),
+            h.a.attrs({ href: AppRoute.Budget.href(), "aria-label": "runway" }).class("hidden max-[1100px]:block").children(LogoMark(h, 32)),
+            h.button
+              .attrs({ type: "button", "aria-label": "Ouvrir la palette de commandes" })
+              .class("ml-auto max-[1100px]:hidden")
+              .on("click", SidebarMessage.ClickedPalette())
+              .children(Kbd(h).children("⌘K")),
+          ),
         h.nav
           .attr("aria-label", "Navigation principale")
           .class("flex flex-col gap-px")
           .children(
             NAV.map((item) => sidebarLink(h, item, item.active(route))),
-            h.div.key("accounts").class("hidden max-[1100px]:block").children(sidebarLink(h, ACCOUNTS, ACCOUNTS.active(route))),
+            h.div
+              .key("accounts")
+              .class("hidden max-[1100px]:block")
+              .children(sidebarLink(h, ACCOUNTS, ACCOUNTS.active(route))),
           ),
         ContextMenu(h, {
           id: "accounts",
@@ -265,18 +279,17 @@ export const TabBar = Html.component({
             .key(tab.name)
             .attrs({ href: tab.href ?? accountHref, ...(tab === current ? { "aria-current": "page" } : {}) })
             .class("relative flex h-[56px] flex-col items-center gap-1 text-[11.5px]", tab === current ? "font-semibold text-fg" : "text-muted")
-            .children(
-              tab === current ? hereDash(h, "absolute -top-3 h-[7px] w-[26px]") : null,
-              Icon(h, tab.icon, { size: 22 }),
-              tab.label,
-            ),
+            .children(tab === current ? hereDash(h, "absolute -top-3 h-[7px] w-[26px]") : null, Icon(h, tab.icon, { size: 22 }), tab.label),
         ),
       )
   },
 })
 
 /** The floating button that adds what the page is about; also on a touch screen wide enough for the desktop layout. */
-export const Fab = <M>(h: H<M>, options: { readonly label: string; readonly onClick: M; /** The header has the same button on a wide screen. */ readonly inHeader?: boolean }) =>
+export const Fab = <M>(
+  h: H<M>,
+  options: { readonly label: string; readonly onClick: M; /** The header has the same button on a wide screen. */ readonly inHeader?: boolean },
+) =>
   h.button
     .attrs({ type: "button", "aria-label": options.label })
     .onMount(AwayOnScrollDown({}))
@@ -335,7 +348,6 @@ export const PageHeader = <M, R = never>(
     )
 
 /** Opens the new operation dialog from anywhere, with what the page already knows. */
-export const openEntry = (defaults: { readonly accountId?: string; readonly categoryId?: string } = {}) =>
-  OpenEntry.make(defaults).pipe(Command.asNoop)
+export const openEntry = (defaults: { readonly accountId?: string; readonly categoryId?: string } = {}) => OpenEntry.make(defaults).pipe(Command.asNoop)
 
 export { Component }

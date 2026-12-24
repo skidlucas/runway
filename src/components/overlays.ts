@@ -53,24 +53,24 @@ export const Dialog = <M, R = never>(
         dialog
           .popup(
             h.div
-              .class(
-                "animate-pop fixed left-1/2 top-[12vh] z-50 flex max-h-[80vh] w-[calc(100vw-24px)] -translate-x-1/2 flex-col paper outline-none",
-              )
+              .class("animate-pop fixed left-1/2 top-[12vh] z-50 flex max-h-[80vh] w-[calc(100vw-24px)] -translate-x-1/2 flex-col paper outline-none")
               .style({ maxWidth: `${options.width ?? 520}px` })
               .onMount(ReturnFocusToOpener({})),
           )
           .children(
-            h.div.class("flex items-start gap-3 border-b border-line px-5 pb-3.5 pt-[18px]").children(
-              h.div.class("flex min-w-0 flex-1 flex-col gap-1").children(
-                dialog.title(h.h2.class("display text-[19px] leading-tight")).children(options.title),
-                options.description ? dialog.description(h.p.class("text-muted")).children(options.description) : null,
+            h.div
+              .class("flex items-start gap-3 border-b border-line px-5 pb-3.5 pt-[18px]")
+              .children(
+                h.div
+                  .class("flex min-w-0 flex-1 flex-col gap-1")
+                  .children(
+                    dialog.title(h.h2.class("display text-[19px] leading-tight")).children(options.title),
+                    options.description ? dialog.description(h.p.class("text-muted")).children(options.description) : null,
+                  ),
+                dialog.close(IconButton(h, { label: "Fermer", icon: X, size: "sm", iconSize: 14 })),
               ),
-              dialog.close(IconButton(h, { label: "Fermer", icon: X, size: "sm", iconSize: 14 })),
-            ),
             options.body ? h.div.class("min-h-0 overflow-y-auto").children(options.body) : null,
-            options.footer
-              ? h.div.class("flex items-center justify-between gap-2 border-t border-line px-5 py-3.5").children(options.footer)
-              : null,
+            options.footer ? h.div.class("flex items-center justify-between gap-2 border-t border-line px-5 py-3.5").children(options.footer) : null,
           ),
       ),
   })
@@ -112,7 +112,10 @@ export const Confirm = <M, R = never>(
   })
 
 /** A full-screen sheet, used on phones for entry forms. */
-export const Sheet = <M, R = never>(h: H<M>, options: { readonly key?: string; readonly open: boolean; readonly onClose: M; readonly title: string; readonly children: Content<M, R> }) =>
+export const Sheet = <M, R = never>(
+  h: H<M>,
+  options: { readonly key?: string; readonly open: boolean; readonly onClose: M; readonly title: string; readonly children: Content<M, R> },
+) =>
   KitDialog(h, {
     key: options.key ?? "sheet",
     // Focuses the sheet itself, so a tap doesn't land the focus ring on its first button.
@@ -120,10 +123,9 @@ export const Sheet = <M, R = never>(h: H<M>, options: { readonly key?: string; r
     onEmit: { RequestedOpen: () => undefined, RequestedClose: () => options.onClose, Settled: () => undefined },
     view: (dialog) =>
       (dialog.portal(h.div) ?? h.div.class("hidden")).children(
-        dialog.popup(h.div.class("animate-pop fixed inset-0 z-50 flex flex-col bg-bg outline-none").onMount(ReturnFocusToOpener({}))).children(
-          dialog.title(h.h2.class("sr-only")).children(options.title),
-          options.children,
-        ),
+        dialog
+          .popup(h.div.class("animate-pop fixed inset-0 z-50 flex flex-col bg-bg outline-none").onMount(ReturnFocusToOpener({})))
+          .children(dialog.title(h.h2.class("sr-only")).children(options.title), options.children),
       ),
   })
 
@@ -165,12 +167,14 @@ export const Popover = <M, B extends View.PartTarget<"button">, R = never>(
       Settled: () => undefined,
     },
     view: (popover) =>
-      h.div.class("contents").children(
-        popover.trigger({ element: options.trigger }),
-        (popover.portal(h.div) ?? null)?.children(
-          popover.positioner(h.div.class("z-50")).children(popover.popup(h.div.class(popupClass, options.class)).children(options.children)),
+      h.div
+        .class("contents")
+        .children(
+          popover.trigger({ element: options.trigger }),
+          (popover.portal(h.div) ?? null)?.children(
+            popover.positioner(h.div.class("z-50")).children(popover.popup(h.div.class(popupClass, options.class)).children(options.children)),
+          ),
         ),
-      ),
   })
 
 /**
@@ -212,7 +216,8 @@ export type MenuEntry<M> =
 
 type Picked<M> = { readonly label: string; readonly msg: M; readonly disabled?: boolean }
 
-const menuItemClass = "flex cursor-default items-center gap-2 rounded-[6px] px-2 py-1.5 outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-hover max-md:min-h-[44px]"
+const menuItemClass =
+  "flex cursor-default items-center gap-2 rounded-[6px] px-2 py-1.5 outline-none data-[disabled]:opacity-40 data-[highlighted]:bg-hover max-md:min-h-[44px]"
 
 // Item values are their place in the menu, which is all a pick needs to find the entry's message.
 const valued = <M>(entries: ReadonlyArray<MenuEntry<M>>) =>
@@ -250,14 +255,16 @@ const menuContent = <M>(
           Settled: () => undefined,
         },
         view: (sub) =>
-          h.div.class("contents").children(
-            menu
-              .item({ element: sub.submenuTrigger(h.div.key(value).class(menuItemClass, "text-fg-2 data-[popup-open]:bg-hover")), value })
-              .children(icon, h.span.class("flex-1").children(entry.label), Icon(h, ChevronRight, { size: 13, class: "text-faint" })),
-            sub.positioner(h.div.class("z-50")).children(
-              sub.popup(h.div.class(popupClass, "min-w-[200px] p-1")).children(menuContent(h, sub, entry.items, options)),
+          h.div
+            .class("contents")
+            .children(
+              menu
+                .item({ element: sub.submenuTrigger(h.div.key(value).class(menuItemClass, "text-fg-2 data-[popup-open]:bg-hover")), value })
+                .children(icon, h.span.class("flex-1").children(entry.label), Icon(h, ChevronRight, { size: 13, class: "text-faint" })),
+              sub
+                .positioner(h.div.class("z-50"))
+                .children(sub.popup(h.div.class(popupClass, "min-w-[200px] p-1")).children(menuContent(h, sub, entry.items, options))),
             ),
-          ),
       })
     }
     return menu
@@ -306,9 +313,9 @@ export const Menu = <M, B extends View.PartTarget<"button">>(
         // Kept until the kit has closed it: it puts the focus back on the trigger only if the
         // popup is still there when it closes.
         open || menu.mounted
-          ? menu.positioner(h.div.class("z-50")).children(
-              menu.popup(h.div.class(popupClass, "min-w-[200px] p-1")).children(menuContent(h, menu, options.items, options)),
-            )
+          ? menu
+              .positioner(h.div.class("z-50"))
+              .children(menu.popup(h.div.class(popupClass, "min-w-[200px] p-1")).children(menuContent(h, menu, options.items, options)))
           : null,
       ),
   })
@@ -359,11 +366,13 @@ export const ContextMenu = <M, R = never>(
         options.rows((element, id) => menu.contextTrigger(element.attr("id", `${prefix}${id}`)) as never),
         rowId === null && !menu.mounted
           ? null
-          : menu.positioner(h.div.class("z-50")).children(
-              menu
-                .popup(h.div.class(popupClass, "min-w-[200px] p-1"))
-                .children(menuContent(h, menu, items, { id: menuId, overlay: options.overlay, onOverlay: options.onOverlay })),
-            ),
+          : menu
+              .positioner(h.div.class("z-50"))
+              .children(
+                menu
+                  .popup(h.div.class(popupClass, "min-w-[200px] p-1"))
+                  .children(menuContent(h, menu, items, { id: menuId, overlay: options.overlay, onOverlay: options.onOverlay })),
+              ),
       ),
   })
 }
@@ -446,9 +455,9 @@ export const Select = <M, T extends string>(
               ),
           )
           .children(
-            select.value(h.span.class("min-w-0 flex-1 truncate data-[placeholder]:text-faint")).children(
-              select.placeholder ? (options.placeholder ?? "") : (flat.find((o) => o.value === options.value)?.label ?? ""),
-            ),
+            select
+              .value(h.span.class("min-w-0 flex-1 truncate data-[placeholder]:text-faint"))
+              .children(select.placeholder ? (options.placeholder ?? "") : (flat.find((o) => o.value === options.value)?.label ?? "")),
             select.icon(h.span.class("flex text-faint")).children(Icon(h, ChevronDown, { size: 14 })),
           ),
         open

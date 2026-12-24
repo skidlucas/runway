@@ -222,7 +222,10 @@ describe("rule matching edge cases", () => {
   })
 
   it("never matches an invalid pattern, without failing the other rules", () => {
-    const match = compileRules([rule("broken", [{ field: "payee", op: "matches", value: "(" }]), rule("ok", [{ field: "payee", op: "matches", value: "^sncf" }])])
+    const match = compileRules([
+      rule("broken", [{ field: "payee", op: "matches", value: "(" }]),
+      rule("ok", [{ field: "payee", op: "matches", value: "^sncf" }]),
+    ])
     expect(match({ ...subject, payeeName: "SNCF (" }).matched).toEqual(["ok"])
   })
 

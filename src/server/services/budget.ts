@@ -59,12 +59,7 @@ export type BudgetMonthDto = {
 
 export type MoveTarget = { kind: "category"; id: string } | { kind: "toBudget" }
 
-export type FillMode =
-  | { kind: "copyLastMonth" }
-  | { kind: "average"; months: number }
-  | { kind: "zero" }
-  | { kind: "spent" }
-  | { kind: "planned" }
+export type FillMode = { kind: "copyLastMonth" } | { kind: "average"; months: number } | { kind: "zero" } | { kind: "spent" } | { kind: "planned" }
 
 export class Budget extends Context.Service<
   Budget,
@@ -94,35 +89,36 @@ export class Budget extends Context.Service<
       const schedulesService = yield* Schedules
 
       const loadInputs = (until: Month) =>
-        Effect.all([
-          categoriesService.tree,
-          db.use(async (_, d1) => {
-            const [activity, cells, buffers] = await d1.batch([
-              d1
-                .prepare(
-                  // Totals per day first, walking the (date, category) index in order: grouping the
-                  // lines by month directly sorts them in a temporary table, which D1 counts as
-                  // reading every line a second time.
-                  `SELECT substr(date, 1, 7) AS month, categoryId, SUM(total) AS total FROM (
+        Effect.all(
+          [
+            categoriesService.tree,
+            db.use(async (_, d1) => {
+              const [activity, cells, buffers] = await d1.batch([
+                d1
+                  .prepare(
+                    // Totals per day first, walking the (date, category) index in order: grouping the
+                    // lines by month directly sorts them in a temporary table, which D1 counts as
+                    // reading every line a second time.
+                    `SELECT substr(date, 1, 7) AS month, categoryId, SUM(total) AS total FROM (
                      SELECT t.date, t.category_id AS categoryId, SUM(t.amount) AS total
                      FROM transactions t INDEXED BY tx_date_category_idx
                      WHERE ${BUDGET_LINE_ALONE} AND t.category_id IS NOT NULL AND t.date <= ?
                      GROUP BY t.date, t.category_id)
                    GROUP BY month, categoryId`,
-                )
-                .bind(lastDay(until)),
-              d1
-                .prepare("SELECT month, category_id AS categoryId, amount, carryover FROM budgets WHERE month <= ?")
-                .bind(until),
-              d1.prepare("SELECT month, buffered FROM budget_months WHERE month <= ?").bind(until),
-            ])
-            return {
-              activity: (activity?.results ?? []) as Array<{ month: string; categoryId: string; total: number }>,
-              cells: (cells?.results ?? []) as Array<{ month: string; categoryId: string; amount: number; carryover: number }>,
-              buffers: (buffers?.results ?? []) as Array<{ month: string; buffered: number }>,
-            }
-          }),
-        ], { concurrency: "unbounded" }).pipe(
+                  )
+                  .bind(lastDay(until)),
+                d1.prepare("SELECT month, category_id AS categoryId, amount, carryover FROM budgets WHERE month <= ?").bind(until),
+                d1.prepare("SELECT month, buffered FROM budget_months WHERE month <= ?").bind(until),
+              ])
+              return {
+                activity: (activity?.results ?? []) as Array<{ month: string; categoryId: string; total: number }>,
+                cells: (cells?.results ?? []) as Array<{ month: string; categoryId: string; amount: number; carryover: number }>,
+                buffers: (buffers?.results ?? []) as Array<{ month: string; buffered: number }>,
+              }
+            }),
+          ],
+          { concurrency: "unbounded" },
+        ).pipe(
           Effect.map(([tree, raw]) => {
             const activity = new Map<Month, Map<string, number>>()
             for (const r of raw.activity) {
@@ -167,21 +163,21 @@ export class Budget extends Context.Service<
         db
           .use((_, d1) =>
             d1.batch([
-            d1
-              // In date order through the index, so grouping by day needs no temporary sort.
-              .prepare(
-                `SELECT t.date AS date,
+              d1
+                // In date order through the index, so grouping by day needs no temporary sort.
+                .prepare(
+                  `SELECT t.date AS date,
                    SUM(CASE WHEN t.amount > 0 THEN t.amount ELSE 0 END) AS inflow,
                    SUM(CASE WHEN t.amount < 0 THEN -t.amount ELSE 0 END) AS outflow
                  FROM transactions t INDEXED BY tx_date_category_idx WHERE ${BUDGET_FLOWS} GROUP BY t.date`,
-              )
-              .bind(until),
-            d1
-              .prepare(
-                `SELECT t.date AS date, -t.amount AS amount FROM transactions t WHERE ${BUDGET_FLOWS} AND t.amount < 0
+                )
+                .bind(until),
+              d1
+                .prepare(
+                  `SELECT t.date AS date, -t.amount AS amount FROM transactions t WHERE ${BUDGET_FLOWS} AND t.amount < 0
                  ORDER BY t.date DESC, t.created_at DESC, t.id DESC LIMIT ${AGE_SAMPLE}`,
-              )
-              .bind(until),
+                )
+                .bind(until),
             ]),
           )
           .pipe(
@@ -229,23 +225,24 @@ export class Budget extends Context.Service<
         { inflows, booked }: { inflows: ReadonlyMap<string, number>; booked: ReadonlyMap<string, number> },
       ) =>
         plannedByCategory(
-          schedules.filter((s) => s.readable).map((s) => ({
-            id: s.id,
-            name: s.name ?? s.payeeName ?? "Échéance",
-            categoryId: s.categoryId,
-            amount: s.amount,
-            timing: { startDate: s.startDate, endDate: s.endDate, recurrence: s.recurrence },
-            nextDate: s.nextDate,
-            active: s.active,
-            lastBooked: s.lastBooked,
-            bookedInMonth: booked.get(s.id) ?? 0,
-          })),
+          schedules
+            .filter((s) => s.readable)
+            .map((s) => ({
+              id: s.id,
+              name: s.name ?? s.payeeName ?? "Échéance",
+              categoryId: s.categoryId,
+              amount: s.amount,
+              timing: { startDate: s.startDate, endDate: s.endDate, recurrence: s.recurrence },
+              nextDate: s.nextDate,
+              active: s.active,
+              lastBooked: s.lastBooked,
+              bookedInMonth: booked.get(s.id) ?? 0,
+            })),
           m,
           new Map([...(current?.categories ?? [])].map(([id, cell]) => [id, cell.carryIn + (inflows.get(id) ?? 0)])),
         )
 
-      const checkMonth = (month: Month) =>
-        isMonth(month) ? Effect.void : Effect.fail(new Invalid({ message: `Mois invalide : ${month}` }))
+      const checkMonth = (month: Month) => (isMonth(month) ? Effect.void : Effect.fail(new Invalid({ message: `Mois invalide : ${month}` })))
 
       const uncategorizedIn = (m: Month) =>
         db.use((_, d1) =>
@@ -340,11 +337,7 @@ export class Budget extends Context.Service<
               .bind(JSON.stringify(categoryIds))
               .first(),
           )
-          .pipe(
-            Effect.flatMap((income) =>
-              income ? Effect.fail(new Invalid({ message: "Une catégorie de revenus n'a pas de budget" })) : Effect.void,
-            ),
-          )
+          .pipe(Effect.flatMap((income) => (income ? Effect.fail(new Invalid({ message: "Une catégorie de revenus n'a pas de budget" })) : Effect.void)))
 
       const upsertAmounts = (m: Month, amounts: ReadonlyArray<readonly [string, number]>) =>
         db.batch(
@@ -372,11 +365,7 @@ export class Budget extends Context.Service<
         yield* upsertAmounts(m, [[categoryId, amount]])
       })
 
-      const setCarryover = Effect.fn("Budget.setCarryover")(function* (
-        m: Month,
-        categoryId: string,
-        carryover: boolean,
-      ) {
+      const setCarryover = Effect.fn("Budget.setCarryover")(function* (m: Month, categoryId: string, carryover: boolean) {
         yield* checkMonth(m)
         yield* checkExpense([categoryId])
         // Like Actual, the choice applies to this month and every later month already budgeted.
@@ -387,9 +376,7 @@ export class Budget extends Context.Service<
                ON CONFLICT(month, category_id) DO UPDATE SET carryover = excluded.carryover`,
             )
             .bind(m, categoryId, carryover ? 1 : 0),
-          db.d1
-            .prepare("UPDATE budgets SET carryover = ? WHERE category_id = ? AND month > ?")
-            .bind(carryover ? 1 : 0, categoryId, m),
+          db.d1.prepare("UPDATE budgets SET carryover = ? WHERE category_id = ? AND month > ?").bind(carryover ? 1 : 0, categoryId, m),
         ])
       })
 

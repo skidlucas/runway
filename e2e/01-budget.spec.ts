@@ -25,7 +25,10 @@ test("creates an account with its opening balance", async ({ page }) => {
 
 test("enters an expense and updates the balance", async ({ page }) => {
   await open(page, "/accounts")
-  await page.getByRole("main").getByRole("link", { name: /Compte joint/ }).click()
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /Compte joint/ })
+    .click()
   await page.getByRole("button", { name: "Opération", exact: true }).click()
 
   const dialog = page.getByRole("dialog", { name: "Nouvelle opération" })
@@ -44,7 +47,10 @@ test("enters an expense and updates the balance", async ({ page }) => {
 
 test("Tab from the amount opens the payee search, then the category search while it is empty", async ({ page }) => {
   await open(page, "/accounts")
-  await page.getByRole("main").getByRole("link", { name: /Compte joint/ }).click()
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /Compte joint/ })
+    .click()
   await page.getByRole("button", { name: "Opération", exact: true }).click()
   const dialog = page.getByRole("dialog", { name: "Nouvelle opération" })
   await dialog.getByLabel("Montant").fill("7")
@@ -66,7 +72,10 @@ test("Tab from the amount opens the payee search, then the category search while
 
 test("Enter after a few letters picks the payee they match instead of creating one", async ({ page }) => {
   await open(page, "/accounts")
-  await page.getByRole("main").getByRole("link", { name: /Compte joint/ }).click()
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /Compte joint/ })
+    .click()
   // A slow list of payees must not leave "Créer" as the only choice, which Enter would then pick.
   const release = await holdCommands(page, ["GetPayeeNames"])
   await page.getByRole("button", { name: "Opération", exact: true }).click()
@@ -153,7 +162,10 @@ test("shows what a schedule needs in the budget and budgets it", async ({ page }
 
 const openJointAccount = async (page: Page) => {
   await open(page, "/accounts")
-  await page.getByRole("main").getByRole("link", { name: /Compte joint/ }).click()
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /Compte joint/ })
+    .click()
   await expect(page.getByTestId("tx-row").first()).toBeVisible()
 }
 
@@ -222,7 +234,10 @@ test("manages categories and groups from the budget's right click menus", async 
     await page.getByRole("menuitem", { name: action }).click()
   }
 
-  await page.getByRole("row").filter({ hasText: /^Quotidien/ }).click({ button: "right" })
+  await page
+    .getByRole("row")
+    .filter({ hasText: /^Quotidien/ })
+    .click({ button: "right" })
   await page.getByRole("menuitem", { name: "Ajouter une catégorie…" }).click()
   const create = page.getByRole("dialog", { name: "Nouvelle catégorie dans Quotidien" })
   await create.getByLabel("Nom").fill("Cadeaux")
@@ -245,7 +260,10 @@ test("manages categories and groups from the budget's right click menus", async 
   await expect(page.getByTestId("category-row-Cadeaux")).toHaveCount(0)
   await expect(page.getByTestId("category-row-Fêtes")).toBeVisible()
 
-  await page.getByRole("row").filter({ hasText: /^Loisirs/ }).click({ button: "right" })
+  await page
+    .getByRole("row")
+    .filter({ hasText: /^Loisirs/ })
+    .click({ button: "right" })
   await page.getByRole("menuitem", { name: "Renommer le groupe…" }).click()
   const rename = page.getByRole("dialog", { name: "Renommer le groupe" })
   await rename.getByLabel("Nom").fill("Détente")
@@ -294,7 +312,10 @@ test("moves an operation to another day from the register, and into a schedule a
 
   await row.getByTitle(formatDayLong(yesterday)).click()
   await expect(page.getByRole("dialog").getByLabel("Date")).toHaveValue(formatDayInput(yesterday))
-  await page.getByRole("dialog").getByLabel("Date").fill(formatDayInput(inDays(3)))
+  await page
+    .getByRole("dialog")
+    .getByLabel("Date")
+    .fill(formatDayInput(inDays(3)))
   await page.keyboard.press("Enter")
   await waitForToast(page, "Opération transformée en échéance du")
   await expect(row).toHaveCount(0)
@@ -373,7 +394,12 @@ test("saves the short date typed just before pressing Enter", async ({ page }) =
   await dialog.getByLabel("Date").fill("1")
   await dialog.getByLabel("Date").press("Enter")
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByTestId("tx-row").filter({ hasText: "Kiosque" }).getByTitle(formatDayLong(firstDay(monthOf(inDays(0)))))).toBeVisible()
+  await expect(
+    page
+      .getByTestId("tx-row")
+      .filter({ hasText: "Kiosque" })
+      .getByTitle(formatDayLong(firstDay(monthOf(inDays(0))))),
+  ).toBeVisible()
 })
 
 test("keeps an amount on screen while another budget change refreshes the month before it is saved", async ({ page }) => {

@@ -108,8 +108,7 @@ export const makeLiveMarketData = (fetchFn: typeof fetch, options: MarketDataOpt
     )
 
   const coinGeckoHeaders: Record<string, string> = options.coinGeckoKey ? { "x-cg-demo-api-key": options.coinGeckoKey } : {}
-  const coinGecko = <T>(path: string, schema: Schema.Decoder<T>) =>
-    getJson("CoinGecko", `https://api.coingecko.com/api/v3/${path}`, schema, coinGeckoHeaders)
+  const coinGecko = <T>(path: string, schema: Schema.Decoder<T>) => getJson("CoinGecko", `https://api.coingecko.com/api/v3/${path}`, schema, coinGeckoHeaders)
 
   // Coins are decoded one by one, and the sparkline apart: an odd entry costs that coin its
   // price, or only its sparkline, never the prices of all the others.
@@ -160,7 +159,9 @@ export const makeLiveMarketData = (fetchFn: typeof fetch, options: MarketDataOpt
 
   const Chart = Schema.Struct({
     chart: Schema.Struct({
-      result: Schema.NullOr(Schema.Array(Schema.Struct({ meta: Schema.Struct({ currency: Schema.String, regularMarketPrice: Schema.optional(Schema.Number) }) }))),
+      result: Schema.NullOr(
+        Schema.Array(Schema.Struct({ meta: Schema.Struct({ currency: Schema.String, regularMarketPrice: Schema.optional(Schema.Number) }) })),
+      ),
     }),
   })
   const rawQuote = (symbol: string) =>
@@ -180,14 +181,27 @@ export const makeLiveMarketData = (fetchFn: typeof fetch, options: MarketDataOpt
   const euroRates = (currencies: ReadonlyArray<string>) =>
     Effect.forEach(
       [...new Set(currencies)].filter((c) => c !== "EUR"),
-      (c) => rawQuote(`${c}EUR=X`).pipe(Effect.map((fx) => fx.price), Effect.result, Effect.map((r) => [c, r] as const)),
+      (c) =>
+        rawQuote(`${c}EUR=X`).pipe(
+          Effect.map((fx) => fx.price),
+          Effect.result,
+          Effect.map((r) => [c, r] as const),
+        ),
       { concurrency: 3 },
     ).pipe(Effect.map((found) => new Map<string, Result.Result<number, ExternalError>>([["EUR", Result.succeed(1)], ...found])))
 
   const quotes = Effect.fn("MarketData.quotes")(function* (symbols: ReadonlyArray<string>) {
-    const metas = yield* Effect.forEach(symbols, (s) => rawQuote(s).pipe(Effect.result, Effect.map((m) => [s, m] as const)), {
-      concurrency: 3,
-    })
+    const metas = yield* Effect.forEach(
+      symbols,
+      (s) =>
+        rawQuote(s).pipe(
+          Effect.result,
+          Effect.map((m) => [s, m] as const),
+        ),
+      {
+        concurrency: 3,
+      },
+    )
     const rates = yield* euroRates(metas.flatMap(([, m]) => (m._tag === "Success" ? [currencyOf(m.success.currency).currency] : [])))
     return new Map(
       metas.map(([symbol, meta]): [string, Result.Result<number, ExternalError>] => {
@@ -257,9 +271,7 @@ export const makeLiveMarketData = (fetchFn: typeof fetch, options: MarketDataOpt
       Effect.flatMap((series) =>
         series.length > 0
           ? Effect.succeed(series.at(-1)!)
-          : Effect.fail(
-              new ExternalError({ service: "DVF", message: "Pas assez de ventes récentes dans cette commune pour estimer un prix au m²." }),
-            ),
+          : Effect.fail(new ExternalError({ service: "DVF", message: "Pas assez de ventes récentes dans cette commune pour estimer un prix au m²." })),
       ),
     )
 
@@ -330,9 +342,7 @@ export const makeLiveMarketData = (fetchFn: typeof fetch, options: MarketDataOpt
     ).pipe(
       Effect.map((body) =>
         body.quotes.flatMap(({ symbol, ...q }) =>
-          symbol
-            ? [{ symbol, name: q.longname ?? q.shortname ?? symbol, exchange: q.exchDisp ?? "", type: q.typeDisp ?? "" }]
-            : [],
+          symbol ? [{ symbol, name: q.longname ?? q.shortname ?? symbol, exchange: q.exchDisp ?? "", type: q.typeDisp ?? "" }] : [],
         ),
       ),
     )

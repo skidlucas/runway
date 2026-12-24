@@ -51,9 +51,7 @@ const seedUncategorized = async (h: Harness) => {
   ] as const) {
     ids.push(
       await h.run(
-        Transactions.use((t) =>
-          t.create({ accountId: account, date: `${month}-01`, amount, payee: { kind: "name", name: payee }, categoryId: null }),
-        ),
+        Transactions.use((t) => t.create({ accountId: account, date: `${month}-01`, amount, payee: { kind: "name", name: payee }, categoryId: null })),
       ),
     )
   }
@@ -73,8 +71,7 @@ const keywordDecisionModel = () => {
         const state = JSON.stringify(options.state).toLowerCase()
         const decision = options.decisions.label as { criteria: Record<string, string> }
         const wanted = Object.entries(KEYWORDS).find(([k]) => state.includes(k))?.[1]
-        const label =
-          Object.entries(decision.criteria).find(([, d]) => wanted && d.endsWith(wanted))?.[0] ?? Object.keys(decision.criteria)[0]!
+        const label = Object.entries(decision.criteria).find(([, d]) => wanted && d.endsWith(wanted))?.[0] ?? Object.keys(decision.criteria)[0]!
         const labels = Object.keys(decision.criteria)
         const probabilities = Object.fromEntries(labels.map((l) => [l, l === label ? 1 : 0]))
         return Effect.succeed({

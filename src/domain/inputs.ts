@@ -8,8 +8,7 @@ import { ASSET_TYPES, PROPERTY_TYPES, RETAINED_KINDS } from "#domain/wealth"
 
 // Upper bounds on free-form inputs. Import payloads keep their own, unbounded schemas: they
 // carry whatever the source app allowed and are already split into chunks by the client.
-const text = (max: number) =>
-  Schema.String.check(Schema.isMaxLength(max, { message: `Texte trop long (${max} caractères maximum)` }))
+const text = (max: number) => Schema.String.check(Schema.isMaxLength(max, { message: `Texte trop long (${max} caractères maximum)` }))
 const count = (min: number, max: number) =>
   Schema.Int.check(Schema.isBetween({ minimum: min, maximum: max }, { message: `Valeur hors limites (${min} à ${max})` }))
 
@@ -83,9 +82,7 @@ export const ValuationSource = Schema.Union([
     annualRatePct: Schema.Finite,
     months: Schema.Int,
     firstPaymentDate: Day,
-    overrides: Schema.optional(
-      Schema.Array(Schema.Struct({ installment: Schema.Int, payment: Schema.Union([Schema.Int, Schema.Literal("interest_only")]) })),
-    ),
+    overrides: Schema.optional(Schema.Array(Schema.Struct({ installment: Schema.Int, payment: Schema.Union([Schema.Int, Schema.Literal("interest_only")]) }))),
     steps: Schema.optional(Schema.Array(Schema.Struct({ installment: Schema.Int, payment: Schema.Int }))),
     insurance: Schema.optional(Schema.Int),
   }),
@@ -93,10 +90,7 @@ export const ValuationSource = Schema.Union([
 
 export const InsightQuery = Schema.Struct({
   measure: Schema.Literals(INSIGHT_MEASURES),
-  target: Schema.Union([
-    Schema.Struct({ kind: Schema.Literal("all") }),
-    Schema.Struct({ kind: Schema.Literals(INSIGHT_TARGET_KINDS), id: Schema.String }),
-  ]),
+  target: Schema.Union([Schema.Struct({ kind: Schema.Literal("all") }), Schema.Struct({ kind: Schema.Literals(INSIGHT_TARGET_KINDS), id: Schema.String })]),
   months: Schema.Literals(INSIGHT_MONTHS),
   rolling: Schema.Literals(INSIGHT_ROLLING),
 })
@@ -147,9 +141,7 @@ export const BundleStructure = Schema.Struct({
       lastReconciledAt: Schema.optional(NullableString),
     }),
   ),
-  groups: Schema.Array(
-    Schema.Struct({ id: Schema.String, name: Schema.String, isIncome: Schema.Boolean, hidden: Schema.Boolean, sortOrder: Schema.Finite }),
-  ),
+  groups: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, isIncome: Schema.Boolean, hidden: Schema.Boolean, sortOrder: Schema.Finite })),
   categories: Schema.Array(
     Schema.Struct({
       id: Schema.String,

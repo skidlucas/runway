@@ -71,7 +71,9 @@ const GeneralSettingsNoDeps = Html.component({
       PageHeader(h, { title: "Réglages", ...(h.reads.app.mobile ? {} : { crumb: "Général" }), fromMore: true }),
       h.div.class("flex max-w-[760px] flex-col px-8 py-4 max-md:px-5").children(
         // On a phone, the "Plus" tab has it.
-        h.div.class("max-md:hidden").children(row(h, "Thème", "Sombre par défaut sur ordinateur ; « Système » suit le réglage de l'appareil.", ThemeControl(h, { key: "theme" }))),
+        h.div
+          .class("max-md:hidden")
+          .children(row(h, "Thème", "Sombre par défaut sur ordinateur ; « Système » suit le réglage de l'appareil.", ThemeControl(h, { key: "theme" }))),
         row(
           h,
           "Intelligence artificielle",

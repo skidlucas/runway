@@ -58,10 +58,7 @@ export const passwordMatches = async (candidate: string) => {
   const expected = env.APP_PASSWORD
   if (!expected) return false
   const enc = new TextEncoder()
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest("SHA-256", enc.encode(candidate)),
-    crypto.subtle.digest("SHA-256", enc.encode(expected)),
-  ])
+  const [a, b] = await Promise.all([crypto.subtle.digest("SHA-256", enc.encode(candidate)), crypto.subtle.digest("SHA-256", enc.encode(expected))])
   const x = new Uint8Array(a)
   const y = new Uint8Array(b)
   let diff = 0

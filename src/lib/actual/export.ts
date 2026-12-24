@@ -1,6 +1,5 @@
 import { strToU8, zipSync } from "fflate"
 import type { SqlJsStatic } from "sql.js"
-import type { RuleCondition } from "#domain/rules"
 import type { ExportMeta, ExportTransaction } from "#server/services/import-export"
 
 // Writes Runway data into a copy of an empty Actual database (public/actual-template.sqlite,
@@ -127,7 +126,7 @@ export const buildActualExport = (
     for (const rule of meta.rules) {
       const conditions: Array<{ op: string; field: string; value: unknown; type?: string }> = []
       let ok = true
-      for (const c of rule.conditions as RuleCondition[]) {
+      for (const c of rule.conditions) {
         if (c.field === "payee" && c.op === "is" && typeof c.value === "string") {
           const id = payeeByName.get(c.value.toLowerCase())
           if (!id) {
@@ -170,23 +169,24 @@ export const buildActualExport = (
       const byName = {
         payee: { op: "is", field: "description", value: s.payeeId, type: "id" },
         account: { op: "is", field: "acct", value: s.accountId, type: "id" },
-        date: s.recurrence.unit === "once"
-          ? { op: "is", field: "date", type: "date", value: s.startDate }
-          : {
-              op: "isapprox",
-              field: "date",
-              type: "date",
-              value: {
-                start: s.startDate,
-                frequency: FREQUENCY[s.recurrence.unit],
-                interval: s.recurrence.interval,
-                patterns: [],
-                skipWeekend: s.recurrence.skipWeekend === true,
-                weekendSolveMode: "after",
-                endMode: s.endDate ? "on_date" : "never",
-                ...(s.endDate ? { endDate: s.endDate } : {}),
+        date:
+          s.recurrence.unit === "once"
+            ? { op: "is", field: "date", type: "date", value: s.startDate }
+            : {
+                op: "isapprox",
+                field: "date",
+                type: "date",
+                value: {
+                  start: s.startDate,
+                  frequency: FREQUENCY[s.recurrence.unit],
+                  interval: s.recurrence.interval,
+                  patterns: [],
+                  skipWeekend: s.recurrence.skipWeekend === true,
+                  weekendSolveMode: "after",
+                  endMode: s.endDate ? "on_date" : "never",
+                  ...(s.endDate ? { endDate: s.endDate } : {}),
+                },
               },
-            },
         amount: { op: "isapprox", field: "amount", value: s.amount, type: "number" },
       }
       const conditions = SCHEDULE_CONDITIONS.map((name) => byName[name])

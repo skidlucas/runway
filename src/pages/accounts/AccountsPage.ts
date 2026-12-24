@@ -56,7 +56,9 @@ export const AccountsPage = Html.component({
         onInitial: () => SkeletonRows(h, { rows: 5, height: 46 }),
         onFailure: () => ErrorState(h, { onRetry: AccountsMessage.Retried(), class: "px-5 py-4" }),
         onSuccess: ({ value: list }) =>
-          list.length === 0 ? EmptyState(h, { title: "Aucun compte pour l'instant.", action: addButton("primary") }) : accountList(h, list, !h.reads.app.mobile || m.reordering),
+          list.length === 0
+            ? EmptyState(h, { title: "Aucun compte pour l'instant.", action: addButton("primary") })
+            : accountList(h, list, !h.reads.app.mobile || m.reordering),
       }),
       h.props.creating
         ? CreateAccountDialog(h, {
@@ -115,21 +117,25 @@ const accountList = (h: Html.H<AccountsMessage>, list: ReadonlyArray<AccountItem
                       .attr("href", AppRoute.Register.href({ params: { accountId: a.id } }))
                       .class("flex h-[46px] min-w-0 flex-1 items-center gap-3 pl-5 pr-2 max-md:h-[58px] max-md:pr-5")
                       .children(
-                        h.span.class("flex min-w-0 flex-1 flex-col").children(
-                          h.span.class(cx("truncate font-medium", a.closed && "text-faint")).children(a.name),
-                          h.span
-                            .class("text-[12px] text-faint")
-                            .children(
-                              count(a.transactionCount, "opération") + (a.lastReconciledAt ? ` · rapproché le ${formatDayLong(a.lastReconciledAt)}` : ""),
-                            ),
-                        ),
+                        h.span
+                          .class("flex min-w-0 flex-1 flex-col")
+                          .children(
+                            h.span.class(cx("truncate font-medium", a.closed && "text-faint")).children(a.name),
+                            h.span
+                              .class("text-[12px] text-faint")
+                              .children(
+                                count(a.transactionCount, "opération") + (a.lastReconciledAt ? ` · rapproché le ${formatDayLong(a.lastReconciledAt)}` : ""),
+                              ),
+                          ),
                         Money(h, a.balance, { class: cx("text-[13px]", a.balance < 0 && "text-negative") }),
                         Icon(h, ChevronRight, { size: 14, class: "text-faint" }),
                       ),
-                    h.span.class(cx("flex items-center gap-1 max-md:gap-[22px]", revealOnHover, !arrows && "hidden")).children(
-                      IconButton(h, { label: "Monter", icon: ArrowUp, size: "sm", disabled: i === 0 }).on("click", moved(si, i, -1)),
-                      IconButton(h, { label: "Descendre", icon: ArrowDown, size: "sm", disabled: i === items.length - 1 }).on("click", moved(si, i, 1)),
-                    ),
+                    h.span
+                      .class(cx("flex items-center gap-1 max-md:gap-[22px]", revealOnHover, !arrows && "hidden"))
+                      .children(
+                        IconButton(h, { label: "Monter", icon: ArrowUp, size: "sm", disabled: i === 0 }).on("click", moved(si, i, -1)),
+                        IconButton(h, { label: "Descendre", icon: ArrowDown, size: "sm", disabled: i === items.length - 1 }).on("click", moved(si, i, 1)),
+                      ),
                   ),
               ),
             ),

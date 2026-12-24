@@ -4,12 +4,42 @@ export type PayeeCandidate = { readonly id: string; readonly name: string; reado
 
 // Words that tell nothing about who the payee is: legal forms, countries, web suffixes.
 const NOISE = new Set([
-  "sa", "sas", "sasu", "sarl", "eurl", "sci", "snc", "gmbh", "ag", "ltd", "limited", "inc", "llc", "plc", "bv", "nv", "srl", "spa",
-  "co", "cie", "et", "the", "eu", "europe", "france", "fr", "www", "com", "net", "org",
+  "sa",
+  "sas",
+  "sasu",
+  "sarl",
+  "eurl",
+  "sci",
+  "snc",
+  "gmbh",
+  "ag",
+  "ltd",
+  "limited",
+  "inc",
+  "llc",
+  "plc",
+  "bv",
+  "nv",
+  "srl",
+  "spa",
+  "co",
+  "cie",
+  "et",
+  "the",
+  "eu",
+  "europe",
+  "france",
+  "fr",
+  "www",
+  "com",
+  "net",
+  "org",
 ])
 
 const words = (name: string) => {
-  const all = normalizeText(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  const all = normalizeText(name)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
   const meaningful = all.filter((w) => !NOISE.has(w))
   return meaningful.length > 0 ? meaningful : all
 }

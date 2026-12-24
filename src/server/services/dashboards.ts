@@ -71,17 +71,12 @@ export class Dashboards extends Context.Service<
                WHERE NOT EXISTS (SELECT 1 FROM dashboards)`,
             )
             .bind(MAIN_DASHBOARD_ID, JSON.stringify(DEFAULT_WIDGETS)),
-          db.d1
-            .prepare("INSERT INTO dashboards (id, name, widgets, sort_order) VALUES (?, ?, '[]', ?)")
-            .bind(id, trimmed, now),
+          db.d1.prepare("INSERT INTO dashboards (id, name, widgets, sort_order) VALUES (?, ?, '[]', ?)").bind(id, trimmed, now),
         ])
         return { id, name: trimmed, widgets: [] } satisfies DashboardDto
       })
 
-      const save = Effect.fn("Dashboards.save")(function* (
-        id: string,
-        patch: { name?: string; widgets?: ReadonlyArray<DashboardWidget> },
-      ) {
+      const save = Effect.fn("Dashboards.save")(function* (id: string, patch: { name?: string; widgets?: ReadonlyArray<DashboardWidget> }) {
         const name = patch.name === undefined ? undefined : yield* cleanName(patch.name)
         const widgets = patch.widgets === undefined ? undefined : [...patch.widgets]
         if (widgets && (widgets.length > MAX_WIDGETS || !widgets.every(validWidget))) {

@@ -93,111 +93,118 @@ export const BalanceChart = Html.component({
     const pointed = m.day === null ? undefined : days[m.day]
     const end = days[slots - 1]!
     return h.div.onMount(Mount.map(PressOutside({}), () => Message.Left())).children(
-      h.div
-        .class("grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5")
-        .children(
-          h.div
-            .attr("aria-hidden", "true")
-            .class("num relative text-right text-[11px]")
-            .children(
-              // Takes the width of the widest label, which the absolute ones cannot give the column.
-              h.span.class("invisible").children(formatMoney(scale.ticks.reduce((a, b) => (formatMoney(b, { decimals: 0 }).length > formatMoney(a, { decimals: 0 }).length ? b : a)), { decimals: 0 })),
-              scale.ticks.map((t) =>
-                h.span
-                  .key(String(t))
-                  .class("absolute right-0 -translate-y-1/2 whitespace-nowrap")
-                  .style({ top: pct(y(t)) })
-                  .children(formatMoney(t, { decimals: 0 })),
+      h.div.class("grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5").children(
+        h.div
+          .attr("aria-hidden", "true")
+          .class("num relative text-right text-[11px]")
+          .children(
+            // Takes the width of the widest label, which the absolute ones cannot give the column.
+            h.span.class("invisible").children(
+              formatMoney(
+                scale.ticks.reduce((a, b) => (formatMoney(b, { decimals: 0 }).length > formatMoney(a, { decimals: 0 }).length ? b : a)),
+                { decimals: 0 },
               ),
             ),
-          h.div
-            .class("relative h-[170px] touch-pan-y md:h-[210px]")
-            .onMount(SlidingTouch({}))
-            .attrs({
-              role: "img",
-              "aria-label": `Solde jour par jour : ${todaySlot >= 0 ? `${formatMoney(days[todaySlot]!.balance)} aujourd'hui, ` : ""}${lowest ? `au plus bas ${formatMoney(lowest.day.balance)} le ${formatDayShort(lowest.day.date)}, ` : ""}${formatMoney(end.balance)} le ${formatDayShort(end.date)}`,
-            })
-            .on("pointerleave", ({ pointerType }) => (pointerType === "touch" ? undefined : Message.Left()))
-            // The page takes the finger over to scroll.
-            .on("pointercancel", Message.Left())
-            .children(
-              scale.ticks.map((t) =>
-                h.span
-                  .key(String(t))
-                  .class("absolute inset-x-0 border-t", t === 0 && scale.min < 0 ? "border-cream" : "border-line")
-                  .style({ top: pct(y(t)) }),
-              ),
-              h.svg
-                .attrs({ viewBox: `0 0 ${slots} 100`, preserveAspectRatio: "none", class: "absolute inset-0 h-full w-full overflow-visible", fill: "none" })
-                .children(
-                  split > 0 && scale.min <= 0 ? h.path.attrs({ d: `${pastLine}V${zero}H0Z`, fill: "var(--hero-fill)" }) : null,
-                  overdrawn ? h.path.attrs({ d: overdrawn, fill: "var(--red)", stroke: "var(--cream)", "stroke-width": "1", "vector-effect": "non-scaling-stroke" }) : null,
-                  line(h, pastLine, { "stroke-width": "3", "stroke-linejoin": "round" }),
-                  line(h, futureLine, { "stroke-width": "3.5", "stroke-linecap": "round", "stroke-dasharray": "0.1 7" }),
-                ),
-              due.map((e) =>
-                h.span
-                  .key(`due-${e.slot}`)
-                  .class("absolute h-[11px] w-[11px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[2.5px] border-cream bg-hero")
-                  .style({ left: pct(x(e.slot)), top: pct(y(e.day.balance)) }),
-              ),
-              due
-                .filter((e) => named.has(e.slot))
-                .map((e) => {
-                  const before = days[e.slot - 1]?.balance ?? e.day.balance
-                  return h.span
-                    .key(`name-${e.slot}`)
-                    .attr("aria-hidden", "true")
-                    .class("absolute flex max-w-[120px] flex-col text-center text-[12px] leading-tight", pointed && "opacity-0")
-                    .style({ ...anchor(e.slot, slots, mobile ? 6 : 2), bottom: `calc(${pct(100 - y(Math.max(before, e.day.balance)))} + ${mobile ? 14 : 10}px)` })
-                    .children(
-                      h.span.class("truncate font-medium").children(e.items.length === 1 ? e.items[0]!.name : `${e.items.length} ${plural(e.items.length, "échéance")}`),
-                      h.span.class("num self-center whitespace-nowrap rounded-[4px] bg-hero px-1").children(formatMoney(totalOf(e.items), { sign: "always" })),
-                    )
-                }),
-              lowest
-                ? h.span
-                    .attr("aria-hidden", "true")
-                    .class("num absolute whitespace-nowrap rounded-[4px] bg-hero px-1 text-[12px] leading-tight", pointed && "opacity-0")
-                    .style({ ...anchor(lowest.slot, slots, mobile ? 4 : 2), top: `calc(${pct(y(lowest.day.balance))} + 9px)` })
-                    .children(formatMoney(lowest.day.balance, { decimals: 0 }))
-                : null,
-              todaySlot >= 0
-                ? h.span
-                    .class("absolute h-[15px] w-[15px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-hero bg-cream outline-[2.5px] outline-cream outline-solid")
-                    .style({ left: pct(x(todaySlot)), top: pct(y(days[todaySlot]!.balance)) })
-                : null,
-              pointed && m.day !== null ? pointer(h, pointed, m.day, slots, dueOn(pointed)) : null,
-              // One strip per day, over everything: the finger or the pointer aims at a day, not at the line.
-              h.div
-                .class("absolute inset-0 flex")
-                .children(
-                  days.map((d, slot) =>
-                    h.span
-                      .key(d.date)
-                      .class("flex-1")
-                      .on("pointerenter", Message.Entered({ day: slot }))
-                      .on("click", Message.Clicked()),
-                  ),
-                ),
+            scale.ticks.map((t) =>
+              h.span
+                .key(String(t))
+                .class("absolute right-0 -translate-y-1/2 whitespace-nowrap")
+                .style({ top: pct(y(t)) })
+                .children(formatMoney(t, { decimals: 0 })),
             ),
-          h.span,
-          h.div
-            .attr("aria-hidden", "true")
-            .class("num relative h-7 text-[11px]", lowest && y(lowest.day.balance) > 88 ? "mt-6 md:mt-8" : "mt-3")
-            .children(
-              dayLabels.map((slot) =>
-                h.span
-                  .key(String(slot))
-                  .class("absolute flex flex-col items-center gap-1 whitespace-nowrap", slot === todaySlot && "font-medium")
-                  .style(anchor(slot, slots, slot === todaySlot && !mobile ? 3 : 1))
+          ),
+        h.div
+          .class("relative h-[170px] touch-pan-y md:h-[210px]")
+          .onMount(SlidingTouch({}))
+          .attrs({
+            role: "img",
+            "aria-label": `Solde jour par jour : ${todaySlot >= 0 ? `${formatMoney(days[todaySlot]!.balance)} aujourd'hui, ` : ""}${lowest ? `au plus bas ${formatMoney(lowest.day.balance)} le ${formatDayShort(lowest.day.date)}, ` : ""}${formatMoney(end.balance)} le ${formatDayShort(end.date)}`,
+          })
+          .on("pointerleave", ({ pointerType }) => (pointerType === "touch" ? undefined : Message.Left()))
+          // The page takes the finger over to scroll.
+          .on("pointercancel", Message.Left())
+          .children(
+            scale.ticks.map((t) =>
+              h.span
+                .key(String(t))
+                .class("absolute inset-x-0 border-t", t === 0 && scale.min < 0 ? "border-cream" : "border-line")
+                .style({ top: pct(y(t)) }),
+            ),
+            h.svg
+              .attrs({ viewBox: `0 0 ${slots} 100`, preserveAspectRatio: "none", class: "absolute inset-0 h-full w-full overflow-visible", fill: "none" })
+              .children(
+                split > 0 && scale.min <= 0 ? h.path.attrs({ d: `${pastLine}V${zero}H0Z`, fill: "var(--hero-fill)" }) : null,
+                overdrawn
+                  ? h.path.attrs({ d: overdrawn, fill: "var(--red)", stroke: "var(--cream)", "stroke-width": "1", "vector-effect": "non-scaling-stroke" })
+                  : null,
+                line(h, pastLine, { "stroke-width": "3", "stroke-linejoin": "round" }),
+                line(h, futureLine, { "stroke-width": "3.5", "stroke-linecap": "round", "stroke-dasharray": "0.1 7" }),
+              ),
+            due.map((e) =>
+              h.span
+                .key(`due-${e.slot}`)
+                .class("absolute h-[11px] w-[11px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[2.5px] border-cream bg-hero")
+                .style({ left: pct(x(e.slot)), top: pct(y(e.day.balance)) }),
+            ),
+            due
+              .filter((e) => named.has(e.slot))
+              .map((e) => {
+                const before = days[e.slot - 1]?.balance ?? e.day.balance
+                return h.span
+                  .key(`name-${e.slot}`)
+                  .attr("aria-hidden", "true")
+                  .class("absolute flex max-w-[120px] flex-col text-center text-[12px] leading-tight", pointed && "opacity-0")
+                  .style({ ...anchor(e.slot, slots, mobile ? 6 : 2), bottom: `calc(${pct(100 - y(Math.max(before, e.day.balance)))} + ${mobile ? 14 : 10}px)` })
                   .children(
-                    slot === todaySlot && !mobile ? `aujourd'hui · ${parseDay(today).d}` : String(parseDay(days[slot]!.date).d),
-                    slot === todaySlot ? h.span.class("dash h-[6px] w-[18px]") : null,
-                  ),
+                    h.span
+                      .class("truncate font-medium")
+                      .children(e.items.length === 1 ? e.items[0]!.name : `${e.items.length} ${plural(e.items.length, "échéance")}`),
+                    h.span.class("num self-center whitespace-nowrap rounded-[4px] bg-hero px-1").children(formatMoney(totalOf(e.items), { sign: "always" })),
+                  )
+              }),
+            lowest
+              ? h.span
+                  .attr("aria-hidden", "true")
+                  .class("num absolute whitespace-nowrap rounded-[4px] bg-hero px-1 text-[12px] leading-tight", pointed && "opacity-0")
+                  .style({ ...anchor(lowest.slot, slots, mobile ? 4 : 2), top: `calc(${pct(y(lowest.day.balance))} + 9px)` })
+                  .children(formatMoney(lowest.day.balance, { decimals: 0 }))
+              : null,
+            todaySlot >= 0
+              ? h.span
+                  .class(
+                    "absolute h-[15px] w-[15px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-hero bg-cream outline-[2.5px] outline-cream outline-solid",
+                  )
+                  .style({ left: pct(x(todaySlot)), top: pct(y(days[todaySlot]!.balance)) })
+              : null,
+            pointed && m.day !== null ? pointer(h, pointed, m.day, slots, dueOn(pointed)) : null,
+            // One strip per day, over everything: the finger or the pointer aims at a day, not at the line.
+            h.div.class("absolute inset-0 flex").children(
+              days.map((d, slot) =>
+                h.span
+                  .key(d.date)
+                  .class("flex-1")
+                  .on("pointerenter", Message.Entered({ day: slot }))
+                  .on("click", Message.Clicked()),
               ),
             ),
-        ),
+          ),
+        h.span,
+        h.div
+          .attr("aria-hidden", "true")
+          .class("num relative h-7 text-[11px]", lowest && y(lowest.day.balance) > 88 ? "mt-6 md:mt-8" : "mt-3")
+          .children(
+            dayLabels.map((slot) =>
+              h.span
+                .key(String(slot))
+                .class("absolute flex flex-col items-center gap-1 whitespace-nowrap", slot === todaySlot && "font-medium")
+                .style(anchor(slot, slots, slot === todaySlot && !mobile ? 3 : 1))
+                .children(
+                  slot === todaySlot && !mobile ? `aujourd'hui · ${parseDay(today).d}` : String(parseDay(days[slot]!.date).d),
+                  slot === todaySlot ? h.span.class("dash h-[6px] w-[18px]") : null,
+                ),
+            ),
+          ),
+      ),
     )
   },
 })
@@ -210,7 +217,10 @@ const pointer = (h: H, d: Day, slot: number, slots: number, items: Forecast["upc
   const left = ((slot + 0.5) / slots) * 100
   const firstHalf = slot < slots / 2
   return [
-    h.span.key("pointer").class("absolute inset-y-0 w-0 border-l border-dashed border-cream").style({ left: pct(left) }),
+    h.span
+      .key("pointer")
+      .class("absolute inset-y-0 w-0 border-l border-dashed border-cream")
+      .style({ left: pct(left) }),
     h.div
       .key("day")
       .class("pointer-events-none absolute inset-x-0 top-0 z-10 flex", !firstHalf && "flex-row-reverse")

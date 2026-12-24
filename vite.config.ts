@@ -61,8 +61,7 @@ export default defineConfig({
       async transform() {
         const optimizer = "depsOptimizer" in this.environment ? this.environment.depsOptimizer : undefined
         if (optimizer === undefined) return
-        const pending = () =>
-          optimizer.initState !== "initialized" || Object.values(optimizer.metadata.discovered).some((dep) => dep.processing !== undefined)
+        const pending = () => optimizer.initState !== "initialized" || Object.values(optimizer.metadata.discovered).some((dep) => dep.processing !== undefined)
         const giveUpAt = Date.now() + 60_000
         while (pending()) {
           if (Date.now() > giveUpAt) throw new Error("The dependency optimizer has not finished after a minute: restart the dev server.")

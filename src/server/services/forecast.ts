@@ -97,39 +97,48 @@ export class ForecastService extends Context.Service<
         // The current month reads further than its end, to announce an overdraft that falls just after it.
         const until = m === current ? addDays(today, OVERDRAFT_DAYS) : lastDay(m)
 
-        const [raw, occurrences] = yield* Effect.all([
-          db.use(async (_, d1) => {
-            const [accounts, sinceStart, daily, future] = await d1.batch([
-              d1.prepare(
-                `SELECT a.id, a.name, COALESCE(SUM(CASE WHEN t.date <= ?2 THEN t.amount END), 0) AS balance
+        const [raw, occurrences] = yield* Effect.all(
+          [
+            db.use(async (_, d1) => {
+              const [accounts, sinceStart, daily, future] = await d1.batch([
+                d1
+                  .prepare(
+                    `SELECT a.id, a.name, COALESCE(SUM(CASE WHEN t.date <= ?2 THEN t.amount END), 0) AS balance
                  FROM accounts a LEFT JOIN transactions t ON t.account_id = a.id AND t.parent_id IS NULL
                  WHERE ${scopeOf(accountId, "a.id")}
                  GROUP BY a.id ORDER BY a.sort_order`,
-              ).bind(accountId, today),
-              // The opening balance is today's balance minus what moved since the 1st, which reads the
-              // month rather than the whole history. Both read nothing for a month yet to come.
-              d1.prepare(
-                `SELECT COALESCE(SUM(t.amount), 0) AS total FROM transactions t JOIN accounts a ON a.id = t.account_id
+                  )
+                  .bind(accountId, today),
+                // The opening balance is today's balance minus what moved since the 1st, which reads the
+                // month rather than the whole history. Both read nothing for a month yet to come.
+                d1
+                  .prepare(
+                    `SELECT COALESCE(SUM(t.amount), 0) AS total FROM transactions t JOIN accounts a ON a.id = t.account_id
                  WHERE ${scopeOf(accountId, "t.account_id")} AND t.parent_id IS NULL AND t.date BETWEEN ?2 AND ?3`,
-              ).bind(accountId, start, today),
-              d1.prepare(
-                `SELECT t.date, SUM(t.amount) AS total FROM transactions t JOIN accounts a ON a.id = t.account_id
+                  )
+                  .bind(accountId, start, today),
+                d1
+                  .prepare(
+                    `SELECT t.date, SUM(t.amount) AS total FROM transactions t JOIN accounts a ON a.id = t.account_id
                  WHERE ${scopeOf(accountId, "t.account_id")} AND t.parent_id IS NULL AND t.date BETWEEN ?2 AND ?3
                  GROUP BY t.date ORDER BY t.date`,
-              ).bind(accountId, start, today),
-              bookedAfter(d1, accountId, today, until),
-            ])
-            const balances = (accounts?.results ?? []) as ForecastAccount[]
-            const moved = ((sinceStart?.results?.[0] as { total: number } | undefined)?.total ?? 0) as number
-            return {
-              accounts: balances,
-              opening: balances.reduce((sum, a) => sum + a.balance, 0) - moved,
-              daily: (daily?.results ?? []) as Array<{ date: string; total: number }>,
-              future: (future?.results ?? []) as BookedRow[],
-            }
-          }),
-          schedules.occurrences(today, until),
-        ], { concurrency: "unbounded" })
+                  )
+                  .bind(accountId, start, today),
+                bookedAfter(d1, accountId, today, until),
+              ])
+              const balances = (accounts?.results ?? []) as ForecastAccount[]
+              const moved = (sinceStart?.results?.[0] as { total: number } | undefined)?.total ?? 0
+              return {
+                accounts: balances,
+                opening: balances.reduce((sum, a) => sum + a.balance, 0) - moved,
+                daily: (daily?.results ?? []) as Array<{ date: string; total: number }>,
+                future: (future?.results ?? []) as BookedRow[],
+              }
+            }),
+            schedules.occurrences(today, until),
+          ],
+          { concurrency: "unbounded" },
+        )
 
         if (accountId !== null && raw.accounts.length === 0) return yield* new NotFound({ entity: "Compte", id: accountId })
 
@@ -139,10 +148,7 @@ export class ForecastService extends Context.Service<
           running += d.total
           dailyBalances.set(d.date, running)
         }
-        const items: UpcomingItem[] = [
-          ...bookedItems(raw.future),
-          ...scheduledItems(occurrences, new Set(raw.accounts.map((a) => a.id))),
-        ]
+        const items: UpcomingItem[] = [...bookedItems(raw.future), ...scheduledItems(occurrences, new Set(raw.accounts.map((a) => a.id)))]
         // A month yet to come opens on today's balance plus everything expected until its 1st.
         const carried = items.filter((u) => u.date < start).reduce((sum, u) => sum + u.amount, 0)
         const forecast = computeForecast({
@@ -166,25 +172,27 @@ export class ForecastService extends Context.Service<
         const today = yield* settings.today
         const until = addDays(today, args.days)
         const accountId = args.accountId ?? null
-        const [raw, occurrences] = yield* Effect.all([
-          db.use(async (_, d1) => {
-            const [accounts, future] = await d1.batch([
-              accountId === null
-                ? d1.prepare(`SELECT a.id FROM accounts a WHERE ${scopeOf(null, "a.id")}`)
-                : d1.prepare("SELECT a.id FROM accounts a WHERE a.id = ?1").bind(accountId),
-              bookedAfter(d1, accountId, today, until),
-            ])
-            return {
-              accounts: (accounts?.results ?? []) as Array<{ id: string }>,
-              future: (future?.results ?? []) as BookedRow[],
-            }
-          }),
-          schedules.occurrences(today, until),
-        ], { concurrency: "unbounded" })
-        const items: UpcomingItem[] = [
-          ...bookedItems(raw.future),
-          ...scheduledItems(occurrences, new Set(raw.accounts.map((a) => a.id))),
-        ].sort((a, b) => compareIso(a.date, b.date))
+        const [raw, occurrences] = yield* Effect.all(
+          [
+            db.use(async (_, d1) => {
+              const [accounts, future] = await d1.batch([
+                accountId === null
+                  ? d1.prepare(`SELECT a.id FROM accounts a WHERE ${scopeOf(null, "a.id")}`)
+                  : d1.prepare("SELECT a.id FROM accounts a WHERE a.id = ?1").bind(accountId),
+                bookedAfter(d1, accountId, today, until),
+              ])
+              return {
+                accounts: (accounts?.results ?? []) as Array<{ id: string }>,
+                future: (future?.results ?? []) as BookedRow[],
+              }
+            }),
+            schedules.occurrences(today, until),
+          ],
+          { concurrency: "unbounded" },
+        )
+        const items: UpcomingItem[] = [...bookedItems(raw.future), ...scheduledItems(occurrences, new Set(raw.accounts.map((a) => a.id)))].sort((a, b) =>
+          compareIso(a.date, b.date),
+        )
         return { today, until, items } satisfies UpcomingDto
       })
 

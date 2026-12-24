@@ -39,7 +39,10 @@ export const InlineDate = Html.component({
 }).make({
   init: ($) => ($.props.autoOpen ? { open: true, text: formatDayInput($.props.date) } : { open: false, text: "" }),
   update: {
-    Opened: ($) => $.evolve({ open: true, text: formatDayInput($.props.date) }).run(focusRef(Field)).run(focusSelected(Field)),
+    Opened: ($) =>
+      $.evolve({ open: true, text: formatDayInput($.props.date) })
+        .run(focusRef(Field))
+        .run(focusSelected(Field)),
     Closed: ($, { save }) => {
       if (!$.model.open) return $.model
       const closed = $.evolve({ open: false })

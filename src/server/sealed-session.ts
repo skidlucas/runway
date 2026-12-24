@@ -52,7 +52,7 @@ export const openSealedSession = async <T extends object>(config: SealedSessionC
 
   const writes: CookieWrite[] = []
   const session = {
-    data: stored?.data ?? ({} as Partial<T>),
+    data: stored?.data ?? {},
     writes,
     update: async (update: Partial<T>) => {
       stored ??= { id: crypto.randomUUID(), createdAt: Date.now(), data: {} }

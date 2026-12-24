@@ -21,7 +21,10 @@ describe("age of money", () => {
   })
 
   it("averages the sampled outflows and counts money received the same day", () => {
-    const days = [{ date: "2026-01-01", inflow: 1000, outflow: 0 }, { date: "2026-01-31", inflow: 100, outflow: 0 }]
+    const days = [
+      { date: "2026-01-01", inflow: 1000, outflow: 0 },
+      { date: "2026-01-31", inflow: 100, outflow: 0 },
+    ]
     const sample = [
       { date: "2026-01-11", amount: 100 },
       { date: "2026-01-31", amount: 900 },

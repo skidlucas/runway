@@ -84,8 +84,7 @@ export const assetTypeTotals = (
 }
 
 /** Valuation sources priced from an outside feed (crypto, stock quotes, DVF sales). */
-export const isAutomaticSource = (source: { kind: string } | null) =>
-  source?.kind === "crypto" || source?.kind === "stock" || source?.kind === "real_estate"
+export const isAutomaticSource = (source: { kind: string } | null) => source?.kind === "crypto" || source?.kind === "stock" || source?.kind === "real_estate"
 
 export type WealthChange = { amount: number; ratio: number | null; since: Month }
 
@@ -119,8 +118,7 @@ const knownOn = (value: DatedAmount | null, day: Day) => (value && (!value.date 
 export const retainedValueAt = (values: AssetValues, day: Day): { amount: number; kind: RetainedKind } | null => {
   if (values.purchase?.date && values.purchase.date > day) return null
   for (const kind of FALLBACK[values.retained]) {
-    const v =
-      kind === "estimated" ? values.estimateAt(day) : kind === "declared" ? knownOn(values.declared, day) : knownOn(values.purchase, day)
+    const v = kind === "estimated" ? values.estimateAt(day) : kind === "declared" ? knownOn(values.declared, day) : knownOn(values.purchase, day)
     if (v) return { amount: v.amount, kind }
   }
   return null
@@ -149,8 +147,7 @@ export const FULL_SHARE = 10_000
 
 export const isShare = (share: number): boolean => Number.isInteger(share) && share > 0 && share <= FULL_SHARE
 
-export const applyShare = (amount: number, share: number): number =>
-  share === FULL_SHARE ? amount : Math.round((amount * share) / FULL_SHARE)
+export const applyShare = (amount: number, share: number): number => (share === FULL_SHARE ? amount : Math.round((amount * share) / FULL_SHARE))
 
 export const formatShare = (share: number): string => formatPercent(share / FULL_SHARE, { decimals: share % 100 === 0 ? 0 : 2 })
 
@@ -271,8 +268,7 @@ export const loanBalanceAt = (terms: LoanTerms, schedule: ReadonlyArray<LoanRow>
 export const loanBalance = (terms: LoanTerms, day: Day): number => loanBalanceAt(terms, loanSchedule(terms), day)
 
 /** The next installment due after `day`, or null once the loan is repaid. */
-export const nextInstallment = (terms: LoanTerms, schedule: ReadonlyArray<LoanRow>, day: Day): LoanRow | null =>
-  schedule[installmentsDue(terms, day)] ?? null
+export const nextInstallment = (terms: LoanTerms, schedule: ReadonlyArray<LoanRow>, day: Day): LoanRow | null => schedule[installmentsDue(terms, day)] ?? null
 
 export const loanEndMonth = (terms: LoanTerms): Month => {
   const last = loanSchedule(terms).at(-1)
@@ -285,8 +281,7 @@ export const loanEndMonth = (terms: LoanTerms): Month => {
  */
 export type LoanPaymentChange = { readonly installment: number; readonly payment: LoanPayment | null; readonly onward?: boolean | undefined }
 
-const byInstallment = <P>(entries: Map<number, P>) =>
-  [...entries].sort(([a], [b]) => a - b).map(([installment, payment]) => ({ installment, payment }))
+const byInstallment = <P>(entries: Map<number, P>) => [...entries].sort(([a], [b]) => a - b).map(([installment, payment]) => ({ installment, payment }))
 
 export const applyLoanChanges = (
   terms: Pick<LoanTerms, "overrides" | "steps">,

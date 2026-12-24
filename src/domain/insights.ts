@@ -21,12 +21,7 @@ const mean = (values: ReadonlyArray<number>) => (values.length ? sum(values) / v
  * Average of the `window` complete months before `index` (the month at `index` itself is
  * excluded, so the current, partial month never drags the average down).
  */
-export const trailingAverage = (
-  values: ReadonlyArray<number>,
-  index: number,
-  window: number,
-  firstDataIndex = 0,
-): number | null => {
+export const trailingAverage = (values: ReadonlyArray<number>, index: number, window: number, firstDataIndex = 0): number | null => {
   // Months before the first data point are "no history", not zero spending: the
   // window shrinks to what exists instead of averaging in phantom zeros.
   const start = Math.max(index - window, firstDataIndex)
@@ -41,11 +36,7 @@ export const trailingAverage = (
  * 3rd would make a linear projection explode). Without history it falls back to a linear
  * pace over the elapsed days.
  */
-export const projectMonthEnd = (
-  current: { readonly toDate: number },
-  history: ReadonlyArray<Pick<MonthTotals, "total" | "toDate">>,
-  today: Day,
-): number => {
+export const projectMonthEnd = (current: { readonly toDate: number }, history: ReadonlyArray<Pick<MonthTotals, "total" | "toDate">>, today: Day): number => {
   const month = monthOf(today)
   const elapsed = parseDay(today).d
   const length = daysInMonth(month)
@@ -121,10 +112,7 @@ export const computeView = (input: {
     return {
       month: t.month,
       value: t.total,
-      average:
-        rolling > 0 && index >= firstData
-          ? trailingAverage(values, t.month === currentMonth ? index : index + 1, rolling, firstData)
-          : null,
+      average: rolling > 0 && index >= firstData ? trailingAverage(values, t.month === currentMonth ? index : index + 1, rolling, firstData) : null,
       current: t.month === currentMonth,
     }
   })
@@ -280,9 +268,7 @@ const streakFinding = (c: CategoryInsightInput): (Finding & { weight: number }) 
   return {
     kind: "overspent_streak",
     tone: "negative",
-    text: ongoing
-      ? `${c.name} dépasse son budget pour le ${streak + 1}e mois consécutif.`
-      : `${c.name} a dépassé son budget ${streak} mois de suite.`,
+    text: ongoing ? `${c.name} dépasse son budget pour le ${streak + 1}e mois consécutif.` : `${c.name} a dépassé son budget ${streak} mois de suite.`,
     context: `Moyenne ${last12.length} mois : ${euros(average)} pour ${euros(budget)} budgétés`,
     categoryId: c.id,
     weight: streak,

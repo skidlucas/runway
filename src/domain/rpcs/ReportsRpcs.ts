@@ -17,7 +17,8 @@ export const ReportsRpcs = RpcGroup.make(
   Rpc.make("SaveDashboard", {
     payload: { id: Id, name: Schema.optional(Name), widgets: Schema.optional(Schema.Array(DashboardWidget)) },
     success: returns<typeof Dashboards, "save">(),
-    error: AppFailure, defect: OpaqueDefect,
+    error: AppFailure,
+    defect: OpaqueDefect,
   }),
   Rpc.make("DeleteDashboard", { payload: { id: Id }, success: returns<typeof Dashboards, "remove">(), error: AppFailure, defect: OpaqueDefect }),
 )

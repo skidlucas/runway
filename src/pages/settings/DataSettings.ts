@@ -125,7 +125,9 @@ export const DataSettings = Html.component({
             onEmit: () => Message.ClosedImport(),
           })
         : null,
-      pending?.kind === "bank" ? BankImportDialog(h, { key: `bank:${pending.fileName}`, props: { file: pending }, onEmit: () => Message.ClosedImport() }) : null,
+      pending?.kind === "bank"
+        ? BankImportDialog(h, { key: `bank:${pending.fileName}`, props: { file: pending }, onEmit: () => Message.ClosedImport() })
+        : null,
       m.wipe === null
         ? null
         : Dialog(h, {
@@ -181,10 +183,14 @@ const exportSection = (h: H, last: string | null, exporting: ExportFormat | null
   )
 
 const dangerZone = (h: H, seeding: boolean) =>
-  h.section.class("flex flex-col gap-3").children(
-    section(h, "Zone sensible", "Pour repartir de zéro, ou tester avec des données de démonstration."),
-    h.div.class("flex flex-wrap gap-2").children(
-      Button(h, { loading: seeding }).on("click", Message.ClickedDemo()).children("Charger des données de démonstration"),
-      Button(h, { variant: "danger", icon: AlertTriangle }).on("click", Message.OpenedWipe()).children("Effacer toutes les données"),
-    ),
-  )
+  h.section
+    .class("flex flex-col gap-3")
+    .children(
+      section(h, "Zone sensible", "Pour repartir de zéro, ou tester avec des données de démonstration."),
+      h.div
+        .class("flex flex-wrap gap-2")
+        .children(
+          Button(h, { loading: seeding }).on("click", Message.ClickedDemo()).children("Charger des données de démonstration"),
+          Button(h, { variant: "danger", icon: AlertTriangle }).on("click", Message.OpenedWipe()).children("Effacer toutes les données"),
+        ),
+    )

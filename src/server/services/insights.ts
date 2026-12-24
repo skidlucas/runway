@@ -163,43 +163,46 @@ export class Insights extends Context.Service<
         const dayOfMonth = parseDay(today).d
         const breakdownBy = query.target.kind === "payee" ? "category" : "payee"
 
-        const [label, raw, budgetAmount] = yield* Effect.all([
-          targetLabel(query),
-          db.use(async (_, d1) => {
-            const [series, breakdown] = await d1.batch([
-              d1
-                .prepare(
-                  `SELECT substr(t.date, 1, 7) AS month, SUM(${measure.sign}) AS total,
+        const [label, raw, budgetAmount] = yield* Effect.all(
+          [
+            targetLabel(query),
+            db.use(async (_, d1) => {
+              const [series, breakdown] = await d1.batch([
+                d1
+                  .prepare(
+                    `SELECT substr(t.date, 1, 7) AS month, SUM(${measure.sign}) AS total,
                      SUM(CASE WHEN CAST(substr(t.date, 9, 2) AS INTEGER) <= ? THEN ${measure.sign} ELSE 0 END) AS toDate,
                      COUNT(*) AS count
                    ${BASE_FROM}
                    WHERE ${COMMON_WHERE} AND t.date BETWEEN ? AND ? AND ${measure.where} AND ${target.where}
                    GROUP BY month`,
-                )
-                .bind(dayOfMonth, firstDay(first), lastDay(month), ...target.params),
-              d1
-                .prepare(
-                  breakdownBy === "payee"
-                    ? `SELECT t.payee_id AS id, COALESCE(p.name, 'Sans bénéficiaire') AS name,
+                  )
+                  .bind(dayOfMonth, firstDay(first), lastDay(month), ...target.params),
+                d1
+                  .prepare(
+                    breakdownBy === "payee"
+                      ? `SELECT t.payee_id AS id, COALESCE(p.name, 'Sans bénéficiaire') AS name,
                          SUM(${measure.sign}) AS amount, COUNT(*) AS count
                        ${BASE_FROM}
                        WHERE ${COMMON_WHERE} AND t.date BETWEEN ? AND ? AND ${measure.where} AND ${target.where}
                        GROUP BY t.payee_id ORDER BY amount DESC LIMIT 8`
-                    : `SELECT t.category_id AS id, COALESCE(c.name, 'Non catégorisé') AS name,
+                      : `SELECT t.category_id AS id, COALESCE(c.name, 'Non catégorisé') AS name,
                          SUM(${measure.sign}) AS amount, COUNT(*) AS count
                        ${BASE_FROM}
                        WHERE ${COMMON_WHERE} AND t.date BETWEEN ? AND ? AND ${measure.where} AND ${target.where}
                        GROUP BY t.category_id ORDER BY amount DESC LIMIT 8`,
-                )
-                .bind(periodStart, lastDay(month), ...target.params),
-            ])
-            return {
-              series: (series?.results ?? []) as Array<{ month: string; total: number; toDate: number; count: number }>,
-              breakdown: (breakdown?.results ?? []) as BreakdownRow[],
-            }
-          }),
-          query.measure === "expenses" && query.target.kind !== "payee" ? budgetedIn(month, query.target) : Effect.succeed(null),
-        ], { concurrency: "unbounded" })
+                  )
+                  .bind(periodStart, lastDay(month), ...target.params),
+              ])
+              return {
+                series: (series?.results ?? []) as Array<{ month: string; total: number; toDate: number; count: number }>,
+                breakdown: (breakdown?.results ?? []) as BreakdownRow[],
+              }
+            }),
+            query.measure === "expenses" && query.target.kind !== "payee" ? budgetedIn(month, query.target) : Effect.succeed(null),
+          ],
+          { concurrency: "unbounded" },
+        )
 
         const byMonth = new Map(raw.series.map((r) => [r.month, r]))
         const totals: MonthTotals[] = months.map((m) => {
@@ -225,65 +228,68 @@ export class Insights extends Context.Service<
         const expense = measureSql("expenses")
         const dayOfMonth = parseDay(today).d
 
-        const [raw, tree, suggestions] = yield* Effect.all([
-          db.use(async (_, d1) => {
-            const [series, payeesByCategory, topPayees, monthTotal, budgets, income] = await d1.batch([
-              d1
-                .prepare(
-                  `SELECT substr(t.date, 1, 7) AS month, t.category_id AS categoryId, SUM(-t.amount) AS total,
+        const [raw, tree, suggestions] = yield* Effect.all(
+          [
+            db.use(async (_, d1) => {
+              const [series, payeesByCategory, topPayees, monthTotal, budgets, income] = await d1.batch([
+                d1
+                  .prepare(
+                    `SELECT substr(t.date, 1, 7) AS month, t.category_id AS categoryId, SUM(-t.amount) AS total,
                      SUM(CASE WHEN CAST(substr(t.date, 9, 2) AS INTEGER) <= ? THEN -t.amount ELSE 0 END) AS toDate,
                      COUNT(*) AS count
                    ${BASE_FROM}
                    WHERE ${COMMON_WHERE} AND c.is_income = 0 AND t.date BETWEEN ? AND ?
                    GROUP BY month, t.category_id`,
-                )
-                .bind(dayOfMonth, firstDay(first), lastDay(month)),
-              d1
-                .prepare(
-                  `SELECT t.category_id AS categoryId, COALESCE(p.name, 'Sans bénéficiaire') AS name, SUM(-t.amount) AS amount
+                  )
+                  .bind(dayOfMonth, firstDay(first), lastDay(month)),
+                d1
+                  .prepare(
+                    `SELECT t.category_id AS categoryId, COALESCE(p.name, 'Sans bénéficiaire') AS name, SUM(-t.amount) AS amount
                    ${BASE_FROM}
                    WHERE ${COMMON_WHERE} AND c.is_income = 0 AND t.date BETWEEN ? AND ?
                    GROUP BY t.category_id, t.payee_id`,
-                )
-                .bind(firstDay(month), lastDay(month)),
-              d1
-                .prepare(
-                  `SELECT t.payee_id AS id, p.name AS name, SUM(-t.amount) AS amount, COUNT(*) AS count
+                  )
+                  .bind(firstDay(month), lastDay(month)),
+                d1
+                  .prepare(
+                    `SELECT t.payee_id AS id, p.name AS name, SUM(-t.amount) AS amount, COUNT(*) AS count
                    ${BASE_FROM}
                    -- A transfer to an off-budget account counts in the month's total but is no merchant.
                    WHERE ${COMMON_WHERE} AND t.payee_id IS NOT NULL AND p.transfer_account_id IS NULL
                      AND t.date BETWEEN ? AND ? AND ${expense.where}
                    GROUP BY t.payee_id ORDER BY amount DESC LIMIT 5`,
-                )
-                .bind(firstDay(month), lastDay(month)),
-              d1
-                .prepare(
-                  `SELECT COALESCE(SUM(-t.amount), 0) AS total ${BASE_FROM}
+                  )
+                  .bind(firstDay(month), lastDay(month)),
+                d1
+                  .prepare(
+                    `SELECT COALESCE(SUM(-t.amount), 0) AS total ${BASE_FROM}
                    WHERE ${COMMON_WHERE} AND t.date BETWEEN ? AND ? AND ${expense.where}`,
-                )
-                .bind(firstDay(month), lastDay(month)),
-              d1.prepare("SELECT month, category_id AS categoryId, amount FROM budgets WHERE month BETWEEN ? AND ?").bind(first, month),
-              // What the income categories received this month, as Reports counts it.
-              d1
-                .prepare(
-                  `SELECT COALESCE(SUM(t.amount), 0) AS total FROM transactions t
+                  )
+                  .bind(firstDay(month), lastDay(month)),
+                d1.prepare("SELECT month, category_id AS categoryId, amount FROM budgets WHERE month BETWEEN ? AND ?").bind(first, month),
+                // What the income categories received this month, as Reports counts it.
+                d1
+                  .prepare(
+                    `SELECT COALESCE(SUM(t.amount), 0) AS total FROM transactions t
                    JOIN accounts a ON a.id = t.account_id JOIN categories c ON c.id = t.category_id
                    WHERE ${BUDGET_CASH_FLOW} AND c.is_income = 1 AND t.date BETWEEN ? AND ?`,
-                )
-                .bind(firstDay(month), lastDay(month)),
-            ])
-            return {
-              series: (series?.results ?? []) as Array<{ month: string; categoryId: string; total: number; toDate: number; count: number }>,
-              payeesByCategory: (payeesByCategory?.results ?? []) as Array<{ categoryId: string; name: string; amount: number }>,
-              topPayees: (topPayees?.results ?? []) as PayeeTotal[],
-              monthTotal: ((monthTotal?.results?.[0] as { total: number } | undefined)?.total ?? 0) as number,
-              budgets: (budgets?.results ?? []) as Array<{ month: Month; categoryId: string; amount: number }>,
-              income: ((income?.results?.[0] as { total: number } | undefined)?.total ?? 0) as number,
-            }
-          }),
-          categoriesService.tree,
-          schedules.suggestions,
-        ], { concurrency: "unbounded" })
+                  )
+                  .bind(firstDay(month), lastDay(month)),
+              ])
+              return {
+                series: (series?.results ?? []) as Array<{ month: string; categoryId: string; total: number; toDate: number; count: number }>,
+                payeesByCategory: (payeesByCategory?.results ?? []) as Array<{ categoryId: string; name: string; amount: number }>,
+                topPayees: (topPayees?.results ?? []) as PayeeTotal[],
+                monthTotal: (monthTotal?.results?.[0] as { total: number } | undefined)?.total ?? 0,
+                budgets: (budgets?.results ?? []) as Array<{ month: Month; categoryId: string; amount: number }>,
+                income: (income?.results?.[0] as { total: number } | undefined)?.total ?? 0,
+              }
+            }),
+            categoriesService.tree,
+            schedules.suggestions,
+          ],
+          { concurrency: "unbounded" },
+        )
 
         const series = new Map<string, Map<Month, (typeof raw.series)[number]>>()
         for (const r of raw.series) {
@@ -348,19 +354,17 @@ export class Insights extends Context.Service<
       })
 
       const findings = monthTotals.pipe(
-        Effect.map(
-          (d): FindingsDto => ({
-            month: d.month,
+        Effect.map((d): FindingsDto => ({
+          month: d.month,
+          today: d.today,
+          findings: computeFindings({
             today: d.today,
-            findings: computeFindings({
-              today: d.today,
-              categories: d.categories,
-              topPayees: d.topPayees,
-              monthTotal: d.monthTotal,
-              newRecurring: d.newRecurring,
-            }),
+            categories: d.categories,
+            topPayees: d.topPayees,
+            monthTotal: d.monthTotal,
+            newRecurring: d.newRecurring,
           }),
-        ),
+        })),
         Effect.withSpan("Insights.findings"),
       )
 
@@ -461,8 +465,7 @@ export class Insights extends Context.Service<
         let target: InsightQuery["target"] = { kind: "all" }
         if (answer.targetKind !== "all" && answer.targetName) {
           const wanted = normalizeText(answer.targetName)
-          const pool =
-            answer.targetKind === "category" ? names.categories : answer.targetKind === "group" ? names.groups : names.payees
+          const pool = answer.targetKind === "category" ? names.categories : answer.targetKind === "group" ? names.groups : names.payees
           const found =
             pool.find((item) => normalizeText(item.name) === wanted) ??
             pool.find((item) => normalizeText(item.name).includes(wanted) || wanted.includes(normalizeText(item.name)))
@@ -478,9 +481,7 @@ export class Insights extends Context.Service<
       const listViews = db
         .use((orm) => orm.select().from(savedViews).orderBy(asc(savedViews.sortOrder), asc(savedViews.name)))
         .pipe(
-          Effect.map((rows) =>
-            rows.flatMap((r) => Option.toArray(Option.map(readInsightConfig(r.config), (config) => ({ id: r.id, name: r.name, config })))),
-          ),
+          Effect.map((rows) => rows.flatMap((r) => Option.toArray(Option.map(readInsightConfig(r.config), (config) => ({ id: r.id, name: r.name, config }))))),
         )
 
       const saveView = Effect.fn("Insights.saveView")(function* (name: string, config: InsightViewConfig) {
@@ -498,9 +499,7 @@ export class Insights extends Context.Service<
         const showing = boards.filter((b) => b.widgets.some((w) => w.viewId === id))
         yield* db.batch([
           ...showing.map((b) =>
-            db.d1
-              .prepare("UPDATE dashboards SET widgets = ? WHERE id = ?")
-              .bind(JSON.stringify(b.widgets.filter((w) => w.viewId !== id)), b.id),
+            db.d1.prepare("UPDATE dashboards SET widgets = ? WHERE id = ?").bind(JSON.stringify(b.widgets.filter((w) => w.viewId !== id)), b.id),
           ),
           db.d1.prepare("DELETE FROM saved_views WHERE id = ?").bind(id),
         ])

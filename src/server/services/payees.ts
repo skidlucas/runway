@@ -88,9 +88,7 @@ export class Payees extends Context.Service<
         const result = new Map<string, string>()
         if (wanted.size === 0) return result
         // One full scan beats N lookups: payee tables stay in the low thousands.
-        const existing = yield* db.use((orm) =>
-          orm.select({ id: payees.id, name: payees.name }).from(payees).where(isNull(payees.transferAccountId)),
-        )
+        const existing = yield* db.use((orm) => orm.select({ id: payees.id, name: payees.name }).from(payees).where(isNull(payees.transferAccountId)))
         const byKey = new Map(existing.map((p) => [normalizeText(p.name), p.id]))
         const toCreate: Array<[string, string]> = []
         for (const [key, name] of wanted) {
@@ -139,10 +137,7 @@ export class Payees extends Context.Service<
             ? [
                 db.d1
                   .prepare("UPDATE rules SET actions = ? WHERE id = ?")
-                  .bind(
-                    JSON.stringify(rule.actions.map((a) => (a.type === "set_payee" && merged.has(a.payeeId) ? { ...a, payeeId: targetId } : a))),
-                    rule.id,
-                  ),
+                  .bind(JSON.stringify(rule.actions.map((a) => (a.type === "set_payee" && merged.has(a.payeeId) ? { ...a, payeeId: targetId } : a))), rule.id),
               ]
             : [],
         )
@@ -203,8 +198,7 @@ export class Payees extends Context.Service<
         return new Map([...best].map(([payeeId, r]) => [payeeId, r.categoryId]))
       })
 
-      const suggestCategory = (payeeId: string) =>
-        suggestCategories([payeeId]).pipe(Effect.map((found) => found.get(payeeId) ?? null))
+      const suggestCategory = (payeeId: string) => suggestCategories([payeeId]).pipe(Effect.map((found) => found.get(payeeId) ?? null))
 
       return Payees.of({ list, names, resolveNames, rename, merge, deleteUnused, suggestCategory, suggestCategories })
     }),

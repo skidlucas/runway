@@ -30,13 +30,7 @@ export const needsCategory = (tx: TxRow) => !tx.categoryId && !tx.transferAccoun
 
 /** What the category column says of an operation that has no category to pick. */
 export const categoryLabel = (tx: TxRow) =>
-  tx.isParent
-    ? "Ventilée"
-    : tx.transferAccountId && !tx.categoryId
-      ? "Virement"
-      : tx.offBudget
-        ? "Hors budget"
-        : (tx.categoryName ?? "À catégoriser")
+  tx.isParent ? "Ventilée" : tx.transferAccountId && !tx.categoryId ? "Virement" : tx.offBudget ? "Hors budget" : (tx.categoryName ?? "À catégoriser")
 
 /**
  * The ids a deletion takes off the registers at once: the operations and, for a transfer, the

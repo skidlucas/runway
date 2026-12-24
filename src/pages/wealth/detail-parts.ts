@@ -128,9 +128,7 @@ export const AddEstimate = Html.component({
       const cents = parseAmount($.model.amount)
       if (cents === null) return $.model
       return $.run(
-        AddAssetValuation.make({ assetId: $.props.assetId, date: $.model.date || $.reads.app.today, amount: cents }).pipe(
-          act(() => EstimateMessage.Added()),
-        ),
+        AddAssetValuation.make({ assetId: $.props.assetId, date: $.model.date || $.reads.app.today, amount: cents }).pipe(act(() => EstimateMessage.Added())),
       )
     },
     Added: ($) => $.evolve({ amount: "" }).run(toast("Estimation ajoutée")),

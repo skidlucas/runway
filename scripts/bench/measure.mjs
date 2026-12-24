@@ -58,7 +58,12 @@ const login = async () => {
   await page.getByRole("status").filter({ hasText: "Démo chargée" }).waitFor({ timeout: 60_000 })
   await page.goto(`${baseUrl}/accounts`)
   await hydrated(page)
-  const register = await page.getByRole("main").getByRole("link").filter({ hasText: /opération/ }).first().getAttribute("href")
+  const register = await page
+    .getByRole("main")
+    .getByRole("link")
+    .filter({ hasText: /opération/ })
+    .first()
+    .getAttribute("href")
   const state = await context.storageState()
   await context.close()
   return { state, register }
@@ -83,7 +88,11 @@ const ssr = async () => {
       if (i >= 2) times.push(performance.now() - start)
       bytes = Buffer.byteLength(body)
     }
-    result[path] = { ms: round(median(times)), htmlBytes: bytes, htmlGzip: gzipSync(Buffer.from(await (await fetch(urlOf(path), { headers: { cookie } })).text())).length }
+    result[path] = {
+      ms: round(median(times)),
+      htmlBytes: bytes,
+      htmlGzip: gzipSync(Buffer.from(await (await fetch(urlOf(path), { headers: { cookie } })).text())).length,
+    }
   }
   return result
 }
@@ -124,9 +133,7 @@ const pageLoads = async (cpuSlowdown) => {
     console.log(`  ${path}`)
     const runs = []
     for (let i = 0; i < RUNS; i++) runs.push(await pageLoad(path, cpuSlowdown))
-    result[path] = Object.fromEntries(
-      Object.keys(runs[0]).map((key) => [key, runs[0][key] === null ? null : round(median(runs.map((r) => r[key])))]),
-    )
+    result[path] = Object.fromEntries(Object.keys(runs[0]).map((key) => [key, runs[0][key] === null ? null : round(median(runs.map((r) => r[key])))]))
   }
   return result
 }
@@ -157,7 +164,8 @@ const interactions = async () => {
       await page.evaluate(
         ({ category, amount }) =>
           new Promise((done) => {
-            const shown = () => [...document.querySelectorAll("[aria-label]")].some((el) => el.getAttribute("aria-label").startsWith(`${category} : ${amount},00`))
+            const shown = () =>
+              [...document.querySelectorAll("[aria-label]")].some((el) => el.getAttribute("aria-label").startsWith(`${category} : ${amount},00`))
             const check = () => (shown() ? done(performance.now() - window.__benchStart) : requestAnimationFrame(check))
             check()
           }),
@@ -167,7 +175,11 @@ const interactions = async () => {
 
     await page.goto(`${baseUrl}/accounts`)
     await hydrated(page)
-    const link = page.getByRole("main").getByRole("link").filter({ hasText: /opération/ }).first()
+    const link = page
+      .getByRole("main")
+      .getByRole("link")
+      .filter({ hasText: /opération/ })
+      .first()
     registerOpen.push(
       await link.evaluate(async (anchor) => {
         const start = performance.now()

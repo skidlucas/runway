@@ -9,7 +9,15 @@ import { aiProvidersFromEnv } from "#server/services/ai"
 import { Receipts } from "#server/services/receipts"
 import { createHarness, type Harness } from "./harness"
 
-type Reply = { readable: boolean; kind: "expense" | "income"; amount: number | null; currency: string; payee: string | null; date: string | null; notes: string | null }
+type Reply = {
+  readable: boolean
+  kind: "expense" | "income"
+  amount: number | null
+  currency: string
+  payee: string | null
+  date: string | null
+  notes: string | null
+}
 
 const base: Reply = { readable: true, kind: "expense", amount: 42.18, currency: "EUR", payee: "Fnac", date: "2026-10-02", notes: "2 livres" }
 

@@ -35,7 +35,9 @@ export const EndOfMonth = Html.component({
       .children(
         Kpi(h, {
           id: "end-of-month",
-          label: h.span.class("inline-flex items-center gap-1 text-accent-fg group-hover/end:underline").children("Fin de mois", Icon(h, ChevronRight, { size: 12 })),
+          label: h.span
+            .class("inline-flex items-center gap-1 text-accent-fg group-hover/end:underline")
+            .children("Fin de mois", Icon(h, ChevronRight, { size: 12 })),
           value: h.span.attr("data-testid", "chip-end-of-month").children(formatMoney(forecast.projectedEndBalance)),
         }),
       )

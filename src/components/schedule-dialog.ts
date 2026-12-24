@@ -193,10 +193,9 @@ export const ScheduleDialog = Html.component({
     const valid = cents !== null && cents !== 0 && accountId !== ""
     const onOverlay = (overlay: Overlay) => Message.ChangedOverlay({ overlay })
     const switchRow = (label: string, hint: string, checked: boolean, onChange: (on: boolean) => typeof Message.Type) =>
-      h.label.class("flex items-center justify-between gap-3 self-end pb-1.5").children(
-        h.span.children(label, h.span.class("block text-[12px] text-faint").children(hint)),
-        Switch(h, { checked, onChange, label }),
-      )
+      h.label
+        .class("flex items-center justify-between gap-3 self-end pb-1.5")
+        .children(h.span.children(label, h.span.class("block text-[12px] text-faint").children(hint)), Switch(h, { checked, onChange, label }))
     return h.div.class("contents").children(
       Dialog(h, {
         open: true,
@@ -275,20 +274,26 @@ export const ScheduleDialog = Html.component({
           }),
           Field(h, {
             label: once ? "Date" : schedule ? "Prochaine date" : "Première date",
-            children: DateInput(h, { key: "start", props: { value: m.startDate || h.reads.app.today }, onEmit: { Changed: ({ day }) => Message.PickedStart({ date: day }), Entered: () => undefined } }),
+            children: DateInput(h, {
+              key: "start",
+              props: { value: m.startDate || h.reads.app.today },
+              onEmit: { Changed: ({ day }) => Message.PickedStart({ date: day }), Entered: () => undefined },
+            }),
           }),
           once
             ? null
             : Field(h, {
                 label: "Fin (optionnel)",
-                children: DateInput(h, { key: "end", props: { value: m.endDate, optional: true }, onEmit: { Changed: ({ day }) => Message.PickedEnd({ date: day }), Entered: () => undefined } }),
+                children: DateInput(h, {
+                  key: "end",
+                  props: { value: m.endDate, optional: true },
+                  onEmit: { Changed: ({ day }) => Message.PickedEnd({ date: day }), Entered: () => undefined },
+                }),
               }),
           switchRow("Saisie automatique", "Crée l'opération le jour J", m.autoPost, (on) => Message.ToggledAutoPost({ on })),
           once
             ? null
-            : switchRow("Reporter au lundi si week-end", "Un samedi ou un dimanche passe au lundi", m.skipWeekend, (on) =>
-                Message.ToggledSkipWeekend({ on }),
-              ),
+            : switchRow("Reporter au lundi si week-end", "Un samedi ou un dimanche passe au lundi", m.skipWeekend, (on) => Message.ToggledSkipWeekend({ on })),
           Field(h, {
             label: "Note",
             class: "col-span-2 max-md:col-span-1",
@@ -300,7 +305,9 @@ export const ScheduleDialog = Html.component({
         ),
         footer: [
           schedule
-            ? Button(h, { variant: "danger", loading: h.isRunning(DeleteSchedule) }).on("click", Message.AskedDelete({ asking: true })).children("Supprimer")
+            ? Button(h, { variant: "danger", loading: h.isRunning(DeleteSchedule) })
+                .on("click", Message.AskedDelete({ asking: true }))
+                .children("Supprimer")
             : h.span.class("text-[12px] text-faint").children(describeRecurrence(recurrence)),
           h.div.class("flex gap-2").children(
             Button(h).on("click", Message.Cancelled()).children("Annuler"),

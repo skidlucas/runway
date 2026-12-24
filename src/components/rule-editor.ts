@@ -28,11 +28,7 @@ import { Button, IconButton, Input, Switch } from "./ui.ts"
 type H<M> = Html.H<M>
 
 /** How the rules read the ids they point at, for their sentence. */
-export const ruleNames = (
-  categories: ReadonlyArray<CategoryGroup>,
-  payees: ReadonlyArray<PayeeName>,
-  accounts: ReadonlyArray<AccountItem>,
-): RuleNames => {
+export const ruleNames = (categories: ReadonlyArray<CategoryGroup>, payees: ReadonlyArray<PayeeName>, accounts: ReadonlyArray<AccountItem>): RuleNames => {
   const cats = new Map(categories.flatMap((g) => g.categories.map((c) => [c.id, c.name] as const)))
   const pays = new Map(payees.map((p) => [p.id, p.name] as const))
   const accs = new Map(accounts.map((a) => [a.id, a.name] as const))
@@ -171,7 +167,9 @@ export const RuleEditor = Html.component({
 }).make({
   init: ($) => {
     const { rule } = $.props
-    const conditions = rule ? rule.conditions.map((c, i) => rowOfCondition(c, i)) : [{ key: 0, field: "imported_payee" as const, op: "contains" as const, text: "", text2: "" }]
+    const conditions = rule
+      ? rule.conditions.map((c, i) => rowOfCondition(c, i))
+      : [{ key: 0, field: "imported_payee" as const, op: "contains" as const, text: "", text2: "" }]
     const actions = rule
       ? rule.actions.map((a, i) => rowOfAction(a, conditions.length + i))
       : [{ key: conditions.length, type: "set_category" as const, categoryId: null, payee: { kind: "none" as const }, notes: "" }]
@@ -233,31 +231,39 @@ export const RuleEditor = Html.component({
         onClose: Message.Cancelled(),
         title: rule ? "Modifier la règle" : "Nouvelle règle",
         width: 640,
-        body: h.div.class("flex flex-col gap-4 px-5 py-4").children(
-          conditionsEditor(h, m, dataOf(h.queries.accounts) ?? []),
-          actionsEditor(h, m, names),
-          preview
-            ? h.p
-                .class("rounded-[8px] border border-line bg-subtle px-3 py-2 text-fg-2")
-                .children(`${preview.conditions}, ${preview.actions.charAt(0).toLowerCase()}${preview.actions.slice(1)}.`)
-            : null,
-        ),
+        body: h.div
+          .class("flex flex-col gap-4 px-5 py-4")
+          .children(
+            conditionsEditor(h, m, dataOf(h.queries.accounts) ?? []),
+            actionsEditor(h, m, names),
+            preview
+              ? h.p
+                  .class("rounded-[8px] border border-line bg-subtle px-3 py-2 text-fg-2")
+                  .children(`${preview.conditions}, ${preview.actions.charAt(0).toLowerCase()}${preview.actions.slice(1)}.`)
+              : null,
+          ),
         footer: [
           rule
             ? h.span
             : h.label
                 .class("flex items-center gap-2 text-muted")
-                .children(Switch(h, { checked: m.applyNow, onChange: (on) => Message.ToggledApplyNow({ on }), label: "Appliquer maintenant" }), "Appliquer aux opérations non catégorisées"),
-          Button(h, { variant: "primary", disabled: !draft, loading: saving })
-            .on("click", Message.Submitted())
-            .children("Enregistrer"),
+                .children(
+                  Switch(h, { checked: m.applyNow, onChange: (on) => Message.ToggledApplyNow({ on }), label: "Appliquer maintenant" }),
+                  "Appliquer aux opérations non catégorisées",
+                ),
+          Button(h, { variant: "primary", disabled: !draft, loading: saving }).on("click", Message.Submitted()).children("Enregistrer"),
         ],
       }),
     )
   },
 })
 
-type Model = { readonly join: "and" | "or"; readonly conditions: ReadonlyArray<ConditionRow>; readonly actions: ReadonlyArray<ActionRow>; readonly overlay: Overlay }
+type Model = {
+  readonly join: "and" | "or"
+  readonly conditions: ReadonlyArray<ConditionRow>
+  readonly actions: ReadonlyArray<ActionRow>
+  readonly overlay: Overlay
+}
 const onOverlay = (overlay: Overlay) => Message.ChangedOverlay({ overlay })
 
 const conditionsEditor = (h: H<Message>, m: Model, accounts: ReadonlyArray<AccountItem>) =>
@@ -286,53 +292,59 @@ const conditionsEditor = (h: H<Message>, m: Model, accounts: ReadonlyArray<Accou
 const conditionFields = (h: H<Message>, m: Model, row: ConditionRow, accounts: ReadonlyArray<AccountItem>) => {
   const amount = row.field === "amount"
   const key = row.key
-  return h.div.key(`c${key}`).class("grid grid-cols-[170px_150px_minmax(0,1fr)_32px] items-center gap-2 max-md:grid-cols-1").children(
-    Select(h, {
-      id: `field-${key}`,
-      overlay: m.overlay,
-      onOverlay,
-      value: row.field,
-      onChange: (field) => Message.PickedField({ key, field: field || row.field }),
-      options: FIELD_OPTIONS,
-      ariaLabel: "Champ",
-    }),
-    Select(h, {
-      id: `op-${key}`,
-      overlay: m.overlay,
-      onOverlay,
-      value: row.op,
-      onChange: (op) => Message.PickedOp({ key, op: op || row.op }),
-      options: opOptions(row.field),
-      ariaLabel: "Opérateur",
-    }),
-    row.field === "account"
-      ? Select(h, {
-          id: `account-${key}`,
-          overlay: m.overlay,
-          onOverlay,
-          value: row.text,
-          onChange: (text) => Message.TypedValue({ key, text }),
-          options: accounts.map((a) => ({ value: a.id, label: a.name })),
-          placeholder: "Choisir",
-          ariaLabel: "Compte",
-        })
-      : h.div.class("flex items-center gap-2").children(
-          Input(h, amount ? "num" : undefined)
-            .attrs({ "aria-label": "Valeur", placeholder: amount ? "0,00" : "Texte", ...(amount ? { inputmode: "decimal" } : {}) })
-            .value(row.text)
-            .on("input", ({ value }) => Message.TypedValue({ key, text: value })),
-          row.op === "between"
-            ? [
-                h.span.class("text-muted").children("et"),
-                Input(h, "num")
-                  .attrs({ "aria-label": "Valeur max", inputmode: "decimal" })
-                  .value(row.text2)
-                  .on("input", ({ value }) => Message.TypedMax({ key, text: value })),
-              ]
-            : null,
-        ),
-    IconButton(h, { label: "Retirer la condition", icon: Trash2, iconSize: 13, disabled: m.conditions.length === 1 }).on("click", Message.RemovedCondition({ key })),
-  )
+  return h.div
+    .key(`c${key}`)
+    .class("grid grid-cols-[170px_150px_minmax(0,1fr)_32px] items-center gap-2 max-md:grid-cols-1")
+    .children(
+      Select(h, {
+        id: `field-${key}`,
+        overlay: m.overlay,
+        onOverlay,
+        value: row.field,
+        onChange: (field) => Message.PickedField({ key, field: field || row.field }),
+        options: FIELD_OPTIONS,
+        ariaLabel: "Champ",
+      }),
+      Select(h, {
+        id: `op-${key}`,
+        overlay: m.overlay,
+        onOverlay,
+        value: row.op,
+        onChange: (op) => Message.PickedOp({ key, op: op || row.op }),
+        options: opOptions(row.field),
+        ariaLabel: "Opérateur",
+      }),
+      row.field === "account"
+        ? Select(h, {
+            id: `account-${key}`,
+            overlay: m.overlay,
+            onOverlay,
+            value: row.text,
+            onChange: (text) => Message.TypedValue({ key, text }),
+            options: accounts.map((a) => ({ value: a.id, label: a.name })),
+            placeholder: "Choisir",
+            ariaLabel: "Compte",
+          })
+        : h.div.class("flex items-center gap-2").children(
+            Input(h, amount ? "num" : undefined)
+              .attrs({ "aria-label": "Valeur", placeholder: amount ? "0,00" : "Texte", ...(amount ? { inputmode: "decimal" } : {}) })
+              .value(row.text)
+              .on("input", ({ value }) => Message.TypedValue({ key, text: value })),
+            row.op === "between"
+              ? [
+                  h.span.class("text-muted").children("et"),
+                  Input(h, "num")
+                    .attrs({ "aria-label": "Valeur max", inputmode: "decimal" })
+                    .value(row.text2)
+                    .on("input", ({ value }) => Message.TypedMax({ key, text: value })),
+                ]
+              : null,
+          ),
+      IconButton(h, { label: "Retirer la condition", icon: Trash2, iconSize: 13, disabled: m.conditions.length === 1 }).on(
+        "click",
+        Message.RemovedCondition({ key }),
+      ),
+    )
 }
 
 const actionsEditor = (h: H<Message>, m: Model, names: RuleNames) =>
@@ -345,32 +357,35 @@ const actionsEditor = (h: H<Message>, m: Model, names: RuleNames) =>
 const actionFields = (h: H<Message>, m: Model, row: ActionRow, names: RuleNames) => {
   const key = row.key
   const payee: PayeeValue = row.payee.kind === "id" && row.payee.name === "" ? { ...row.payee, name: names.payee(row.payee.id) ?? "" } : row.payee
-  return h.div.key(`a${key}`).class("grid grid-cols-[170px_minmax(0,1fr)_32px] items-center gap-2 max-md:grid-cols-1").children(
-    Select<Message, ActionType>(h, {
-      id: `action-${key}`,
-      overlay: m.overlay,
-      onOverlay,
-      value: row.type,
-      onChange: (type) => Message.PickedActionType({ key, type: type || row.type }),
-      options: ACTION_TYPES,
-      ariaLabel: "Action",
-    }),
-    row.type === "set_category"
-      ? CategoryPicker(h, {
-          key: `category-${key}`,
-          props: { value: row.categoryId, allowNone: false },
-          onEmit: ({ value }) => Message.PickedCategory({ key, categoryId: value }),
-        })
-      : row.type === "set_payee"
-        ? PayeePicker(h, {
-            key: `payee-${key}`,
-            props: { value: payee, transfers: false },
-            onEmit: ({ value }) => Message.PickedPayee({ key, payee: value }),
+  return h.div
+    .key(`a${key}`)
+    .class("grid grid-cols-[170px_minmax(0,1fr)_32px] items-center gap-2 max-md:grid-cols-1")
+    .children(
+      Select<Message, ActionType>(h, {
+        id: `action-${key}`,
+        overlay: m.overlay,
+        onOverlay,
+        value: row.type,
+        onChange: (type) => Message.PickedActionType({ key, type: type || row.type }),
+        options: ACTION_TYPES,
+        ariaLabel: "Action",
+      }),
+      row.type === "set_category"
+        ? CategoryPicker(h, {
+            key: `category-${key}`,
+            props: { value: row.categoryId, allowNone: false },
+            onEmit: ({ value }) => Message.PickedCategory({ key, categoryId: value }),
           })
-        : Input(h)
-            .attrs({ "aria-label": "Note" })
-            .value(row.notes)
-            .on("input", ({ value }) => Message.TypedNotes({ key, notes: value })),
-    IconButton(h, { label: "Retirer l'action", icon: Trash2, iconSize: 13, disabled: m.actions.length === 1 }).on("click", Message.RemovedAction({ key })),
-  )
+        : row.type === "set_payee"
+          ? PayeePicker(h, {
+              key: `payee-${key}`,
+              props: { value: payee, transfers: false },
+              onEmit: ({ value }) => Message.PickedPayee({ key, payee: value }),
+            })
+          : Input(h)
+              .attrs({ "aria-label": "Note" })
+              .value(row.notes)
+              .on("input", ({ value }) => Message.TypedNotes({ key, notes: value })),
+      IconButton(h, { label: "Retirer l'action", icon: Trash2, iconSize: 13, disabled: m.actions.length === 1 }).on("click", Message.RemovedAction({ key })),
+    )
 }

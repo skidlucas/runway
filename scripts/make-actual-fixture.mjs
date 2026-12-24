@@ -71,7 +71,13 @@ await api.runImport("Fixture Perso", async () => {
     txs.push({ date: d(20), amount: -between(4000, 8000), payee_name: "EDF", category: cat["Énergie"] })
     txs.push({ date: d(28), amount: -1349, payee_name: "Netflix", category: cat.Abonnements })
     for (let i = 0; i < 6; i++) {
-      txs.push({ date: d(between(3, 27)), amount: -between(1500, 9000), payee_name: i % 2 ? "Monoprix" : "Monop'", category: cat.Courses, imported_payee: "CB MONOP PARIS" })
+      txs.push({
+        date: d(between(3, 27)),
+        amount: -between(1500, 9000),
+        payee_name: i % 2 ? "Monoprix" : "Monop'",
+        category: cat.Courses,
+        imported_payee: "CB MONOP PARIS",
+      })
     }
     txs.push({ date: d(between(3, 27)), amount: -between(5000, 14000), payee_name: "SNCF", category: cat.Transport })
     txs.push({ date: d(between(3, 27)), amount: -between(2000, 6000), payee_name: "Le Comptoir", category: cat.Restaurants, notes: "dîner" })
@@ -94,10 +100,14 @@ await api.runImport("Fixture Perso", async () => {
 
   const payees = await api.getPayees()
   const transferTo = (account) => payees.find((p) => p.transfer_acct === account).id
-  await api.addTransactions(checking, [
-    { date: "2026-05-05", amount: -30000, payee: transferTo(savings), category: null },
-    { date: "2026-07-05", amount: -15000, payee: transferTo(card) },
-  ], { runTransfers: true })
+  await api.addTransactions(
+    checking,
+    [
+      { date: "2026-05-05", amount: -30000, payee: transferTo(savings), category: null },
+      { date: "2026-07-05", amount: -15000, payee: transferTo(card) },
+    ],
+    { runTransfers: true },
+  )
 
   // A deleted transaction leaves a tombstone row behind.
   const [toDelete] = await api.addTransactions(checking, [{ date: "2026-06-06", amount: -9999, payee_name: "Erreur" }], { learnCategories: false })
@@ -160,7 +170,10 @@ for (const month of months) {
 }
 await api.shutdown()
 
-const dir = join(dataDir, readdirSync(dataDir).find((d) => d.startsWith("Fixture")))
+const dir = join(
+  dataDir,
+  readdirSync(dataDir).find((d) => d.startsWith("Fixture")),
+)
 const zip = zipSync({
   "db.sqlite": new Uint8Array(readFileSync(join(dir, "db.sqlite"))),
   "metadata.json": new Uint8Array(readFileSync(join(dir, "metadata.json"))),

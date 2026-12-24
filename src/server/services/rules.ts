@@ -1,6 +1,17 @@
 import { asc, eq, sql } from "drizzle-orm"
 import { Context, Effect, Layer } from "effect"
-import { compileRules, normalizeText, type Rule, type RuleAction, type RuleCondition, type RuleConditionsOp, type RuleOrigin, type RuleOutcome, ruleProblem, type RuleSubject } from "#domain/rules"
+import {
+  compileRules,
+  normalizeText,
+  type Rule,
+  type RuleAction,
+  type RuleCondition,
+  type RuleConditionsOp,
+  type RuleOrigin,
+  type RuleOutcome,
+  ruleProblem,
+  type RuleSubject,
+} from "#domain/rules"
 import { chunkIds, Db, type DbError, newId } from "../db/client"
 import { readRule } from "../db/json-columns"
 import { RULE_CANDIDATE } from "../db/predicates"
@@ -49,9 +60,7 @@ export class Rules extends Context.Service<
     Effect.gen(function* () {
       const db = yield* Db
 
-      const list = db
-        .use((orm) => orm.select().from(rules).orderBy(asc(rules.sortOrder), asc(rules.createdAt)))
-        .pipe(Effect.map((rows) => rows.map(readRule)))
+      const list = db.use((orm) => orm.select().from(rules).orderBy(asc(rules.sortOrder), asc(rules.createdAt))).pipe(Effect.map((rows) => rows.map(readRule)))
 
       const validate = (input: RuleInput) => {
         const problem = ruleProblem(input)
@@ -157,11 +166,12 @@ export class Rules extends Context.Service<
       })
 
       const suggestions = Effect.gen(function* () {
-        const [stats, all] = yield* Effect.all([
-          db.use(async (_, d1) => {
-            const { results } = await d1
-              .prepare(
-                `WITH u AS (
+        const [stats, all] = yield* Effect.all(
+          [
+            db.use(async (_, d1) => {
+              const { results } = await d1
+                .prepare(
+                  `WITH u AS (
                    SELECT t.payee_id, COUNT(*) AS n FROM transactions t
                    WHERE ${RULE_CANDIDATE} AND t.payee_id IS NOT NULL GROUP BY t.payee_id
                  )
@@ -172,19 +182,21 @@ export class Rules extends Context.Service<
                  LEFT JOIN u ON u.payee_id = t.payee_id
                  WHERE t.category_id IS NOT NULL AND t.is_parent = 0 AND p.transfer_account_id IS NULL
                  GROUP BY t.payee_id, t.category_id`,
-              )
-              .all<{
-                payeeId: string
-                payeeName: string
-                categoryId: string
-                n: number
-                total: number
-                uncategorized: number
-              }>()
-            return results
-          }),
-          list,
-        ], { concurrency: "unbounded" })
+                )
+                .all<{
+                  payeeId: string
+                  payeeName: string
+                  categoryId: string
+                  n: number
+                  total: number
+                  uncategorized: number
+                }>()
+              return results
+            }),
+            list,
+          ],
+          { concurrency: "unbounded" },
+        )
         const covered = new Set<string>()
         for (const rule of all) {
           for (const c of rule.conditions) {

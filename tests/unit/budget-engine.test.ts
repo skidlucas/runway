@@ -7,8 +7,7 @@ const categories = [
   { id: "transport", isIncome: false },
 ]
 
-const map = <V>(entries: Record<string, Record<string, V>>) =>
-  new Map(Object.entries(entries).map(([month, cells]) => [month, new Map(Object.entries(cells))]))
+const map = <V>(entries: Record<string, Record<string, V>>) => new Map(Object.entries(entries).map(([month, cells]) => [month, new Map(Object.entries(cells))]))
 
 const cell = (amount: number, carryover = false): BudgetCell => ({ amount, carryover })
 

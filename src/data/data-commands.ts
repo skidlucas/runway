@@ -45,7 +45,14 @@ type Call = <A, E>(effect: Effect.Effect<A, E>) => Promise<A>
  */
 const withCalls = <A>(toasts: Toasts["Service"], run: (call: Call, signal: AbortSignal) => Promise<A>) =>
   Effect.tryPromise((signal) =>
-    run((effect) => Effect.runPromise(Effect.mapError(effect, (error) => new Reported(error)), { signal }), signal),
+    run(
+      (effect) =>
+        Effect.runPromise(
+          Effect.mapError(effect, (error) => new Reported(error)),
+          { signal },
+        ),
+      signal,
+    ),
   ).pipe(
     Effect.tapError(({ cause }) => (cause instanceof Reported ? Effect.void : toasts.failed(cause))),
     Effect.mapError(() => "failed"),
@@ -75,16 +82,18 @@ export class ReadImportFile extends Command.Service<ReadImportFile>()("data/Read
   mode: "switch",
 }) {
   static readonly layer = this.toLayer(
-    Toasts.useSync((toasts) => ({ file }) =>
-      withCalls(toasts, async (): Promise<ReadImport> => {
-        const { readImportFile } = await import("#lib/import-file")
-        const pending = await readImportFile(file)
-        if (pending.kind === "bundle") return pending
-        if (pending.parsed) return { ...pending, parsed: pending.parsed, guessed: null }
-        const { applyCsvMapping, guessCsvMapping } = await import("#lib/importers/bank")
-        const guessed = guessCsvMapping(pending.rows ?? [])
-        return { ...pending, parsed: applyCsvMapping(guessed.rows, guessed.mapping), guessed }
-      }),
+    Toasts.useSync(
+      (toasts) =>
+        ({ file }) =>
+          withCalls(toasts, async (): Promise<ReadImport> => {
+            const { readImportFile } = await import("#lib/import-file")
+            const pending = await readImportFile(file)
+            if (pending.kind === "bundle") return pending
+            if (pending.parsed) return { ...pending, parsed: pending.parsed, guessed: null }
+            const { applyCsvMapping, guessCsvMapping } = await import("#lib/importers/bank")
+            const guessed = guessCsvMapping(pending.rows ?? [])
+            return { ...pending, parsed: applyCsvMapping(guessed.rows, guessed.mapping), guessed }
+          }),
     ),
   )
 }
@@ -108,19 +117,21 @@ export class CountBundleDuplicates extends Command.Service<CountBundleDuplicates
   mode: "switch",
 }) {
   static readonly layer = this.toLayer(
-    Api.useSync((api) => ({ bundle }) =>
-      Effect.tryPromise({
-        try: async (signal) => {
-          const { countBundleDuplicates } = await import("#lib/import-client")
-          const total = await countBundleDuplicates(
-            bundle,
-            (probes) => Effect.runPromise(api.CountDuplicates({ probes }), { signal }),
-            () => signal.aborted,
-          )
-          return total ?? 0
-        },
-        catch: () => "failed",
-      }),
+    Api.useSync(
+      (api) =>
+        ({ bundle }) =>
+          Effect.tryPromise({
+            try: async (signal) => {
+              const { countBundleDuplicates } = await import("#lib/import-client")
+              const total = await countBundleDuplicates(
+                bundle,
+                (probes) => Effect.runPromise(api.CountDuplicates({ probes }), { signal }),
+                () => signal.aborted,
+              )
+              return total ?? 0
+            },
+            catch: () => "failed",
+          }),
     ),
   )
 }
@@ -149,7 +160,10 @@ const importEvents = (
       const toast = Exit.isSuccess(exit)
         ? toasts.show(exit.value)
         : wiped
-          ? toasts.show("L'import s'est arrêté avant la fin. Réimporte le même fichier en mode « Fusionner » pour le terminer.", { tone: "error", duration: 20_000 })
+          ? toasts.show("L'import s'est arrêté avant la fin. Réimporte le même fichier en mode « Fusionner » pour le terminer.", {
+              tone: "error",
+              duration: 20_000,
+            })
           : Effect.void
       Effect.runFork(toast.pipe(Effect.andThen(ui.request({ _tag: "ReloadData" }))))
     }
@@ -268,4 +282,11 @@ export class ExportData extends Command.Service<ExportData>()("data/ExportData",
   )
 }
 
-export const DataCommands = [ReadImportFile.layer, MapCsv.layer, CountBundleDuplicates.layer, RunBundleImport.layer, RunBankImport.layer, ExportData.layer] as const
+export const DataCommands = [
+  ReadImportFile.layer,
+  MapCsv.layer,
+  CountBundleDuplicates.layer,
+  RunBundleImport.layer,
+  RunBankImport.layer,
+  ExportData.layer,
+] as const

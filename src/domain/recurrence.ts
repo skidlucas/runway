@@ -9,8 +9,7 @@ export type Recurrence = {
 }
 
 /** Same rhythm, an absent `skipWeekend` being the same as false. */
-export const sameRecurrence = (a: Recurrence, b: Recurrence) =>
-  a.unit === b.unit && a.interval === b.interval && !!a.skipWeekend === !!b.skipWeekend
+export const sameRecurrence = (a: Recurrence, b: Recurrence) => a.unit === b.unit && a.interval === b.interval && !!a.skipWeekend === !!b.skipWeekend
 
 /** The Monday after a Saturday or a Sunday, any other day unchanged. */
 export const toMonday = (day: Day): Day => {

@@ -18,8 +18,7 @@ export const scrollToId = (id: string) => ScrollToId.make({ id }).pipe(Command.a
 export const focusRef = <N extends HTMLElement>(ref: Renderer.Ref<N>) => HtmlCommand.focus(ref, () => Component.noop)
 
 /** Focuses a field once drawn, with its text selected so typing replaces it. */
-export const focusSelected = <N extends HTMLInputElement | HTMLTextAreaElement>(ref: Renderer.Ref<N>) =>
-  HtmlCommand.select(ref, () => Component.noop)
+export const focusSelected = <N extends HTMLInputElement | HTMLTextAreaElement>(ref: Renderer.Ref<N>) => HtmlCommand.select(ref, () => Component.noop)
 
 /** Focuses its field and selects its text once, when it appears already open for editing. */
 export const FocusSelectOnMount = Mount.make("components/FocusSelectOnMount", {}, (node: HTMLInputElement) =>

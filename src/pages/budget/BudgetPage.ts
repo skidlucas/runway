@@ -3,13 +3,7 @@ import { AsyncResult } from "effect/reactivity"
 import { Command } from "effect/ui"
 import { Html, HtmlSubscription } from "effect/ui/html"
 import { AppContext } from "#components/app-context"
-import {
-  DeleteCategoriesDialog,
-  EditCategoryDialog,
-  NewCategoryDialog,
-  NewGroupDialog,
-  RenameGroupDialog,
-} from "#components/category-dialogs"
+import { DeleteCategoriesDialog, EditCategoryDialog, NewCategoryDialog, NewGroupDialog, RenameGroupDialog } from "#components/category-dialogs"
 import { MonthStepper } from "#components/dates"
 import { focusRef, focusSelected } from "#components/dom"
 import { EndOfMonth } from "#components/end-of-month"
@@ -85,60 +79,56 @@ export const BudgetPage = Html.component({
 }).make({
   init: () => ({ showHidden: false, overlay: null, livePopover: null, dialog: null, editing: null, editText: "", editInvalid: false }),
   update: {
-      ChangedMonth: ($, { month }) => $.run(goTo(month)),
-      SteppedMonth: ($, { delta }) => $.run(goTo(addMonths(monthIn($), delta))),
-      ToggledHidden: ($) => $.evolve({ showHidden: !$.model.showHidden }),
-      ChangedOverlay: ($, { overlay }) => $.evolve({ overlay, livePopover: overlay?.id ?? $.model.livePopover }),
-      OpenedDialog: ($, { dialog }) => $.evolve({ dialog, overlay: null }),
-      // The move dialog opens from an item of the available popover, which is gone by the time it closes.
-      ClosedDialog: ($) =>
-        $.model.dialog?.kind === "move"
-          ? $.evolve({ dialog: null }).run(focusRef(AvailableTrigger.at($.model.dialog.categoryId)))
-          : $.evolve({ dialog: null }),
-      StartedEdit: ($, { target }) =>
-    target === null
-      ? $.evolve({ editing: null })
-      : $.evolve({ editing: target.categoryId, editText: target.text, editInvalid: false }).run(focusRef(BudgetInput)).run(focusSelected(BudgetInput)),
-      TypedBudget: ($, { text }) => $.evolve({ editText: text, editInvalid: false }),
-      CommittedBudget: ($, { categoryId, budgeted, moveTo }) => {
-    if ($.model.editing !== categoryId) return $.model
-    const amount = parseBudget($.model.editText, budgeted)
-    if (amount === null) return $.evolve({ editInvalid: true })
-    const next =
-      moveTo === null
-        ? $.evolve({ editing: null }).run(focusRef(BudgetTrigger.at(categoryId)))
-        : $.evolve({ editing: moveTo.categoryId, editText: moveTo.text, editInvalid: false }).run(focusRef(BudgetInput)).run(focusSelected(BudgetInput))
-    const save = saveBudget(monthIn($), categoryId, budgeted, amount)
-    return save === null ? next : next.run(save)
-      },
-      // Leaving with Enter or Tab already moved the editing on: the blur of the old field is then ignored.
-      BlurredBudget: ($, { categoryId, budgeted }) => {
-    if ($.model.editing !== categoryId) return $.model
-    const closed = $.evolve({ editing: null, editInvalid: false })
-    const save = saveBudget(monthIn($), categoryId, budgeted, parseBudget($.model.editText, budgeted))
-    return save === null ? closed : closed.run(save)
-      },
-      CancelledEdit: ($, { categoryId }) => $.evolve({ editing: null, editInvalid: false }).run(focusRef(BudgetTrigger.at(categoryId))),
-      SetBudget: ($, { categoryId, amount }) =>
-    $.evolve({ overlay: null }).run(fire(SetBudgetAmount.make({ month: monthIn($), categoryId, amount }))),
-      Filled: ($, { mode, categoryIds }) =>
-    $.run(
-      FillBudget.make({ month: monthIn($), mode, ...(categoryIds === undefined ? {} : { categoryIds }) }).pipe(
-        act((n) => BudgetMessage.Toasted({ message: `${count(n, "catégorie")} ${plural(n, "mise")} à jour` })),
+    ChangedMonth: ($, { month }) => $.run(goTo(month)),
+    SteppedMonth: ($, { delta }) => $.run(goTo(addMonths(monthIn($), delta))),
+    ToggledHidden: ($) => $.evolve({ showHidden: !$.model.showHidden }),
+    ChangedOverlay: ($, { overlay }) => $.evolve({ overlay, livePopover: overlay?.id ?? $.model.livePopover }),
+    OpenedDialog: ($, { dialog }) => $.evolve({ dialog, overlay: null }),
+    // The move dialog opens from an item of the available popover, which is gone by the time it closes.
+    ClosedDialog: ($) =>
+      $.model.dialog?.kind === "move" ? $.evolve({ dialog: null }).run(focusRef(AvailableTrigger.at($.model.dialog.categoryId))) : $.evolve({ dialog: null }),
+    StartedEdit: ($, { target }) =>
+      target === null
+        ? $.evolve({ editing: null })
+        : $.evolve({ editing: target.categoryId, editText: target.text, editInvalid: false }).run(focusRef(BudgetInput)).run(focusSelected(BudgetInput)),
+    TypedBudget: ($, { text }) => $.evolve({ editText: text, editInvalid: false }),
+    CommittedBudget: ($, { categoryId, budgeted, moveTo }) => {
+      if ($.model.editing !== categoryId) return $.model
+      const amount = parseBudget($.model.editText, budgeted)
+      if (amount === null) return $.evolve({ editInvalid: true })
+      const next =
+        moveTo === null
+          ? $.evolve({ editing: null }).run(focusRef(BudgetTrigger.at(categoryId)))
+          : $.evolve({ editing: moveTo.categoryId, editText: moveTo.text, editInvalid: false }).run(focusRef(BudgetInput)).run(focusSelected(BudgetInput))
+      const save = saveBudget(monthIn($), categoryId, budgeted, amount)
+      return save === null ? next : next.run(save)
+    },
+    // Leaving with Enter or Tab already moved the editing on: the blur of the old field is then ignored.
+    BlurredBudget: ($, { categoryId, budgeted }) => {
+      if ($.model.editing !== categoryId) return $.model
+      const closed = $.evolve({ editing: null, editInvalid: false })
+      const save = saveBudget(monthIn($), categoryId, budgeted, parseBudget($.model.editText, budgeted))
+      return save === null ? closed : closed.run(save)
+    },
+    CancelledEdit: ($, { categoryId }) => $.evolve({ editing: null, editInvalid: false }).run(focusRef(BudgetTrigger.at(categoryId))),
+    SetBudget: ($, { categoryId, amount }) => $.evolve({ overlay: null }).run(fire(SetBudgetAmount.make({ month: monthIn($), categoryId, amount }))),
+    Filled: ($, { mode, categoryIds }) =>
+      $.run(
+        FillBudget.make({ month: monthIn($), mode, ...(categoryIds === undefined ? {} : { categoryIds }) }).pipe(
+          act((n) => BudgetMessage.Toasted({ message: `${count(n, "catégorie")} ${plural(n, "mise")} à jour` })),
+        ),
       ),
-    ),
-      SetCarryover: ($, { categoryId, carryover }) => $.run(fire(SetBudgetCarryover.make({ month: monthIn($), categoryId, carryover }))),
-      SetHidden: ($, { id, hidden }) => $.run(fire(UpdateCategory.make({ id, hidden }))),
-      Reordered: ($, { order }) => $.run(fire(ReorderCategories.make({ order }))),
-      Moved: ($, { from, to, amount }) => $.run(fire(MoveBudget.make({ month: monthIn($), from, to, amount }))),
-      AddedTransaction: ($, { categoryId }) => $.run(openEntry({ categoryId })),
-      ViewedTransactions: ($, { categoryId }) =>
-    $.run(AppNavigation.Register.push({ params: { accountId: "all" }, search: { categoryId, month: monthIn($) } }).pipe(Command.asNoop)),
-      CreatedStarter: ($) => $.run(CreateStarterCategories.make({}).pipe(act(() => BudgetMessage.Toasted({ message: "Catégories créées" })))),
-      SeededDemo: ($) =>
-    $.run(SeedDemo.make({}).pipe(act((r) => BudgetMessage.Toasted({ message: `Démo chargée : ${count(r.transactions, "opération")}` })))),
-      Toasted: ($, { message }) => $.run(toast(message)),
-      Retried: ($) => $.run(RefreshData.make({ kinds: ["budgets", "categories"] })),
+    SetCarryover: ($, { categoryId, carryover }) => $.run(fire(SetBudgetCarryover.make({ month: monthIn($), categoryId, carryover }))),
+    SetHidden: ($, { id, hidden }) => $.run(fire(UpdateCategory.make({ id, hidden }))),
+    Reordered: ($, { order }) => $.run(fire(ReorderCategories.make({ order }))),
+    Moved: ($, { from, to, amount }) => $.run(fire(MoveBudget.make({ month: monthIn($), from, to, amount }))),
+    AddedTransaction: ($, { categoryId }) => $.run(openEntry({ categoryId })),
+    ViewedTransactions: ($, { categoryId }) =>
+      $.run(AppNavigation.Register.push({ params: { accountId: "all" }, search: { categoryId, month: monthIn($) } }).pipe(Command.asNoop)),
+    CreatedStarter: ($) => $.run(CreateStarterCategories.make({}).pipe(act(() => BudgetMessage.Toasted({ message: "Catégories créées" })))),
+    SeededDemo: ($) => $.run(SeedDemo.make({}).pipe(act((r) => BudgetMessage.Toasted({ message: `Démo chargée : ${count(r.transactions, "opération")}` })))),
+    Toasted: ($, { message }) => $.run(toast(message)),
+    Retried: ($) => $.run(RefreshData.make({ kinds: ["budgets", "categories"] })),
   },
   subscriptions: () => [
     HtmlSubscription.onDocument("keydown", (key) => {
@@ -187,13 +177,22 @@ const budgetBody = (
       .children(
         toBudgetCutout(h, budget, m.overlay),
         options.mobile
-          ? Kpi(h, { id: "spent", class: "min-w-0", label: "Dépensé", valueClass: "max-[22.5rem]:text-[17px]", value: formatMoney(budget.spent), hint: `sur ${formatMoney(budget.budgeted)} budgétés` })
-          : h.div.class("flex items-center gap-x-10 lg:gap-x-12").children(
-              Kpi(h, { id: "income", label: "Revenus", value: formatMoney(budget.income) }),
-              Kpi(h, { id: "budgeted", label: "Budgété", value: formatMoney(budget.budgeted) }),
-              Kpi(h, { id: "spent", label: "Dépensé", value: formatMoney(budget.spent) }),
-              EndOfMonth(h, { key: "forecast" }),
-            ),
+          ? Kpi(h, {
+              id: "spent",
+              class: "min-w-0",
+              label: "Dépensé",
+              valueClass: "max-[22.5rem]:text-[17px]",
+              value: formatMoney(budget.spent),
+              hint: `sur ${formatMoney(budget.budgeted)} budgétés`,
+            })
+          : h.div
+              .class("flex items-center gap-x-10 lg:gap-x-12")
+              .children(
+                Kpi(h, { id: "income", label: "Revenus", value: formatMoney(budget.income) }),
+                Kpi(h, { id: "budgeted", label: "Budgété", value: formatMoney(budget.budgeted) }),
+                Kpi(h, { id: "spent", label: "Dépensé", value: formatMoney(budget.spent) }),
+                EndOfMonth(h, { key: "forecast" }),
+              ),
       ),
     budget.uncategorized.count > 0
       ? h.a
@@ -205,9 +204,7 @@ const budgetBody = (
             `${count(budget.uncategorized.count, "opération")} à catégoriser (${formatMoney(budget.uncategorized.amount)}) · non comptées dans le budget`,
           )
       : null,
-    options.mobile
-      ? mobileBudget(h, { budget, tree, overlay: m.overlay, showHidden: m.showHidden })
-      : budgetTable(h, { budget, tree, month, state: m }),
+    options.mobile ? mobileBudget(h, { budget, tree, overlay: m.overlay, showHidden: m.showHidden }) : budgetTable(h, { budget, tree, month, state: m }),
     h.div
       .key("footer")
       .class("flex items-center gap-2 px-5 py-4 text-muted")
@@ -215,7 +212,10 @@ const budgetBody = (
         Button(h, { variant: "ghost", size: "sm", icon: m.showHidden ? EyeOff : Eye })
           .on("click", BudgetMessage.ToggledHidden())
           .children(m.showHidden ? "Masquer les catégories cachées" : "Afficher les catégories cachées"),
-        h.a.attr("href", AppRoute.SettingsCategories.href()).class("ml-auto text-[12px] text-faint hover:text-fg", touchHitArea).children("Gérer les catégories"),
+        h.a
+          .attr("href", AppRoute.SettingsCategories.href())
+          .class("ml-auto text-[12px] text-faint hover:text-fg", touchHitArea)
+          .children("Gérer les catégories"),
       ),
   ]
 }
@@ -242,15 +242,17 @@ const toBudgetCutout = (h: H, budget: BudgetMonthDto, overlay: Overlay) => {
           .children(negative ? "Trop budgété" : "À budgéter", Icon(h, ChevronDown, { size: 13 })),
         BigMoney(h, budget.toBudget, cx("text-[27px] max-md:text-[31px]", negative && "text-red")),
       ),
-    children: h.div.class("flex flex-col gap-2 text-[12px]").children(
-      line("Revenus du mois", budget.income),
-      line("Reste du mois dernier", budget.fromLastMonth),
-      line("Dépassements du mois dernier", budget.lastMonthOverspent),
-      line("Budgété ce mois", -budget.budgeted),
-      budget.buffered ? line("Réservé pour le mois prochain", -budget.buffered) : null,
-      h.div.class("my-1 h-px bg-line"),
-      line("À budgéter", budget.toBudget, true),
-    ),
+    children: h.div
+      .class("flex flex-col gap-2 text-[12px]")
+      .children(
+        line("Revenus du mois", budget.income),
+        line("Reste du mois dernier", budget.fromLastMonth),
+        line("Dépassements du mois dernier", budget.lastMonthOverspent),
+        line("Budgété ce mois", -budget.budgeted),
+        budget.buffered ? line("Réservé pour le mois prochain", -budget.buffered) : null,
+        h.div.class("my-1 h-px bg-line"),
+        line("À budgéter", budget.toBudget, true),
+      ),
   })
 }
 
@@ -262,7 +264,9 @@ const starterEmptyState = (h: H) =>
         .on("click", BudgetMessage.CreatedStarter())
         .children("Créer les catégories types"),
       h.a.attr("href", AppRoute.SettingsData.href()).class(buttonClass(), "max-md:h-[44px]").children("Importer depuis Actual"),
-      Button(h, { variant: "ghost", loading: h.isRunning(SeedDemo), class: "max-md:h-[44px]" }).on("click", BudgetMessage.SeededDemo()).children("Charger une démo"),
+      Button(h, { variant: "ghost", loading: h.isRunning(SeedDemo), class: "max-md:h-[44px]" })
+        .on("click", BudgetMessage.SeededDemo())
+        .children("Charger une démo"),
     ),
   })
 

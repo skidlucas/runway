@@ -34,9 +34,7 @@ const Lines = chartMount(
       definition: defineChart({
         marks: [
           ruleY(lo < 0 && hi > 0 ? [0] : [], { stroke: "var(--border-control)", strokeWidth: 1 }),
-          ...series.flatMap((s, i) =>
-            s.area ? [areaY(rows[i] ?? [], { x: "slot", y1: bottom, y2: "value", fill: s.color, fillOpacity: 0.12 })] : [],
-          ),
+          ...series.flatMap((s, i) => (s.area ? [areaY(rows[i] ?? [], { x: "slot", y1: bottom, y2: "value", fill: s.color, fillOpacity: 0.12 })] : [])),
           ...series.map((s, i) =>
             lineY(rows[i] ?? [], {
               x: "slot",
@@ -63,8 +61,8 @@ const Lines = chartMount(
           placement: ["right", "left"],
           content: (points) => {
             // The area and the line of a series share their rows, so each series is focused twice.
-            const bySeries = new Map(points.map((p) => [(p.datum as Slot).series, p.datum as Slot]))
-            const slot = points[0] ? (points[0].datum as Slot).slot : 0
+            const bySeries = new Map(points.map((p) => [p.datum.series, p.datum]))
+            const slot = points[0] ? points[0].datum.slot : 0
             return {
               title: labels[slot] ?? "",
               rows: series.flatMap((s) => {
@@ -122,9 +120,7 @@ export const Sparkline = <M>(
   const height = options.height ?? 28
   const lo = Math.min(...values)
   const span = Math.max(...values) - lo || 1
-  const points = values.map(
-    (v, i) => `${((i / (values.length - 1)) * width).toFixed(1)},${(height - 1 - ((v - lo) / span) * (height - 2)).toFixed(1)}`,
-  )
+  const points = values.map((v, i) => `${((i / (values.length - 1)) * width).toFixed(1)},${(height - 1 - ((v - lo) / span) * (height - 2)).toFixed(1)}`)
   const rising = (values.at(-1) ?? 0) >= (values[0] ?? 0)
   return h.svg
     .attrs({ width: String(width), height: String(height), viewBox: `0 0 ${width} ${height}`, "aria-hidden": "true" })

@@ -165,45 +165,40 @@ const AppNoDeps = Html.component({
           .class("contents")
           .onMount(NoClickAfterLongPress({}))
           .children(
-          model.route._tag === "Login"
-            ? LoginPage(h, { key: "login" })
-            : [
-                h.a
-                  .attr("href", "#main")
-                  .onMount(FocusAnchorOnClick({}))
-                  .class(
-                    "sr-only rounded-[6px] border border-line bg-panel px-3 py-2 focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50",
-                  )
-                  .children("Aller au contenu"),
-                h.div
-                  .class("grid min-h-dvh grid-cols-[232px_minmax(0,1fr)] max-[1100px]:grid-cols-[56px_minmax(0,1fr)] max-md:grid-cols-1")
-                  .children(
-                    h.div.class("max-md:hidden").children(Sidebar(h, { key: "sidebar", props: { route: model.route } })),
-                    h.main
-                      .attrs({ id: "main", tabindex: "-1" })
-                      .class("flex min-w-0 flex-col outline-none max-md:pb-[calc(148px+env(safe-area-inset-bottom))] md:pointer-coarse:pb-[88px]")
-                      .children(Pages(h, model.route)),
-                  ),
-                TabBar(h, { key: "tabs", props: { route: model.route } }),
-                PageData(h, { key: "page-data", props: { mobile: model.mobile } }),
-                ENTRY_PAGES.has(model.route._tag)
-                  ? Fab(h, {
-                      label: "Nouvelle opération",
-                      onClick: AppMessage.RequestedEntry({ defaults: entryDefaults(model.route) }),
-                      inHeader: model.route._tag === "Register",
-                    })
-                  : null,
-                model.palette ? CommandPalette(h, { key: "palette", onEmit: () => AppMessage.ClosedPalette() }) : null,
-                model.entry ? TransactionEntry(h, { key: "entry", props: model.entry, onEmit: () => AppMessage.ClosedEntry() }) : null,
-              ],
-          Toaster(h, { key: "toaster" }),
-        ),
+            model.route._tag === "Login"
+              ? LoginPage(h, { key: "login" })
+              : [
+                  h.a
+                    .attr("href", "#main")
+                    .onMount(FocusAnchorOnClick({}))
+                    .class("sr-only rounded-[6px] border border-line bg-panel px-3 py-2 focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50")
+                    .children("Aller au contenu"),
+                  h.div
+                    .class("grid min-h-dvh grid-cols-[232px_minmax(0,1fr)] max-[1100px]:grid-cols-[56px_minmax(0,1fr)] max-md:grid-cols-1")
+                    .children(
+                      h.div.class("max-md:hidden").children(Sidebar(h, { key: "sidebar", props: { route: model.route } })),
+                      h.main
+                        .attrs({ id: "main", tabindex: "-1" })
+                        .class("flex min-w-0 flex-col outline-none max-md:pb-[calc(148px+env(safe-area-inset-bottom))] md:pointer-coarse:pb-[88px]")
+                        .children(Pages(h, model.route)),
+                    ),
+                  TabBar(h, { key: "tabs", props: { route: model.route } }),
+                  PageData(h, { key: "page-data", props: { mobile: model.mobile } }),
+                  ENTRY_PAGES.has(model.route._tag)
+                    ? Fab(h, {
+                        label: "Nouvelle opération",
+                        onClick: AppMessage.RequestedEntry({ defaults: entryDefaults(model.route) }),
+                        inHeader: model.route._tag === "Register",
+                      })
+                    : null,
+                  model.palette ? CommandPalette(h, { key: "palette", onEmit: () => AppMessage.ClosedPalette() }) : null,
+                  model.entry ? TransactionEntry(h, { key: "entry", props: model.entry, onEmit: () => AppMessage.ClosedEntry() }) : null,
+                ],
+            Toaster(h, { key: "toaster" }),
+          ),
     }),
 })
 
-const UiLive = Layer.mergeAll(QueriesLive, CommandsLive, ToastCommands, AppUiCommands).pipe(
-  Layer.provideMerge(Layer.mergeAll(Toasts.layer, AppUi.layer)),
-)
+const UiLive = Layer.mergeAll(QueriesLive, CommandsLive, ToastCommands, AppUiCommands).pipe(Layer.provideMerge(Layer.mergeAll(Toasts.layer, AppUi.layer)))
 
 export const App = AppNoDeps.pipe(Component.provide(UiLive))
-

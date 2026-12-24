@@ -46,14 +46,12 @@ export const Change = <M>(h: Html.H<M>, change: WealthChange | null, months: Rea
   const { amount, ratio, since } = change
   const period = since === months[0] ? "sur 12 mois" : `depuis ${formatMonthShort(since).replace(".", "")}`
   if (amount === 0) return h.span.class("text-muted", className).children(`Stable ${period}`)
-  return h.span
-    .class(amount > 0 ? "text-positive" : "text-negative", className)
-    .children(
-      formatMoney(amount, { sign: "always", decimals: 0 }),
-      // Against a near-empty starting point the ratio (+1 500 %) says nothing.
-      ratio !== null && Math.abs(ratio) < 10 ? ` · ${formatPercent(ratio, { sign: true })}` : "",
-      ` ${period}`,
-    )
+  return h.span.class(amount > 0 ? "text-positive" : "text-negative", className).children(
+    formatMoney(amount, { sign: "always", decimals: 0 }),
+    // Against a near-empty starting point the ratio (+1 500 %) says nothing.
+    ratio !== null && Math.abs(ratio) < 10 ? ` · ${formatPercent(ratio, { sign: true })}` : "",
+    ` ${period}`,
+  )
 }
 
 /** A change as a signed percentage; `label` names it for screen readers when no visible header does. */
@@ -106,4 +104,3 @@ export const HistoryBars = <M>(h: Html.H<M>, values: ReadonlyArray<number>, mont
       ),
   )
 }
-

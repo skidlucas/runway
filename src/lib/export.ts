@@ -15,7 +15,7 @@ const EXPORT_PAGE = 20_000
 export const fetchExport = async (api: ExportApi): Promise<ExportData> => {
   const meta = await api.exportMeta()
   const transactions: ExportTransaction[] = []
-  for (let cursor: ExportCursor | null = null; ; ) {
+  for (let cursor: ExportCursor | null = null; ;) {
     const page = await api.exportTransactions({ cursor, limit: EXPORT_PAGE })
     transactions.push(...page)
     const last = page.at(-1)

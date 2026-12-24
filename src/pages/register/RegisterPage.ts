@@ -91,7 +91,10 @@ const childrenOf = (result: TxResult): Readonly<Record<string, ReadonlyArray<TxR
 
 /** An operation on screen, a split line included. */
 const findRow = (result: TxResult, id: string) =>
-  rowsOf(result).find((r) => r.id === id) ?? Object.values(childrenOf(result)).flat().find((r) => r.id === id)
+  rowsOf(result).find((r) => r.id === id) ??
+  Object.values(childrenOf(result))
+    .flat()
+    .find((r) => r.id === id)
 
 const categoryNameOf = (groups: ReadonlyArray<CategoryGroup>, id: string | null) =>
   id === null ? null : (groups.flatMap((g) => g.categories).find((c) => c.id === id)?.name ?? null)
@@ -151,9 +154,7 @@ export const RegisterPage = Html.component({
     ClearedSearch: ($) => {
       const { accountId, ...search } = $.props
       const cleared = $.evolve({ text: "", selected: [] }).run(focusRef(SearchField))
-      return isFiltered(search)
-        ? cleared.run(AppNavigation.Register.push({ params: { accountId }, search: {} }).pipe(Command.asNoop))
-        : cleared
+      return isFiltered(search) ? cleared.run(AppNavigation.Register.push({ params: { accountId }, search: {} }).pipe(Command.asNoop)) : cleared
     },
     ChangedFilters: ($) => $.evolve({ selected: [], suggestions: [], overlay: null }),
     ToggledRow: ($, { id, checked }) =>
@@ -335,9 +336,7 @@ export const RegisterPage = Html.component({
     },
 
     SetAccountClosed: ($, { id, closed }) =>
-      $.evolve({ overlay: null }).run(
-        SetAccountClosed.make({ id, closed }).pipe(act(() => RegisterMessage.Toasted({ message: "Compte mis à jour" }))),
-      ),
+      $.evolve({ overlay: null }).run(SetAccountClosed.make({ id, closed }).pipe(act(() => RegisterMessage.Toasted({ message: "Compte mis à jour" })))),
     RemovedAccount: ($) => $.evolve({ dialog: null }).run(AppNavigation.Accounts.push().pipe(Command.asNoop)),
     AddedTransaction: ($) => $.run(openEntry($.props.accountId === "all" ? {} : { accountId: $.props.accountId })),
     Toasted: ($, { message }) => $.run(toast(message)),
@@ -457,17 +456,21 @@ export const RegisterPage = Html.component({
           ? filtered || m.text.trim()
             ? EmptyState(h, {
                 title: "Aucune opération ne correspond.",
-                action: Button(h).on("click", RegisterMessage.ClearedSearch()).children(filtered ? "Effacer la recherche et les filtres" : "Effacer la recherche"),
+                action: Button(h)
+                  .on("click", RegisterMessage.ClearedSearch())
+                  .children(filtered ? "Effacer la recherche et les filtres" : "Effacer la recherche"),
               })
             : EmptyState(h, {
                 title: "Aucune opération sur ce compte.",
                 action: Button(h, { variant: "primary" }).on("click", RegisterMessage.AddedTransaction()).children("Ajouter"),
               })
           : mobile
-            ? h.div.class("contents").children(
-                account && !filtered && !m.text.trim() ? furtherSchedules(h, account, forecast) : null,
-                mobileList(h, { lines, swipe: m.swipe, ctx, showAccount: all }),
-              )
+            ? h.div
+                .class("contents")
+                .children(
+                  account && !filtered && !m.text.trim() ? furtherSchedules(h, account, forecast) : null,
+                  mobileList(h, { lines, swipe: m.swipe, ctx, showAccount: all }),
+                )
             : transactionTable(h, {
                 lines,
                 rows,

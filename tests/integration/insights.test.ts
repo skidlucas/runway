@@ -37,9 +37,7 @@ beforeAll(async () => {
   )
   const spend = (m: string, day: string, amount: number, payee: string, categoryId: string) =>
     h.run(
-      Transactions.use((t) =>
-        t.create({ accountId: ids.checking, date: `${m}-${day}`, amount: -amount, payee: { kind: "name", name: payee }, categoryId }),
-      ),
+      Transactions.use((t) => t.create({ accountId: ids.checking, date: `${m}-${day}`, amount: -amount, payee: { kind: "name", name: payee }, categoryId })),
     )
   for (const delta of [-3, -2, -1]) {
     const m = addMonths(month, delta)
@@ -56,9 +54,7 @@ afterAll(async () => {
 
 describe("insights view", () => {
   it("aggregates a category month by month with a trailing average", async () => {
-    const view = await h.run(
-      Insights.use((s) => s.view({ measure: "expenses", target: { kind: "category", id: ids.restaurants }, months: 3, rolling: 3 })),
-    )
+    const view = await h.run(Insights.use((s) => s.view({ measure: "expenses", target: { kind: "category", id: ids.restaurants }, months: 3, rolling: 3 })))
     expect(view.label).toBe("Restaurants")
     expect(view.bars.map((b) => [b.month, b.value])).toEqual([
       [addMonths(month, -2), 15_000],
@@ -76,9 +72,7 @@ describe("insights view", () => {
   })
 
   it("aggregates a group, all expenses, and a payee by category", async () => {
-    const group = await h.run(
-      Insights.use((s) => s.view({ measure: "expenses", target: { kind: "group", id: ids.groupLoisirs }, months: 3, rolling: 0 })),
-    )
+    const group = await h.run(Insights.use((s) => s.view({ measure: "expenses", target: { kind: "group", id: ids.groupLoisirs }, months: 3, rolling: 0 })))
     expect(group.periodTotal).toBe(34_000)
     expect(group.average).toBeNull()
     expect(group.budget).toBe(12_000)
@@ -90,21 +84,17 @@ describe("insights view", () => {
 
     const payees = await h.run(Insights.use((s) => s.view({ measure: "expenses", target: { kind: "all" }, months: 3, rolling: 0 })))
     const monoprix = payees.breakdown.rows.find((r) => r.name === "Monoprix")!
-    const byCategory = await h.run(
-      Insights.use((s) => s.view({ measure: "expenses", target: { kind: "payee", id: monoprix.id! }, months: 3, rolling: 0 })),
-    )
+    const byCategory = await h.run(Insights.use((s) => s.view({ measure: "expenses", target: { kind: "payee", id: monoprix.id! }, months: 3, rolling: 0 })))
     expect(byCategory.breakdown).toEqual({ by: "category", rows: [{ id: ids.courses, name: "Courses", amount: 60_000, count: 2 }] })
   })
 
   it("names a missing target instead of failing, and rejects unknown options", async () => {
-    const missing = await h.run(
-      Insights.use((s) => s.view({ measure: "expenses", target: { kind: "category", id: "nope" }, months: 3, rolling: 0 })),
-    )
+    const missing = await h.run(Insights.use((s) => s.view({ measure: "expenses", target: { kind: "category", id: "nope" }, months: 3, rolling: 0 })))
     expect(missing.label).toBe("Catégorie supprimée")
     expect(missing.bars.every((b) => b.value === 0)).toBe(true)
-    await expect(
-      h.run(Insights.use((s) => s.view({ measure: "expenses", target: { kind: "all" }, months: 5 as never, rolling: 0 }))),
-    ).rejects.toThrow(/invalide/)
+    await expect(h.run(Insights.use((s) => s.view({ measure: "expenses", target: { kind: "all" }, months: 5 as never, rolling: 0 })))).rejects.toThrow(
+      /invalide/,
+    )
   })
 })
 
@@ -118,8 +108,7 @@ describe("saved views", () => {
   })
 
   it("follows its target when a category, a group or a payee goes away", async () => {
-    const save = (target: InsightViewConfig["target"]) =>
-      h.run(Insights.use((s) => s.saveView("Vue", { measure: "expenses", target, months: 3, rolling: 0 })))
+    const save = (target: InsightViewConfig["target"]) => h.run(Insights.use((s) => s.saveView("Vue", { measure: "expenses", target, months: 3, rolling: 0 })))
     const targetOf = async (id: string) => (await h.run(Insights.use((s) => s.savedViews))).find((v) => v.id === id)!.config.target
     const group = await h.run(Categories.use((c) => c.createGroup({ name: "Temporaire" })))
     const cinema = await h.run(Categories.use((c) => c.create({ groupId: group.id, name: "Cinéma" })))

@@ -58,8 +58,7 @@ const closeAmount = (amount: number, reference: number) =>
   Math.abs(amount - reference) <= Math.max(Math.abs(reference) * AMOUNT_TOLERANCE.ratio, AMOUNT_TOLERANCE.minCents)
 
 /** Fraction of the amounts close enough to `reference`. */
-const stableAmountFraction = (amounts: ReadonlyArray<number>, reference: number) =>
-  amounts.filter((a) => closeAmount(a, reference)).length / amounts.length
+const stableAmountFraction = (amounts: ReadonlyArray<number>, reference: number) => amounts.filter((a) => closeAmount(a, reference)).length / amounts.length
 
 export type ScheduledPayment = {
   readonly name: string | null

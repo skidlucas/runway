@@ -12,7 +12,10 @@ const messages = async (fetch: () => Promise<Response>) => {
   const tell = (error: unknown) => Effect.sync(() => void told.push(failureMessage(error)))
   const toasts = Layer.succeed(Toasts, { failed: tell, loadFailed: tell } as unknown as Toasts["Service"])
   const connect = RpcConnect.http.pipe(
-    Layer.provide([FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch as typeof globalThis.fetch))), RpcSerialization.layerJson]),
+    Layer.provide([
+      FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch as typeof globalThis.fetch))),
+      RpcSerialization.layerJson,
+    ]),
   )
   await Effect.runPromise(
     Effect.gen(function* () {

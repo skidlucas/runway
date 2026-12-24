@@ -15,7 +15,8 @@ export const AccountsRpcs = RpcGroup.make(
       startingDate: Schema.optional(Day),
     },
     success: Schema.String,
-    error: AppFailure, defect: OpaqueDefect,
+    error: AppFailure,
+    defect: OpaqueDefect,
   }),
   Rpc.make("UpdateAccount", {
     payload: {
@@ -26,7 +27,8 @@ export const AccountsRpcs = RpcGroup.make(
       inForecast: Schema.optional(Schema.Boolean),
       inNetWorth: Schema.optional(Schema.Boolean),
     },
-    error: AppFailure, defect: OpaqueDefect,
+    error: AppFailure,
+    defect: OpaqueDefect,
   }),
   Rpc.make("SetAccountClosed", { payload: { id: Id, closed: Schema.Boolean }, error: AppFailure, defect: OpaqueDefect }),
   Rpc.make("DeleteAccount", { payload: { id: Id }, error: AppFailure, defect: OpaqueDefect }),
@@ -34,6 +36,7 @@ export const AccountsRpcs = RpcGroup.make(
   Rpc.make("ReconcileAccount", {
     payload: { id: Id, statementBalance: Cents },
     success: Schema.Struct({ adjustment: Schema.Number }),
-    error: AppFailure, defect: OpaqueDefect,
+    error: AppFailure,
+    defect: OpaqueDefect,
   }),
 )

@@ -140,7 +140,17 @@ const planAccounts = (d1: D1Database, structure: BundleStructure, existing: Exis
     accountMap[a.id] = id
     accountByName.set(normalizeText(a.name), id)
     const kind = isAccountKind(a.kind) ? a.kind : a.offBudget ? "savings" : "checking"
-    newAccounts.push([id, a.name, kind, bool(a.offBudget), bool(a.closed), bool(a.inForecast ?? !a.offBudget), bool(a.inNetWorth ?? true), ++order, a.lastReconciledAt ?? null])
+    newAccounts.push([
+      id,
+      a.name,
+      kind,
+      bool(a.offBudget),
+      bool(a.closed),
+      bool(a.inForecast ?? !a.offBudget),
+      bool(a.inNetWorth ?? true),
+      ++order,
+      a.lastReconciledAt ?? null,
+    ])
   }
   const writes = bulkInsertStatements(
     d1,
@@ -195,16 +205,13 @@ const planCategories = (d1: D1Database, structure: BundleStructure, existing: Ex
 }
 
 /** Payees: transfer payees map to the transfer payee of the mapped account, the others match by name. */
-const planPayees = (
-  d1: D1Database,
-  structure: BundleStructure,
-  existing: Existing,
-  accountMap: SourceToNewIds,
-  allocateId: (id: string) => string,
-) => {
+const planPayees = (d1: D1Database, structure: BundleStructure, existing: Existing, accountMap: SourceToNewIds, allocateId: (id: string) => string) => {
   const payeeMap: SourceToNewIds = {}
   const transferPayees = new Map(existing.payees.flatMap((p) => (p.transferAccountId ? [[p.transferAccountId, p.id] as const] : [])))
-  const accountNames = new Map([...existing.accounts.map((a) => [a.id, a.name] as const), ...structure.accounts.map((a) => [accountMap[a.id]!, a.name] as const)])
+  const accountNames = new Map([
+    ...existing.accounts.map((a) => [a.id, a.name] as const),
+    ...structure.accounts.map((a) => [accountMap[a.id]!, a.name] as const),
+  ])
   const newTransferPayees: unknown[][] = []
   for (const p of structure.payees) {
     const accountId = p.transferAccountId ? accountMap[p.transferAccountId] : undefined
@@ -342,34 +349,35 @@ type ResolvedImportRow = Omit<ImportRow, "id" | "payeeId" | "categoryId" | "note
 
 const toNewRows = (rows: ReadonlyArray<ResolvedImportRow>, knownSchedules: ReadonlySet<string>): NewTxRow[] => {
   const fallback = orderStamps(rows.map((_, i) => i))
-  return rows.map(
-    (r, i): NewTxRow => ({
-      id: r.id,
-      accountId: r.accountId,
-      date: r.date,
-      amount: r.amount,
-      payeeId: r.payeeId ?? null,
-      categoryId: r.isParent ? null : (r.categoryId ?? null),
-      notes: r.notes ?? null,
-      cleared: r.cleared ?? false,
-      reconciled: r.reconciled ?? false,
-      transferId: r.transferId ?? null,
-      isParent: r.isParent ?? false,
-      parentId: r.parentId ?? null,
-      importedId: r.importedId ?? null,
-      importedPayee: r.importedPayee ?? null,
-      startingBalance: r.startingBalance ?? false,
-      scheduleId: r.scheduleId && knownSchedules.has(r.scheduleId) ? r.scheduleId : null,
-      createdAt: r.createdAt && STAMP.test(r.createdAt) ? r.createdAt : fallback[i]!,
-    }),
-  )
+  return rows.map((r, i): NewTxRow => ({
+    id: r.id,
+    accountId: r.accountId,
+    date: r.date,
+    amount: r.amount,
+    payeeId: r.payeeId ?? null,
+    categoryId: r.isParent ? null : (r.categoryId ?? null),
+    notes: r.notes ?? null,
+    cleared: r.cleared ?? false,
+    reconciled: r.reconciled ?? false,
+    transferId: r.transferId ?? null,
+    isParent: r.isParent ?? false,
+    parentId: r.parentId ?? null,
+    importedId: r.importedId ?? null,
+    importedPayee: r.importedPayee ?? null,
+    startingBalance: r.startingBalance ?? false,
+    scheduleId: r.scheduleId && knownSchedules.has(r.scheduleId) ? r.scheduleId : null,
+    createdAt: r.createdAt && STAMP.test(r.createdAt) ? r.createdAt : fallback[i]!,
+  }))
 }
 
 export class ImportExport extends Context.Service<
   ImportExport,
   {
     /** Creates or matches accounts, categories, payees; writes budgets, rules and schedules. */
-    importStructure(structure: BundleStructure, include: { budgets: boolean; rules: boolean; schedules: boolean }): Effect.Effect<IdMaps, DbError | Invalid | NotFound>
+    importStructure(
+      structure: BundleStructure,
+      include: { budgets: boolean; rules: boolean; schedules: boolean },
+    ): Effect.Effect<IdMaps, DbError | Invalid | NotFound>
     importTransactions(rows: ReadonlyArray<ImportRow>, options: ImportOptions): Effect.Effect<ImportResult, DbError | Invalid>
     /** Restores wealth and saved views from a Runway backup, once its structure is imported. */
     importExtras(extras: BundleExtras, maps: IdMaps): Effect.Effect<{ assets: number; views: number }, DbError>
@@ -442,9 +450,7 @@ export class ImportExport extends Context.Service<
       /** Drops references to rows that no longer exist, and finds or creates payees given by name. */
       const resolveReferences = Effect.fn("ImportExport.resolveReferences")(function* (input: ReadonlyArray<ImportRow>) {
         const known = yield* db
-          .use((_, d1) =>
-            d1.batch([d1.prepare("SELECT id FROM accounts"), d1.prepare("SELECT id FROM categories"), d1.prepare("SELECT id FROM payees")]),
-          )
+          .use((_, d1) => d1.batch([d1.prepare("SELECT id FROM accounts"), d1.prepare("SELECT id FROM categories"), d1.prepare("SELECT id FROM payees")]))
           .pipe(Effect.map(([accs, cats, pays]) => ({ accounts: idsOf(accs), categories: idsOf(cats), payees: idsOf(pays) })))
         const named = input.filter((r) => !r.payeeId && r.payeeName?.trim()).map((r) => r.payeeName!.trim())
         const resolved = named.length ? yield* payeesService.resolveNames(named) : new Map<string, string>()
@@ -558,10 +564,7 @@ export class ImportExport extends Context.Service<
         for (const r of pending) r.categoryId = usual.get(r.payeeId!) ?? null
       })
 
-      const importTransactions = Effect.fn("ImportExport.importTransactions")(function* (
-        input: ReadonlyArray<ImportRow>,
-        options: ImportOptions,
-      ) {
+      const importTransactions = Effect.fn("ImportExport.importTransactions")(function* (input: ReadonlyArray<ImportRow>, options: ImportOptions) {
         if (input.length === 0) return { inserted: 0, duplicates: 0, skipped: 0 }
         for (const r of input) {
           if (!isDay(r.date) || !Number.isInteger(r.amount)) {
@@ -595,9 +598,7 @@ export class ImportExport extends Context.Service<
         const views = extras.savedViews.flatMap((view) => {
           const target = view.config.target
           const targetId =
-            target.kind === "all"
-              ? null
-              : (target.kind === "category" ? maps.categories : target.kind === "group" ? maps.groups : maps.payees)[target.id]
+            target.kind === "all" ? null : (target.kind === "category" ? maps.categories : target.kind === "group" ? maps.groups : maps.payees)[target.id]
           if ((target.kind !== "all" && !targetId) || takenNames.has(normalizeText(view.name))) return []
           takenNames.add(normalizeText(view.name))
           const config = { ...view.config, target: target.kind === "all" ? target : { kind: target.kind, id: targetId } }
@@ -630,7 +631,23 @@ export class ImportExport extends Context.Service<
           ...bulkInsertStatements(
             db.d1,
             "assets",
-            ["id", "name", "type", "is_liability", "subtitle", "purchase_amount", "purchase_date", "declared_amount", "declared_date", "retained", "share", "source", "notes", "archived", "created_at"],
+            [
+              "id",
+              "name",
+              "type",
+              "is_liability",
+              "subtitle",
+              "purchase_amount",
+              "purchase_date",
+              "declared_amount",
+              "declared_date",
+              "retained",
+              "share",
+              "source",
+              "notes",
+              "archived",
+              "created_at",
+            ],
             extras.assets.map((a) => [
               a.id,
               a.name,
@@ -660,10 +677,12 @@ export class ImportExport extends Context.Service<
             "ignore",
           ),
           ...bulkInsertStatements(db.d1, "saved_views", ["id", "name", "config", "sort_order"], views),
-          ...bulkInsertStatements(db.d1, "dashboards", ["id", "name", "widgets", "sort_order"], [
-            ...(keepMain ? [[MAIN_DASHBOARD_ID, MAIN_DASHBOARD_NAME, JSON.stringify(DEFAULT_WIDGETS), 0]] : []),
-            ...boards,
-          ]),
+          ...bulkInsertStatements(
+            db.d1,
+            "dashboards",
+            ["id", "name", "widgets", "sort_order"],
+            [...(keepMain ? [[MAIN_DASHBOARD_ID, MAIN_DASHBOARD_NAME, JSON.stringify(DEFAULT_WIDGETS), 0]] : []), ...boards],
+          ),
         ])
         return { assets: extras.assets.length, views: views.length }
       })
@@ -690,12 +709,7 @@ export class ImportExport extends Context.Service<
                WHERE t.imported_id IN (SELECT value FROM json_each(?4)) AND t.parent_id IS NULL
                  AND t.date NOT BETWEEN ?1 AND ?2 AND t.account_id IN (SELECT value FROM json_each(?3))`,
             )
-            .bind(
-              dates[0],
-              dates[dates.length - 1],
-              JSON.stringify(accountIds),
-              JSON.stringify(probes.flatMap((p) => (p.importedId ? [p.importedId] : []))),
-            )
+            .bind(dates[0], dates[dates.length - 1], JSON.stringify(accountIds), JSON.stringify(probes.flatMap((p) => (p.importedId ? [p.importedId] : []))))
             .all<DedupeFields & { id: string }>()
           return results
         })
@@ -789,4 +803,3 @@ export class ImportExport extends Context.Service<
     }),
   )
 }
-

@@ -1,18 +1,7 @@
 import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import {
-  addDays,
-  addMonths,
-  daysInMonth,
-  firstDay,
-  formatDayInput,
-  formatDayLong,
-  formatMonthLong,
-  monthOf,
-  parseDayInput,
-  weekday,
-} from "#domain/dates"
+import { addDays, addMonths, daysInMonth, firstDay, formatDayInput, formatDayLong, formatMonthLong, monthOf, parseDayInput, weekday } from "#domain/dates"
 import type { Day, Month } from "#domain/dates"
 import { AppContext } from "./app-context.ts"
 import { FocusSelectOnMount, focusRef, focusSelected } from "./dom.ts"
@@ -91,17 +80,19 @@ export const Calendar = Html.component({
     const days = Array.from({ length: daysInMonth(month) }, (_, i) => addDays(start, i))
     const moveTo = (day: Day) => CalendarMessage.MovedTo({ day })
     return h.div.class("w-[260px] p-2.5 max-md:w-[min(328px,calc(100vw-24px))]").children(
-      h.div.class("flex items-center justify-between pb-2").children(
-        IconButton(h, { label: "Mois précédent", icon: ChevronLeft, size: "sm", iconSize: 14 }).on(
-          "click",
-          CalendarMessage.ShowedMonth({ month: addMonths(month, -1) }),
+      h.div
+        .class("flex items-center justify-between pb-2")
+        .children(
+          IconButton(h, { label: "Mois précédent", icon: ChevronLeft, size: "sm", iconSize: 14 }).on(
+            "click",
+            CalendarMessage.ShowedMonth({ month: addMonths(month, -1) }),
+          ),
+          h.span.class("text-[13px] font-medium").children(formatMonthLong(month)),
+          IconButton(h, { label: "Mois suivant", icon: ChevronRight, size: "sm", iconSize: 14 }).on(
+            "click",
+            CalendarMessage.ShowedMonth({ month: addMonths(month, 1) }),
+          ),
         ),
-        h.span.class("text-[13px] font-medium").children(formatMonthLong(month)),
-        IconButton(h, { label: "Mois suivant", icon: ChevronRight, size: "sm", iconSize: 14 }).on(
-          "click",
-          CalendarMessage.ShowedMonth({ month: addMonths(month, 1) }),
-        ),
-      ),
       h.div
         .class("grid grid-cols-7 gap-0.5 text-center max-md:gap-0")
         .on(
@@ -234,11 +225,15 @@ export const DateInput = Html.component({
         .value(model.text)
         .on("input", ({ value }) => DateInputMessage.Typed({ text: value }))
         .on("blur", DateInputMessage.Committed({ entered: false }))
-        .on("keydown", ({ key }) => {
-          if (key === "Enter") return DateInputMessage.Committed({ entered: true })
-          if ((key === "ArrowUp" || key === "ArrowDown") && props.value) return DateInputMessage.Stepped({ delta: key === "ArrowUp" ? 1 : -1 })
-          return undefined
-        }, { preventDefault: true }),
+        .on(
+          "keydown",
+          ({ key }) => {
+            if (key === "Enter") return DateInputMessage.Committed({ entered: true })
+            if ((key === "ArrowUp" || key === "ArrowDown") && props.value) return DateInputMessage.Stepped({ delta: key === "ArrowUp" ? 1 : -1 })
+            return undefined
+          },
+          { preventDefault: true },
+        ),
       calendar
         ? Popover(h, {
             id: "calendar",

@@ -8,8 +8,7 @@ import type { BudgetCategoryRow } from "#server/services/budget"
 
 type H<M> = Html.H<M>
 
-export const statusOf = (category: BudgetCategoryRow): PlannedStatus =>
-  category.planned ? plannedStatus(category.planned, category.budgeted) : "covered"
+export const statusOf = (category: BudgetCategoryRow): PlannedStatus => (category.planned ? plannedStatus(category.planned, category.budgeted) : "covered")
 
 export const StatusIcon = <M>(h: H<M>, status: PlannedStatus, size: number) =>
   status === "short"
@@ -51,10 +50,12 @@ export const PlannedDetail = <M>(h: H<M>, planned: PlannedCategory) => {
         .key(l.scheduleId)
         .class("flex flex-col")
         .children(
-          h.span.class("flex items-baseline justify-between gap-3").children(
-            h.span.class("truncate text-fg-2").attr("title", l.name).children(l.name),
-            h.span.class("num shrink-0").children(`${l.count > 1 ? `${l.count} × ` : ""}${formatMoney(l.amount)}`),
-          ),
+          h.span
+            .class("flex items-baseline justify-between gap-3")
+            .children(
+              h.span.class("truncate text-fg-2").attr("title", l.name).children(l.name),
+              h.span.class("num shrink-0").children(`${l.count > 1 ? `${l.count} × ` : ""}${formatMoney(l.amount)}`),
+            ),
           h.span
             .class("text-[11px] text-faint")
             .children(
@@ -67,14 +68,16 @@ export const PlannedDetail = <M>(h: H<M>, planned: PlannedCategory) => {
             ),
         ),
     ),
-    h.div.class("mt-1 flex flex-col gap-1 border-t border-line pt-2").children(
-      planned.expected ? total(h, "Rentrées prévues ce mois", planned.expected) : null,
-      planned.due && spaced ? total(h, "À payer ce mois", planned.due) : null,
-      spaced ? total(h, `À mettre de côté (déjà ${formatMoney(Math.max(0, planned.saved - planned.due))})`, planned.setAside) : null,
-      total(h, "Prévu ce mois", planned.amount, true),
-      planned.target < planned.amount
-        ? [total(h, "Déjà dans l'enveloppe", planned.target - planned.amount), total(h, "À mettre ce mois", planned.target, true)]
-        : null,
-    ),
+    h.div
+      .class("mt-1 flex flex-col gap-1 border-t border-line pt-2")
+      .children(
+        planned.expected ? total(h, "Rentrées prévues ce mois", planned.expected) : null,
+        planned.due && spaced ? total(h, "À payer ce mois", planned.due) : null,
+        spaced ? total(h, `À mettre de côté (déjà ${formatMoney(Math.max(0, planned.saved - planned.due))})`, planned.setAside) : null,
+        total(h, "Prévu ce mois", planned.amount, true),
+        planned.target < planned.amount
+          ? [total(h, "Déjà dans l'enveloppe", planned.target - planned.amount), total(h, "À mettre ce mois", planned.target, true)]
+          : null,
+      ),
   )
 }

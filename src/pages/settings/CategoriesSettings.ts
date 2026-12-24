@@ -147,14 +147,15 @@ export const CategoriesSettings = Html.component({
             action: Button(h, { icon: Plus }).on("click", Message.OpenedNewGroup()).children("Nouveau groupe"),
           })
         : tree
-        ? ContextMenu(h, {
-            id: "categories",
-            overlay: m.overlay,
-            onOverlay: (overlay) => Message.ChangedOverlay({ overlay }),
-            itemsFor: (rowId) => menuFor(tree, rowId),
-            rows: (trigger) => h.div.class("max-w-[860px]").children(tree.map((g, gi) => groupSection(h, tree, g, gi, { ...m, mobile: h.reads.app.mobile }, trigger))),
-          })
-        : h.queries.categories._tag === "Failure"
+          ? ContextMenu(h, {
+              id: "categories",
+              overlay: m.overlay,
+              onOverlay: (overlay) => Message.ChangedOverlay({ overlay }),
+              itemsFor: (rowId) => menuFor(tree, rowId),
+              rows: (trigger) =>
+                h.div.class("max-w-[860px]").children(tree.map((g, gi) => groupSection(h, tree, g, gi, { ...m, mobile: h.reads.app.mobile }, trigger))),
+            })
+          : h.queries.categories._tag === "Failure"
             ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-4" })
             : SkeletonRows(h),
       m.newGroup ? NewGroupDialog(h, { key: "new-group", onEmit: () => Message.ClosedNewGroup() }) : null,
@@ -225,7 +226,14 @@ const moveButtons = (h: H, moves: { up: boolean; down: boolean }, msg: (delta: n
   IconButton(h, { label: "Descendre", icon: ArrowDown, size: "sm", iconSize: 13, disabled: !moves.down }).on("click", msg(1)),
 ]
 
-const groupSection = (h: H, tree: ReadonlyArray<CategoryGroup>, g: CategoryGroup, gi: number, m: { overlay: Overlay; adding: string | null; name: string; mobile: boolean }, trigger: RowTrigger) => {
+const groupSection = (
+  h: H,
+  tree: ReadonlyArray<CategoryGroup>,
+  g: CategoryGroup,
+  gi: number,
+  m: { overlay: Overlay; adding: string | null; name: string; mobile: boolean },
+  trigger: RowTrigger,
+) => {
   const moves = groupMoves(tree, gi)
   // A phone row has room for one button: it opens the menu a right click or a long press opens.
   const rowMenu = (rowId: string, name: string) =>
@@ -241,22 +249,26 @@ const groupSection = (h: H, tree: ReadonlyArray<CategoryGroup>, g: CategoryGroup
       h.div
         .key(`g:${g.id}`)
         .attr("tabindex", "-1")
-        .class("group flex h-[34px] items-center gap-2 max-md:h-[48px] border-b border-line-subtle bg-row-group px-5 font-medium text-fg-2 data-[popup-open]:bg-hover"),
+        .class(
+          "group flex h-[34px] items-center gap-2 max-md:h-[48px] border-b border-line-subtle bg-row-group px-5 font-medium text-fg-2 data-[popup-open]:bg-hover",
+        ),
       `g:${g.id}`,
     ).children(
       inlineName(h, { key: `name:${g.id}`, value: g.name, onSave: (name) => Message.RenamedGroup({ id: g.id, name }) }),
       g.isIncome ? h.span.class("text-[11px] font-normal text-faint").children("revenus") : null,
       g.hidden ? h.span.class("text-[11px] font-normal text-faint").children("masqué") : null,
-      m.mobile ? rowMenu(`g:${g.id}`, g.name) : h.span.class(cx("ml-auto flex items-center gap-1", revealOnHover)).children(
-        moveButtons(h, moves, (delta) => Message.MovedGroup({ id: g.id, delta })),
-        Menu(h, {
-          id: `group-${g.id}`,
-          overlay: m.overlay,
-          onOverlay: (overlay) => Message.ChangedOverlay({ overlay }),
-          trigger: IconButton(h, { label: "Actions du groupe", icon: MoreHorizontal, size: "sm", iconSize: 13 }),
-          items: groupActions(g),
-        }),
-      ),
+      m.mobile
+        ? rowMenu(`g:${g.id}`, g.name)
+        : h.span.class(cx("ml-auto flex items-center gap-1", revealOnHover)).children(
+            moveButtons(h, moves, (delta) => Message.MovedGroup({ id: g.id, delta })),
+            Menu(h, {
+              id: `group-${g.id}`,
+              overlay: m.overlay,
+              onOverlay: (overlay) => Message.ChangedOverlay({ overlay }),
+              trigger: IconButton(h, { label: "Actions du groupe", icon: MoreHorizontal, size: "sm", iconSize: 13 }),
+              items: groupActions(g),
+            }),
+          ),
     ),
     g.categories.map((c, ci) =>
       trigger(
@@ -273,17 +285,16 @@ const groupSection = (h: H, tree: ReadonlyArray<CategoryGroup>, g: CategoryGroup
           onSave: (name) => Message.RenamedCategory({ id: c.id, name }),
         }),
         c.hidden ? h.span.class("text-[11px] text-faint").children("masquée") : null,
-        m.mobile ? rowMenu(`c:${c.id}`, c.name) : h.span.class(cx("ml-auto flex items-center gap-1", revealOnHover)).children(
-          moveButtons(h, { up: ci > 0, down: ci < g.categories.length - 1 }, (delta) => Message.MovedCategory({ id: c.id, delta })),
-          IconButton(h, { label: c.hidden ? "Afficher" : "Masquer", icon: c.hidden ? Eye : EyeOff, size: "sm", iconSize: 13 }).on(
-            "click",
-            Message.ToggledCategory({ id: c.id, hidden: !c.hidden }),
-          ),
-          IconButton(h, { label: "Supprimer", icon: Trash2, size: "sm", iconSize: 13 }).on(
-            "click",
-            Message.AskedDelete({ deleting: deletingCategory(c) }),
-          ),
-        ),
+        m.mobile
+          ? rowMenu(`c:${c.id}`, c.name)
+          : h.span.class(cx("ml-auto flex items-center gap-1", revealOnHover)).children(
+              moveButtons(h, { up: ci > 0, down: ci < g.categories.length - 1 }, (delta) => Message.MovedCategory({ id: c.id, delta })),
+              IconButton(h, { label: c.hidden ? "Afficher" : "Masquer", icon: c.hidden ? Eye : EyeOff, size: "sm", iconSize: 13 }).on(
+                "click",
+                Message.ToggledCategory({ id: c.id, hidden: !c.hidden }),
+              ),
+              IconButton(h, { label: "Supprimer", icon: Trash2, size: "sm", iconSize: 13 }).on("click", Message.AskedDelete({ deleting: deletingCategory(c) })),
+            ),
       ),
     ),
     m.adding === g.id

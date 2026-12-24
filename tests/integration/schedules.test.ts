@@ -16,10 +16,7 @@ describe("Schedules", () => {
   let other: string
 
   const booked = async (scheduleId: string) => {
-    const { results } = await h.d1
-      .prepare("SELECT date FROM transactions WHERE schedule_id = ? ORDER BY date")
-      .bind(scheduleId)
-      .all<{ date: string }>()
+    const { results } = await h.d1.prepare("SELECT date FROM transactions WHERE schedule_id = ? ORDER BY date").bind(scheduleId).all<{ date: string }>()
     return results.map((r) => r.date)
   }
   const schedule = (id: string) => h.run(Schedules.use((s) => s.list)).then((all) => all.find((s) => s.id === id)!)
@@ -47,13 +44,19 @@ describe("Schedules", () => {
   it("links a manual schedule to the payment entered by hand, and leaves unpaid ones due", async () => {
     const due = addDays(today, -2)
     const paid = await h.run(
-      Schedules.use((s) => s.create(monthly(due, { name: "Club", payee: { kind: "name", name: "Club de sport" }, accountId: other, amount: -3_000, autoPost: false }))),
+      Schedules.use((s) =>
+        s.create(monthly(due, { name: "Club", payee: { kind: "name", name: "Club de sport" }, accountId: other, amount: -3_000, autoPost: false })),
+      ),
     )
     const unpaid = await h.run(
-      Schedules.use((s) => s.create(monthly(due, { name: "Cours", payee: { kind: "name", name: "Cours de piano" }, accountId: other, amount: -9_000, autoPost: false }))),
+      Schedules.use((s) =>
+        s.create(monthly(due, { name: "Cours", payee: { kind: "name", name: "Cours de piano" }, accountId: other, amount: -9_000, autoPost: false })),
+      ),
     )
     await h.run(
-      Transactions.use((t) => t.create({ accountId: other, date: addDays(due, 1), amount: -3_100, payee: { kind: "name", name: "Club de sport" }, categoryId: null })),
+      Transactions.use((t) =>
+        t.create({ accountId: other, date: addDays(due, 1), amount: -3_100, payee: { kind: "name", name: "Club de sport" }, categoryId: null }),
+      ),
     )
     const result = await h.run(Schedules.use((s) => s.sync))
     expect(result.matched).toBe(1)
@@ -65,7 +68,13 @@ describe("Schedules", () => {
 
   it("counts every unpaid occurrence of a schedule that is several periods late", async () => {
     const weekly = (start: string) =>
-      monthly(start, { name: "Ménage", payee: { kind: "name", name: "Femme de ménage" }, amount: -5_000, autoPost: false, recurrence: { unit: "week", interval: 1 } })
+      monthly(start, {
+        name: "Ménage",
+        payee: { kind: "name", name: "Femme de ménage" },
+        amount: -5_000,
+        autoPost: false,
+        recurrence: { unit: "week", interval: 1 },
+      })
     const late = await h.run(Schedules.use((s) => s.create(weekly(addDays(today, -20)))))
     const forgotten = await h.run(Schedules.use((s) => s.create({ ...weekly(addDays(today, -400)), recurrence: { unit: "day", interval: 1 } })))
     const occurrences = await h.run(Schedules.use((s) => s.occurrences(today, today)))
@@ -107,9 +116,9 @@ describe("Schedules", () => {
   })
 
   it("refuses a transfer to its own account, and one broken schedule does not stop the others", async () => {
-    await expect(
-      h.run(Schedules.use((s) => s.create(monthly(today, { payee: { kind: "transfer", accountId: account } })))),
-    ).rejects.toThrow("Un virement doit viser un autre compte")
+    await expect(h.run(Schedules.use((s) => s.create(monthly(today, { payee: { kind: "transfer", accountId: account } }))))).rejects.toThrow(
+      "Un virement doit viser un autre compte",
+    )
 
     const broken = await h.run(Schedules.use((s) => s.create(monthly(today, { name: "Cassée", payee: { kind: "transfer", accountId: other } }))))
     // Corrupt it behind the service's back, as an old import could have.
@@ -198,10 +207,14 @@ describe("Schedules", () => {
     const current = today.slice(0, 7)
     const inTwoMonths = addMonths(current, 2)
     // On the 20th from next month on: two occurrences before the forecast month, one in it.
-    await h.run(Schedules.use((s) => s.create(monthly(`${addMonths(current, 1)}-20`, { name: "Abonnement", accountId: perso, amount: -10_000, autoPost: false }))))
+    await h.run(
+      Schedules.use((s) => s.create(monthly(`${addMonths(current, 1)}-20`, { name: "Abonnement", accountId: perso, amount: -10_000, autoPost: false }))),
+    )
     await h.run(
       Schedules.use((s) =>
-        s.create(monthly(`${addMonths(current, 1)}-20`, { name: "Vers épargne", accountId: perso, autoPost: false, payee: { kind: "transfer", accountId: epargne } })),
+        s.create(
+          monthly(`${addMonths(current, 1)}-20`, { name: "Vers épargne", accountId: perso, autoPost: false, payee: { kind: "transfer", accountId: epargne } }),
+        ),
       ),
     )
     const once = { recurrence: { unit: "once" as const, interval: 1 }, accountId: perso, autoPost: false }
@@ -240,9 +253,7 @@ describe("Schedules", () => {
       ),
     )
     await h.run(
-      Schedules.use((s) =>
-        s.create(monthly(soon, { name: "Assurance", accountId: checking, autoPost: false, recurrence: { unit: "once", interval: 1 } })),
-      ),
+      Schedules.use((s) => s.create(monthly(soon, { name: "Assurance", accountId: checking, autoPost: false, recurrence: { unit: "once", interval: 1 } }))),
     )
 
     const perso = await h.run(ForecastService.use((f) => f.month({ accountId: checking })))
@@ -331,8 +342,7 @@ describe("Schedules sync cost", () => {
     ...extra,
   })
   const create = (startDate: string, extra: Partial<ScheduleInput>) => h.run(Schedules.use((s) => s.create(input(startDate, extra))))
-  const nextDate = async (id: string) =>
-    (await h.d1.prepare("SELECT next_date AS d FROM schedules WHERE id = ?").bind(id).first<{ d: string }>())?.d
+  const nextDate = async (id: string) => (await h.d1.prepare("SELECT next_date AS d FROM schedules WHERE id = ?").bind(id).first<{ d: string }>())?.d
 
   // Each test gets its own database: a sync books whatever is due, and the cap of 40 is per sync.
   beforeEach(async () => {
@@ -366,7 +376,12 @@ describe("Schedules sync cost", () => {
     expect(statements).toBeLessThan(20)
 
     const count = async (where: string, ...params: string[]) =>
-      (await h.d1.prepare(`SELECT COUNT(*) AS n FROM transactions WHERE ${where}`).bind(...params).first<{ n: number }>())?.n
+      (
+        await h.d1
+          .prepare(`SELECT COUNT(*) AS n FROM transactions WHERE ${where}`)
+          .bind(...params)
+          .first<{ n: number }>()
+      )?.n
     expect(await count("schedule_id = ?", weekly)).toBe(10)
     expect(await count("account_id = ? AND amount = 1000 AND transfer_id IS NOT NULL", savings)).toBe(10)
     for (const id of [...named, ...transfers, ...manual]) expect((await nextDate(id))! > today).toBe(true)
@@ -377,9 +392,7 @@ describe("Schedules sync cost", () => {
   it("leaves an occurrence due when its transaction cannot be written, and still books the others", async () => {
     const broken = await create(today, { name: "Panne", payee: { kind: "name", name: "Panne" } })
     const healthy = await create(today, { name: "Saine", payee: { kind: "name", name: "Saine" } })
-    await h.d1
-      .prepare("CREATE TRIGGER fail_panne BEFORE INSERT ON transactions WHEN NEW.notes = 'Panne' BEGIN SELECT RAISE(ABORT, 'panne'); END")
-      .run()
+    await h.d1.prepare("CREATE TRIGGER fail_panne BEFORE INSERT ON transactions WHEN NEW.notes = 'Panne' BEGIN SELECT RAISE(ABORT, 'panne'); END").run()
     try {
       expect(await h.run(Schedules.use((s) => s.sync))).toEqual({ posted: 1, matched: 0, converted: 0 })
       expect(await nextDate(broken)).toBe(today)
@@ -403,9 +416,7 @@ describe("Schedule suggestions", () => {
   it("suggests a payee paid every month, from its third payment on", async () => {
     const pay = (payee: string, monthsAgo: number) =>
       h.run(
-        Transactions.use((t) =>
-          t.create({ accountId: other, date: addDays(today, -30 * monthsAgo), amount: -1_399, payee: { kind: "name", name: payee } }),
-        ),
+        Transactions.use((t) => t.create({ accountId: other, date: addDays(today, -30 * monthsAgo), amount: -1_399, payee: { kind: "name", name: payee } })),
       )
     for (const monthsAgo of [3, 2, 1]) await pay("Streaming", monthsAgo)
     for (const monthsAgo of [2, 1]) await pay("Salle de sport", monthsAgo)

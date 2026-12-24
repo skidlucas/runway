@@ -173,14 +173,12 @@ export const InsightsPage = Html.component({
         : $.evolve({ asking: true, answer: null }).run(
             InterpretQuestion.make({ question: $.model.question }).pipe(
               Command.match({
-                onSuccess: (result) =>
-                  Message.Answered({ search: result.query ? queryToSearch(result.query) : null, message: result.message }),
+                onSuccess: (result) => Message.Answered({ search: result.query ? queryToSearch(result.query) : null, message: result.message }),
                 onFailure: () => Message.Answered({ search: null, message: null }),
               }),
             ),
           ),
-    Answered: ($, { search, message }) =>
-      search ? $.evolve({ asking: false, question: "" }).run(go(search)) : $.evolve({ asking: false, answer: message }),
+    Answered: ($, { search, message }) => (search ? $.evolve({ asking: false, question: "" }).run(go(search)) : $.evolve({ asking: false, answer: message })),
     RequestedAnalysis: ($) =>
       $.model.analyzing
         ? $.model
@@ -238,63 +236,57 @@ export const InsightsPage = Html.component({
             ],
           })
         : null,
-      h.div
-        .class("flex h-12 items-center gap-1.5 overflow-x-auto overflow-y-hidden border-b border-line px-5 max-md:h-[52px] max-md:border-none")
-        .children(
-          Menu(h, {
-            id: "measure",
-            overlay,
-            onOverlay,
-            align: "start",
-            trigger: chip("Mesure", query.measure === "income" ? "Revenus" : "Dépenses"),
-            items: [
-              { label: "Dépenses", msg: patch({ measure: "expenses", target: { kind: "all" } }) },
-              { label: "Revenus", msg: patch({ measure: "income", target: { kind: "all" } }) },
-            ],
-          }),
-          targetPicker(h, m, query, v, dataOf(h.queries.categories) ?? [], dataOf(h.queries.payees) ?? []),
-          Menu(h, {
-            id: "months",
-            overlay,
-            onOverlay,
-            align: "start",
-            trigger: chip("Période", `${query.months} mois`),
-            items: INSIGHT_MONTHS.map((n) => ({ label: `${n} mois`, msg: patch({ months: n }) })),
-          }),
-          Menu(h, {
-            id: "rolling",
-            overlay,
-            onOverlay,
-            align: "start",
-            trigger: chip("Moyenne", query.rolling ? `${query.rolling} mois glissants` : "aucune"),
-            items: INSIGHT_ROLLING.map((r) => ({ label: r ? `${r} mois glissants` : "Aucune", msg: patch({ rolling: r }) })),
-          }),
-          Button(h, { variant: "ghost", size: "sm", icon: Bookmark, class: "ml-1 shrink-0" })
-            .on("click", Message.OpenedSave({ name: v ? `${v.label} · ${query.months} mois` : "" }))
-            .children("Enregistrer la vue"),
-        ),
+      h.div.class("flex h-12 items-center gap-1.5 overflow-x-auto overflow-y-hidden border-b border-line px-5 max-md:h-[52px] max-md:border-none").children(
+        Menu(h, {
+          id: "measure",
+          overlay,
+          onOverlay,
+          align: "start",
+          trigger: chip("Mesure", query.measure === "income" ? "Revenus" : "Dépenses"),
+          items: [
+            { label: "Dépenses", msg: patch({ measure: "expenses", target: { kind: "all" } }) },
+            { label: "Revenus", msg: patch({ measure: "income", target: { kind: "all" } }) },
+          ],
+        }),
+        targetPicker(h, m, query, v, dataOf(h.queries.categories) ?? [], dataOf(h.queries.payees) ?? []),
+        Menu(h, {
+          id: "months",
+          overlay,
+          onOverlay,
+          align: "start",
+          trigger: chip("Période", `${query.months} mois`),
+          items: INSIGHT_MONTHS.map((n) => ({ label: `${n} mois`, msg: patch({ months: n }) })),
+        }),
+        Menu(h, {
+          id: "rolling",
+          overlay,
+          onOverlay,
+          align: "start",
+          trigger: chip("Moyenne", query.rolling ? `${query.rolling} mois glissants` : "aucune"),
+          items: INSIGHT_ROLLING.map((r) => ({ label: r ? `${r} mois glissants` : "Aucune", msg: patch({ rolling: r }) })),
+        }),
+        Button(h, { variant: "ghost", size: "sm", icon: Bookmark, class: "ml-1 shrink-0" })
+          .on("click", Message.OpenedSave({ name: v ? `${v.label} · ${query.months} mois` : "" }))
+          .children("Enregistrer la vue"),
+      ),
       !v
         ? AsyncResult.isFailure(h.queries.view)
           ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-6" })
           : SkeletonRows(h, { rows: 10 })
         : h.div.class("contents").children(
-            h.div
-              .class("grid min-h-[calc(100vh-48px)] grid-cols-[minmax(0,1fr)_360px] max-[1100px]:grid-cols-1 max-md:hidden")
-              .children(
-                h.div
-                  .class("flex min-w-0 flex-col border-r border-line pb-6 max-[1100px]:border-r-0")
-                  .children(
-                    viewKpis(h, v),
-                    MonthlyChart(h, {
-                      v,
-                      ...(query.target.kind === "category" ? { onSelect: (month: string) => Message.SelectedMonth({ month }) } : {}),
-                    }),
-                    breakdown(h, v, query),
-                  ),
-                h.aside
-                  .class("flex flex-col bg-panel max-[1100px]:border-t max-[1100px]:border-line")
-                  .children(findingsPanel(h, findings), aiPanel(h, m, ai, false)),
+            h.div.class("grid min-h-[calc(100vh-48px)] grid-cols-[minmax(0,1fr)_360px] max-[1100px]:grid-cols-1 max-md:hidden").children(
+              h.div.class("flex min-w-0 flex-col border-r border-line pb-6 max-[1100px]:border-r-0").children(
+                viewKpis(h, v),
+                MonthlyChart(h, {
+                  v,
+                  ...(query.target.kind === "category" ? { onSelect: (month: string) => Message.SelectedMonth({ month }) } : {}),
+                }),
+                breakdown(h, v, query),
               ),
+              h.aside
+                .class("flex flex-col bg-panel max-[1100px]:border-t max-[1100px]:border-line")
+                .children(findingsPanel(h, findings), aiPanel(h, m, ai, false)),
+            ),
             h.div.class("md:hidden").children(mobileInsights(h, m, v, findings, ai)),
           ),
       m.saving !== null
@@ -344,9 +336,7 @@ const askBox = (h: H, m: { readonly question: string; readonly asking: boolean; 
     .class("relative flex items-center max-md:w-full")
     .on("submit", Message.Asked())
     .children(
-      h.span
-        .class("pointer-events-none absolute left-2.5 text-faint")
-        .children(m.asking ? Spinner(h, "h-3.5 w-3.5") : Icon(h, Sparkles, { size: 14 })),
+      h.span.class("pointer-events-none absolute left-2.5 text-faint").children(m.asking ? Spinner(h, "h-3.5 w-3.5") : Icon(h, Sparkles, { size: 14 })),
       Input(h, "h-8 w-[260px] pl-8 max-md:w-full")
         .attrs({
           placeholder: "Pose une question…",
@@ -357,9 +347,7 @@ const askBox = (h: H, m: { readonly question: string; readonly asking: boolean; 
         .on("input", ({ value }) => Message.TypedQuestion({ question: value })),
       m.answer
         ? h.span
-            .class(
-              "absolute right-0 top-[calc(100%+6px)] z-20 w-[300px] rounded-[8px] border border-line-strong bg-elevated px-3 py-2 text-[12px] text-muted",
-            )
+            .class("absolute right-0 top-[calc(100%+6px)] z-20 w-[300px] rounded-[8px] border border-line-strong bg-elevated px-3 py-2 text-[12px] text-muted")
             .children(m.answer)
         : null,
     )
@@ -456,22 +444,20 @@ const targetPicker = (
 
 const viewKpis = (h: H, v: InsightView) => {
   const monthLabel = capitalize(formatMonthName(v.month))
-  return h.div
-    .class("grid grid-cols-3 gap-5 px-5 pt-5")
-    .children(
-      Kpi(h, { id: "insight-current", size: "lg", label: `${monthLabel} (en cours)`, value: formatMoney(v.current) }),
-      v.average !== null
-        ? Kpi(h, { id: "insight-average", size: "lg", label: `Moyenne ${v.query.rolling} mois`, value: formatMoney(v.average) })
-        : Kpi(h, { id: "insight-average", size: "lg", label: `Moyenne sur ${v.query.months} mois`, value: formatMoney(v.periodAverage) }),
-      Kpi(h, {
-        id: "insight-projection",
-        size: "lg",
-        label: "Projection fin de mois",
-        value: formatMoney(v.projection),
-        ...(v.projectionAlert ? { valueClass: "text-negative" } : {}),
-        ...(v.budget ? { hint: `Budget ${formatMoney(v.budget)}` } : {}),
-      }),
-    )
+  return h.div.class("grid grid-cols-3 gap-5 px-5 pt-5").children(
+    Kpi(h, { id: "insight-current", size: "lg", label: `${monthLabel} (en cours)`, value: formatMoney(v.current) }),
+    v.average !== null
+      ? Kpi(h, { id: "insight-average", size: "lg", label: `Moyenne ${v.query.rolling} mois`, value: formatMoney(v.average) })
+      : Kpi(h, { id: "insight-average", size: "lg", label: `Moyenne sur ${v.query.months} mois`, value: formatMoney(v.periodAverage) }),
+    Kpi(h, {
+      id: "insight-projection",
+      size: "lg",
+      label: "Projection fin de mois",
+      value: formatMoney(v.projection),
+      ...(v.projectionAlert ? { valueClass: "text-negative" } : {}),
+      ...(v.budget ? { hint: `Budget ${formatMoney(v.budget)}` } : {}),
+    }),
+  )
 }
 
 const breakdown = (h: H, v: InsightView, query: InsightViewConfig) => {
@@ -535,22 +521,18 @@ const aiPanel = (
 ) => {
   const px = mobile ? "px-5" : "px-[18px]"
   if (ai && !ai.analysis)
-    return h.p
-      .class("border-t border-line-subtle py-3 text-[12px] text-faint", px)
-      .children("L'analyse rédigée par l'IA n'est pas activée sur ce serveur.")
+    return h.p.class("border-t border-line-subtle py-3 text-[12px] text-faint", px).children("L'analyse rédigée par l'IA n'est pas activée sur ce serveur.")
   const analysis = m.analysis
   return h.section
     .attr("aria-label", "Analyse IA")
     .class("border-t border-line")
     .children(
-      h.div
-        .class("flex items-center justify-between pb-2.5 pt-4", px)
-        .children(
-          h.span.class("flex items-center gap-1.5 font-medium").children(Icon(h, Sparkles, { size: 14, class: "text-accent-fg" }), " Analyse IA"),
-          Button(h, { size: "sm", loading: m.analyzing })
-            .on("click", Message.RequestedAnalysis())
-            .children(analysis ? "Relancer" : "Analyser le mois"),
-        ),
+      h.div.class("flex items-center justify-between pb-2.5 pt-4", px).children(
+        h.span.class("flex items-center gap-1.5 font-medium").children(Icon(h, Sparkles, { size: 14, class: "text-accent-fg" }), " Analyse IA"),
+        Button(h, { size: "sm", loading: m.analyzing })
+          .on("click", Message.RequestedAnalysis())
+          .children(analysis ? "Relancer" : "Analyser le mois"),
+      ),
       analysis
         ? h.div.class("flex flex-col").children(
             h.p.class("pb-3 leading-[1.45] text-fg-2", px).children(analysis.headline),

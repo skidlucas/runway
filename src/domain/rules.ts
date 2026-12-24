@@ -50,13 +50,7 @@ export type RuleOutcome = {
   matched: string[]
 }
 
-export const normalizeText = (value: string): string =>
-  value
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim()
+export const normalizeText = (value: string): string => value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim()
 
 const MAX_PATTERN_LENGTH = 200
 
@@ -94,10 +88,7 @@ const valueFits = (c: RuleCondition): boolean => {
 }
 
 /** Why a rule cannot be saved, or null when rules may run it. */
-export const ruleProblem = (rule: {
-  readonly conditions: ReadonlyArray<RuleCondition>
-  readonly actions: ReadonlyArray<RuleAction>
-}): string | null => {
+export const ruleProblem = (rule: { readonly conditions: ReadonlyArray<RuleCondition>; readonly actions: ReadonlyArray<RuleAction> }): string | null => {
   if (rule.conditions.length === 0) return "Ajoute au moins une condition"
   if (rule.actions.length === 0) return "Ajoute au moins une action"
   for (const c of rule.conditions) {
@@ -199,10 +190,7 @@ export const compileRules = (rules: ReadonlyArray<Rule>): ((subject: RuleSubject
     .filter((rule) => rule.enabled && rule.conditions.length > 0)
     .map((rule) => {
       const conditions = rule.conditions.map(compileCondition)
-      const matches =
-        rule.conditionsOp === "and"
-          ? (s: PreparedSubject) => conditions.every((c) => c(s))
-          : (s: PreparedSubject) => conditions.some((c) => c(s))
+      const matches = rule.conditionsOp === "and" ? (s: PreparedSubject) => conditions.every((c) => c(s)) : (s: PreparedSubject) => conditions.some((c) => c(s))
       return { rule, matches }
     })
   return (subject) => {
@@ -258,8 +246,7 @@ const OP_LABELS: Record<RuleConditionOp, string> = {
 }
 
 /** The operator as it reads after the field: "le montant vaut", "le bénéficiaire est". */
-export const ruleOpLabel = (field: RuleConditionField, op: RuleConditionOp): string =>
-  field === "amount" && op === "is" ? "vaut" : OP_LABELS[op]
+export const ruleOpLabel = (field: RuleConditionField, op: RuleConditionOp): string => (field === "amount" && op === "is" ? "vaut" : OP_LABELS[op])
 
 const describeCondition = (c: RuleCondition, names: RuleNames): string => {
   const subject = `${RULE_FIELD_LABELS[c.field]} ${ruleOpLabel(c.field, c.op)}`
