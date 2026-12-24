@@ -148,7 +148,7 @@ const overdraftNotice = <M>(h: Html.H<M>, f: Forecast, overdraft: string) =>
     ? h.span.class("font-semibold").children(`À découvert dès le ${formatDayShort(overdraft)}`)
     : monthOf(overdraft) === f.month
       ? OverdraftPill(h, overdraft)
-      : h.a.attr("href", forecastHref(f.accountId ?? "all", f)).class("flex", touchHitArea).children(OverdraftPill(h, overdraft))
+      : h.a.attr("href", forecastHref(f.accountId ?? "all", f)).class("flex", touchHitArea).children(OverdraftPill(h, overdraft, Icon(h, ChevronRight, { size: 14, class: "-mr-1" })))
 
 /** The poster of the month: where the balance ends, where it stands and how it gets there. */
 const hero = <M>(h: Html.H<M>, f: Forecast) => {

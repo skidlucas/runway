@@ -85,7 +85,7 @@ const accountList = (h: Html.H<AccountsMessage>, list: ReadonlyArray<AccountItem
   }
   return h.div.class("flex max-w-[960px] flex-col").children(
     h.div
-      .class("flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-4")
+      .class("flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-4 md:pr-[calc(5.25rem+14px)]")
       .children(h.span.class("text-muted").children("Total des comptes ouverts"), BigMoney(h, total, "text-[32px] max-md:text-[40px]")),
     h.a
       .attr("href", AppRoute.Register.href({ params: { accountId: "all" } }))

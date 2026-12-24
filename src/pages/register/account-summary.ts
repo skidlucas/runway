@@ -42,8 +42,8 @@ export const accountSummary = <M>(h: Html.H<M>, account: AccountItem, forecast: 
           ? "Échéances comprises"
           : h.a
               .attr("href", f ? forecastHref(account.id, f) : AppRoute.Forecast.href({ search: { account: account.id } }))
-              .class(overdraft ? "text-negative" : "hover:text-fg")
-              .children(`${overdraft ? `À découvert dès le ${formatDayShort(overdraft)}` : "Échéances comprises"} · détail`),
+              .class(!overdraft && "hover:text-fg")
+              .children(overdraft ? OverdraftPill(h, overdraft, Icon(h, ChevronRight, { size: 14, class: "-mr-1" })) : "Échéances comprises · détail"),
       }),
     ),
   )

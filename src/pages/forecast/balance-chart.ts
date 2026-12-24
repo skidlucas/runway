@@ -152,7 +152,7 @@ export const BalanceChart = Html.component({
                     .style({ ...anchor(e.slot, slots, mobile ? 6 : 2), bottom: `calc(${pct(100 - y(Math.max(before, e.day.balance)))} + ${mobile ? 14 : 10}px)` })
                     .children(
                       h.span.class("truncate font-medium").children(e.items.length === 1 ? e.items[0]!.name : `${e.items.length} ${plural(e.items.length, "échéance")}`),
-                      h.span.class("num whitespace-nowrap").children(formatMoney(totalOf(e.items), { sign: "always" })),
+                      h.span.class("num self-center whitespace-nowrap rounded-[4px] bg-hero px-1").children(formatMoney(totalOf(e.items), { sign: "always" })),
                     )
                 }),
               lowest
@@ -184,7 +184,7 @@ export const BalanceChart = Html.component({
           h.span,
           h.div
             .attr("aria-hidden", "true")
-            .class("num relative h-7 text-[11px]", lowest && y(lowest.day.balance) > 88 ? "mt-6" : "mt-3")
+            .class("num relative h-7 text-[11px]", lowest && y(lowest.day.balance) > 88 ? "mt-6 md:mt-8" : "mt-3")
             .children(
               dayLabels.map((slot) =>
                 h.span

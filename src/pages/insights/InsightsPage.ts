@@ -279,7 +279,7 @@ export const InsightsPage = Html.component({
           : SkeletonRows(h, { rows: 10 })
         : h.div.class("contents").children(
             h.div
-              .class("grid grid-cols-[minmax(0,1fr)_360px] max-[1100px]:grid-cols-1 max-md:hidden")
+              .class("grid min-h-[calc(100vh-48px)] grid-cols-[minmax(0,1fr)_360px] max-[1100px]:grid-cols-1 max-md:hidden")
               .children(
                 h.div
                   .class("flex min-w-0 flex-col border-r border-line pb-6 max-[1100px]:border-r-0")

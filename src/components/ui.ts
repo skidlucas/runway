@@ -406,11 +406,11 @@ export const HeroMoney = <M>(h: H<M>, value: number, className?: string) =>
     ? h.span.class("inline-flex w-fit items-center gap-2 rounded-[10px] bg-red px-2.5 pb-1.5 pt-1").children(OverspentMark(h, 22), BigMoney(h, value, className))
     : BigMoney(h, value, className)
 
-/** The day an account goes below zero, for a `hero` block. */
-export const OverdraftPill = <M>(h: H<M>, day: string) =>
+/** The day an account goes below zero. */
+export const OverdraftPill = <M>(h: H<M>, day: string, end?: View.Input<M>) =>
   h.span
-    .class("inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-[6px] bg-red px-2 font-semibold")
-    .children(OverspentMark(h), `À découvert dès le ${formatDayShort(day)}`)
+    .class("inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-[6px] bg-red px-2 font-semibold text-cream")
+    .children(OverspentMark(h), `À découvert dès le ${formatDayShort(day)}`, end)
 
 /** The dots of what has not happened yet, in front of a line. */
 export const NotYet = <M>(h: H<M>) => h.span.attr("aria-hidden", "true").class("halftone h-4 w-4 shrink-0 rounded-[3px] text-accent-fg")
