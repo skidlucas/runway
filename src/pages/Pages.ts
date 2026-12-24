@@ -29,13 +29,14 @@ const SchedulesPage = Component.lazy("SchedulesPage", () => import("./schedules/
 type Route<Tag extends AppRoute["_tag"]> = Extract<AppRoute, { readonly _tag: Tag }>
 
 const lazyPages: Partial<Record<AppRoute["_tag"], { readonly preload: () => Promise<void> }>> = {
-  Accounts: AccountsPage,
-  Budget: BudgetPage,
-  Register: RegisterPage,
-  Dashboard: DashboardPage,
+  // In the order `preloadPages` loads them: the phone's tabs come first.
   Forecast: ForecastPage,
-  Insights: InsightsPage,
+  Register: RegisterPage,
   Schedules: SchedulesPage,
+  Budget: BudgetPage,
+  Accounts: AccountsPage,
+  Dashboard: DashboardPage,
+  Insights: InsightsPage,
   Wealth: WealthPage,
   Settings: GeneralSettings,
   SettingsCategories: CategoriesSettings,
@@ -124,8 +125,8 @@ const loadMainTabs = (accountId: string) =>
     Effect.gen(function* () {
       if (savesData()) return
       const router = yield* Router.Router
-      // After the page's own requests, and the booking of due schedules that would outdate this data.
-      yield* Effect.sleep("2 seconds")
+      // After the page's own requests.
+      yield* Effect.sleep("300 millis")
       for (const href of [AppRoute.Forecast.href(), AppRoute.Register.href({ params: { accountId } }), AppRoute.Schedules.href()]) {
         yield* Effect.callback<void>((resume) => void whenIdle(() => resume(Effect.void)))
         yield* router.intent(href)
