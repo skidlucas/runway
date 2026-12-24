@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test"
 import { formatMoney } from "../src/domain/money"
-import { amountIn, cents, open, pickInCommand, visible, waitForToast } from "./helpers"
+import { amountIn, cents, inDays, open, pickInCommand, visible, waitForToast } from "./helpers"
 
 const tabs = [
   { name: "Accueil", url: /\/forecast/ },
@@ -267,4 +267,42 @@ test("toasts wait for an open dialog to close instead of covering its buttons", 
   await expect(editor).toHaveCount(0)
   await waitForToast(page, "1 opération supprimée")
   await expect(page.getByRole("status").getByRole("button", { name: "Annuler" })).toBeVisible()
+})
+
+test("a schedule booked at opening shows on the tabs loaded before it", async ({ page }) => {
+  const payee = `Kiné ${Date.now()}`
+  await open(page, "/schedules")
+  await page.getByRole("button", { name: "Ajouter une échéance" }).click()
+  const dialog = page.getByRole("dialog", { name: "Nouvelle échéance" })
+  await dialog.getByLabel("Nom").fill(payee)
+  await dialog.getByLabel("Montant").fill("50")
+  await pickInCommand(page, dialog.getByRole("button", { name: "Bénéficiaire" }), payee, new RegExp(payee))
+  await dialog.getByLabel("Première date", { exact: true }).fill(inDays(0))
+  await dialog.getByRole("switch").first().click()
+  await dialog.getByRole("button", { name: "Enregistrer" }).click()
+  await waitForToast(page, "Échéance créée")
+
+  // The worst order: the tabs' data is read before the booking, and arrives after it.
+  let read = () => {}
+  let booked = () => {}
+  const tabsRead = new Promise<void>((resolve) => (read = resolve))
+  const scheduleBooked = new Promise<void>((resolve) => (booked = resolve))
+  await page.route(/\/rpc\/?$/, async (route) => {
+    const body = route.request().postData() ?? ""
+    if (body.includes('"SyncSchedules"')) {
+      await tabsRead
+      await route.fulfill({ response: await route.fetch() })
+      booked()
+    } else if (body.includes('"ListTransactions"')) {
+      const response = await route.fetch()
+      read()
+      await scheduleBooked
+      await route.fulfill({ response })
+    } else await route.continue()
+  })
+  await open(page, "/forecast")
+  await scheduleBooked
+  await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Compte" }).click()
+  // Only a booked operation opens from its row: one still planned shows the same name and amount.
+  await expect(page.getByRole("main").getByRole("button", { name: new RegExp(`^${payee}`) })).toBeVisible()
 })
