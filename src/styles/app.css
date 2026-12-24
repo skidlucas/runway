@@ -452,7 +452,7 @@ body:has([data-swiped]) .fab {
   }
 }
 /* The group lasts 250 ms by default, during which the page takes no tap: longer than the fades it holds. */
-html:active-view-transition-type(tab)::view-transition-group(root) {
+html:active-view-transition-type(tab)::view-transition-group(*) {
   animation-duration: 160ms;
 }
 html:active-view-transition-type(tab)::view-transition-old(root) {
