@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { Schema } from "effect"
 import initSqlJs from "sql.js"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { BundleStructure } from "#domain/inputs"
 import { parseActual, unzipActual } from "#lib/actual/parse"
 import type { ImportBundle } from "#lib/import-bundle"
 import { chunkFamilies, runBundleImport } from "#lib/import-client"
@@ -329,6 +331,41 @@ describe("Actual parsing of edge cases", () => {
     expect(parsed.schedules.find((s) => s.name === "mondayAfter")?.nextDate).toBe("2026-11-02")
     // Runway only moves to the Monday after: the Friday before is the approximation.
     expect(parsed.approximated.schedules).toBe(2)
+  })
+
+  it("skips and counts a malformed rule or schedule, and still imports the rest of the file", async () => {
+    const { db, parse } = await budgetFile()
+    const setCategory = JSON.stringify([{ op: "set", field: "category", value: "C1" }])
+    const rule = (id: string, conditions: string, actions = setCategory) =>
+      db.run("INSERT INTO rules (id, stage, conditions, actions, conditions_op, tombstone) VALUES (?,NULL,?,?,'and',0)", [id, conditions, actions])
+    const notes = { field: "notes", op: "contains", value: "abo" }
+    rule("good", JSON.stringify([notes]))
+    rule("notAList", "{}")
+    rule("emptyEntry", JSON.stringify([notes, null]))
+    rule("noField", JSON.stringify([{ op: "is", value: 1 }]))
+    rule("emptyRange", JSON.stringify([{ field: "amount", op: "isbetween", value: {} }]))
+    rule("badActions", JSON.stringify([notes]), "[null]")
+
+    const schedule = (id: string, amount: unknown, date: unknown) => {
+      const conditions = [
+        { field: "account", op: "is", value: "A" },
+        { field: "amount", op: "is", value: amount },
+        { field: "date", op: "is", value: date },
+      ]
+      rule(`R${id}`, JSON.stringify(conditions), "[]")
+      db.run("INSERT INTO schedules (id, rule, active, completed, posts_transaction, tombstone, name) VALUES (?,?,1,0,0,0,?)", [id, `R${id}`, id])
+    }
+    schedule("goodSchedule", -1000, { start: "2026-10-15", frequency: "monthly" })
+    schedule("emptyAmount", {}, "2026-10-15")
+    schedule("noStart", -1000, { frequency: "monthly" })
+
+    const parsed = parse()
+    expect(parsed.rules).toHaveLength(1)
+    expect(parsed.skipped.rules).toBe(5)
+    expect(parsed.schedules.map((s) => s.name)).toEqual(["goodSchedule"])
+    expect(parsed.skipped.schedules).toBe(2)
+    // Numbers that are not finite would become null on the way to the server, which would refuse the whole file.
+    expect(Schema.is(BundleStructure)(JSON.parse(JSON.stringify(parsed)))).toBe(true)
   })
 
   it("keeps a closed account with its history, and counts the operations left on a deleted one", async () => {
