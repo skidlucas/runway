@@ -18,7 +18,7 @@ type H<M> = Html.H<M>
 type Content<M, R = never> = View.Input<M, R>
 
 /** A query's value once it has one, kept while it refetches. */
-export const dataOf = <A>(result: AsyncResult.AsyncResult<A, any>): A | undefined => Option.getOrUndefined(AsyncResult.value(result))
+export const dataOf = <A>(result: AsyncResult.AsyncResult<A, unknown>): A | undefined => Option.getOrUndefined(AsyncResult.value(result))
 
 /** Every word of the search appears in the text, accents and case ignored. */
 export const matchesSearch = (haystack: string, search: string) => {
@@ -200,6 +200,7 @@ export const DormantPicker = <M>(
       ),
   )
 
+/* oxlint-disable typescript/no-explicit-any -- shared by pickers whose updaters have different types. */
 const pickerUpdate = <E>(toEvent: (value: unknown) => E) => ({
   ChangedOpen: ($: any, { open }: { open: boolean }) => $.evolve(open ? { open, query: "", active: 0 } : closed),
   TypedQuery: ($: any, { query }: { query: string }) => $.evolve({ query, active: 0 }),
@@ -208,6 +209,7 @@ const pickerUpdate = <E>(toEvent: (value: unknown) => E) => ({
   Picked: ($: any, { value }: { value: unknown }) => $.evolve(closed).emit(toEvent(value)).run(focusRef(PickerTrigger)),
   Escaped: ($: any) => $.evolve(closed).run(focusRef(PickerTrigger)),
 })
+/* oxlint-enable typescript/no-explicit-any */
 
 // --- Category ------------------------------------------------------------------------
 

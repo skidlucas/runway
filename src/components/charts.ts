@@ -63,8 +63,8 @@ const Lines = chartMount(
           placement: ["right", "left"],
           content: (points) => {
             // The area and the line of a series share their rows, so each series is focused twice.
-            const bySeries = new Map(points.map((p) => [(p.datum as Slot).series, p.datum as Slot]))
-            const slot = points[0] ? (points[0].datum as Slot).slot : 0
+            const bySeries = new Map(points.map((p) => [(p.datum).series, p.datum]))
+            const slot = points[0] ? (points[0].datum).slot : 0
             return {
               title: labels[slot] ?? "",
               rows: series.flatMap((s) => {

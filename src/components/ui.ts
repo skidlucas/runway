@@ -170,6 +170,7 @@ export const Field = <M, R = never>(
     )
 
 export const SearchInput = <M>(h: H<M>, options: { readonly shortcut?: string; readonly class?: string; readonly wrapperClass?: string } = {}) => ({
+  // oxlint-disable-next-line typescript/no-explicit-any -- the input's own type is kept by `I`.
   wrap: <I extends View.Content<M, any>>(input: I) =>
     h.div.class("relative", options.wrapperClass).children(
       Icon(h, Search, { size: 14, class: "pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" }),

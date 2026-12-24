@@ -52,7 +52,7 @@ const fullYear = (y: number) => {
 const parseDate = (raw: string, format: CsvMapping["dateFormat"]): string | null => {
   const m = DATE_RE.exec(raw.trim())
   if (!m) return null
-  let [, a, b, c] = m as unknown as [string, string, string, string]
+  const [, a, b, c] = m as unknown as [string, string, string, string]
   let y: number, mo: number, d: number
   if (a.length === 4) {
     y = Number(a)

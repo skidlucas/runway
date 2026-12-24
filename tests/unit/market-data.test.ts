@@ -97,7 +97,7 @@ describe("communes", () => {
     const market = makeLiveMarketData((async (input: RequestInfo | URL) => {
       urls.push(String(input))
       return new Response(JSON.stringify([{ code: "69387", nom: "Lyon 7e Arrondissement", codesPostaux: ["69007"] }]))
-    }) as typeof fetch)
+    }))
     expect(await run(market.searchCommunes("69007"))).toEqual([{ code: "69387", name: "Lyon 7e Arrondissement", postcode: "69007" }])
     await run(market.searchCommunes("Lyon"))
     expect(urls[0]).toContain("codePostal=69007")
@@ -129,7 +129,7 @@ describe("Unexpected responses", () => {
 
 describe("requests", () => {
   it("report a 429 as rate limited, with a message the user can act on", async () => {
-    const market = makeLiveMarketData((async () => new Response("slow down", { status: 429 })) as typeof fetch)
+    const market = makeLiveMarketData((async () => new Response("slow down", { status: 429 })))
     const error = await run(Effect.flip(market.cryptoMarkets(["bitcoin"])))
     expect(error).toMatchObject({ rateLimited: true, message: "CoinGecko limite les requêtes, réessaie dans une minute." })
   })

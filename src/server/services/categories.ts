@@ -296,7 +296,7 @@ export class Categories extends Context.Service<
           yield* db.use((orm) =>
             orm
               .insert(categories)
-              .values({ id, groupId: incomeGroup!.id, name: "Soldes initiaux", isIncome: true, sortOrder: 99 }),
+              .values({ id, groupId: incomeGroup.id, name: "Soldes initiaux", isIncome: true, sortOrder: 99 }),
           )
         }
         yield* settings.set("startingBalanceCategoryId", id)

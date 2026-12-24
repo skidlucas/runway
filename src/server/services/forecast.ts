@@ -120,7 +120,7 @@ export class ForecastService extends Context.Service<
               bookedAfter(d1, accountId, today, until),
             ])
             const balances = (accounts?.results ?? []) as ForecastAccount[]
-            const moved = ((sinceStart?.results?.[0] as { total: number } | undefined)?.total ?? 0) as number
+            const moved = ((sinceStart?.results?.[0] as { total: number } | undefined)?.total ?? 0)
             return {
               accounts: balances,
               opening: balances.reduce((sum, a) => sum + a.balance, 0) - moved,

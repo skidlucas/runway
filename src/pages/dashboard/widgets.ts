@@ -69,7 +69,7 @@ const CashFlowBars = chartMount(
           content: (points) => ({
             title: capitalize(formatMonthLong((points[0]?.datum as FlowBar | undefined)?.month ?? months[0]?.month ?? "")),
             rows: points
-              .map((p) => p.datum as FlowBar)
+              .map((p) => p.datum)
               .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "Revenus" ? -1 : 1))
               .map((b) => ({ label: b.kind, value: formatMoney(b.value), color: FLOW_COLOR[b.kind] })),
           }),

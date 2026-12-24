@@ -33,7 +33,7 @@ const modulesOf = (dir) => {
 /** The module that exports the Worker's `fetch`: the only one at the top of the server output. */
 const entryOf = (modules) => {
   const [entry, ...others] = Object.keys(modules).filter((name) => !name.includes("/"))
-  if (!entry || others.length > 0) throw new Error(`Expected one entry module, found ${[entry, ...others]}`)
+  if (!entry || others.length > 0) throw new Error(`Expected one entry module, found ${[entry, ...others].join(", ")}`)
   return entry
 }
 

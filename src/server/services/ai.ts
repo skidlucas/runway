@@ -27,7 +27,7 @@ const lazyLayer = <A>(load: () => Promise<Layer.Layer<A>>): Layer.Layer<A> => La
 
 /** Builds providers from Worker variables and secrets. Missing keys disable the matching feature. */
 export const aiProvidersFromEnv = (env: Record<string, unknown>): AiProviders => {
-  const str = (key: string) => (typeof env[key] === "string" && env[key] ? (env[key] as string) : undefined)
+  const str = (key: string) => (typeof env[key] === "string" && env[key] ? (env[key]) : undefined)
   const provider = str("AI_PROVIDER") === "anthropic" ? "anthropic" : "openai"
   const model = str("AI_MODEL") ?? DEFAULT_MODELS[provider]
   const openAiKey = str("OPENAI_API_KEY")
@@ -119,7 +119,7 @@ export class Ai extends Context.Service<
      * Structured generation, cached by (model, prompt, files): the same data never pays for a
      * second call. Callers put every input that matters into the prompt.
      */
-    generate<S extends Schema.Codec<any, Record<string, any>>>(args: {
+    generate<S extends Schema.Codec<unknown, Record<string, unknown>>>(args: {
       readonly schema: S
       readonly objectName: string
       readonly system: string
@@ -161,7 +161,7 @@ export class Ai extends Context.Service<
         message: "Aucune clé d'API IA configurée (OPENAI_API_KEY ou ANTHROPIC_API_KEY)",
       })
 
-      const generate = Effect.fn("Ai.generate")(function* <S extends Schema.Codec<any, Record<string, any>>>(args: {
+      const generate = Effect.fn("Ai.generate")(function* <S extends Schema.Codec<unknown, Record<string, unknown>>>(args: {
         readonly schema: S
         readonly objectName: string
         readonly system: string
@@ -193,7 +193,7 @@ export class Ai extends Context.Service<
         if (cached) {
           // A corrupt entry is a cache miss, not an error for the next 60 days.
           const decoded = Schema.decodeUnknownOption(Schema.fromJsonString(args.schema))(cached.value)
-          if (decoded._tag === "Some") return decoded.value as S["Type"]
+          if (decoded._tag === "Some") return decoded.value
         }
         const layer = yield* languageModel
         const response = yield* LanguageModel.generateObject({
@@ -210,7 +210,7 @@ export class Ai extends Context.Service<
           ),
           giveUpAfter("60 seconds", providers.provider),
         )
-        const value = response.value as S["Type"]
+        const value = response.value
         const encoded = yield* Schema.encodeUnknownEffect(args.schema)(value).pipe(Effect.orElseSucceed(() => value))
         const now = yield* Clock.currentTimeMillis
         yield* db.use((_, d1) =>
@@ -235,7 +235,7 @@ export class Ai extends Context.Service<
         const decide = (item: ClassifyArgs<L>["items"][number]) =>
           DecisionModel.decide(definition, { input: item.input }).pipe(
             Effect.map((r) => {
-              const answer = r.answers.label as Decision.ClassifyAnswer<L>
+              const answer = r.answers.label
               const confidence = answer.confidence ?? answer.probabilities[answer.label] ?? 0
               return [item.key, { label: answer.label, confidence, source: "jev" as const }] as const
             }),
@@ -264,7 +264,7 @@ export class Ai extends Context.Service<
           prompt: [
             {
               role: "system",
-              content: `${args.instructions}\nAnswer for every item with one of these labels:\n${Object.entries(args.criteria)
+              content: `${args.instructions}\nAnswer for every item with one of these labels:\n${Object.entries<string>(args.criteria)
                 .map(([label, description]) => `- ${label}: ${description}`)
                 .join("\n")}\nconfidence is your probability (0 to 1) that the label is right.`,
             },

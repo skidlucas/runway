@@ -65,7 +65,7 @@ beforeAll(async () => {
   skippedRules = built.skippedRules
 
   const files = unzipSync(built.zip)
-  const exported = new SQL.Database(files["db.sqlite"]!)
+  const exported = new SQL.Database(files["db.sqlite"])
   schedulePathFields = exported.exec(
     `SELECT json_extract(r.conditions, p.account || '.field'), json_extract(r.conditions, p.amount || '.field'),
             json_extract(r.conditions, p.date || '.field'), json_extract(r.conditions, p.payee || '.field')
@@ -103,7 +103,7 @@ describe("Actual export, read back by the official Actual API", () => {
   })
 
   it("gives the same to budget and the same budgeted, spent and balance for every category, every month", async () => {
-    const months = (await actual.getBudgetMonths()) as string[]
+    const months = (await actual.getBudgetMonths())
     const first = [...transactions.map((t) => t.date.slice(0, 7)), ...meta.budgets.map((b) => b.month)].sort()[0]!
     expect(months[0]! <= first).toBe(true)
     expect(months.length).toBeGreaterThan(6)

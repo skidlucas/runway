@@ -88,7 +88,7 @@ const pick = (d: Dto): Dto => ({
 })
 
 const patch = (changes: Map<string, number>) => {
-  patched = pick(withBudgetChanges(asFullDto(serverMonth(cells)), changes) as unknown as Dto)
+  patched = pick(withBudgetChanges(asFullDto(serverMonth(cells)), changes))
 }
 
 const cellAvailable = (id: Cat) =>

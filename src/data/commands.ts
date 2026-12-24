@@ -487,7 +487,7 @@ export class RemoteSearch extends Command.Service<RemoteSearch>()("data/RemoteSe
     Effect.gen(function* () {
       const api = yield* Api
       const cache = new Map<string, { readonly at: number; readonly hits: ReadonlyArray<RemoteHit> }>()
-      const search = (kind: RemoteKind, query: string): Effect.Effect<ReadonlyArray<RemoteHit>, unknown> => {
+      const search = (kind: RemoteKind, query: string) => {
         switch (kind) {
           case "commune":
             return api.SearchCommunes({ query }).pipe(Effect.map((hits) => hits.map((c) => ({ id: c.code, title: c.name, hint: c.postcode ?? c.code, label: c.name }))))

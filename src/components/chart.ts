@@ -6,7 +6,7 @@ import { Effect, Queue, Stream } from "effect"
 import { type Command, Mount } from "effect/ui"
 import type { Html } from "effect/ui/html"
 
-// biome-ignore lint/suspicious/noExplicitAny: a definition's datum type is its own, the host takes any.
+// oxlint-disable-next-line typescript/no-explicit-any -- a definition's datum type is its own, the host takes any.
 type HostOptions = ChartRendererHostOptions<any, any, any>
 
 /** What a chart mount builds from its args: everything the TanStack host takes but its renderer and ids. */

@@ -43,6 +43,6 @@ export const makeCoreLayer = (
 export const makeAppLayer = (env: Cloudflare.Env) =>
   makeCoreLayer(
     env.DB,
-    aiProvidersFromEnv(env as unknown as Record<string, unknown>),
+    aiProvidersFromEnv(env),
     MarketData.layerWith({ coinGeckoKey: env.COINGECKO_API_KEY || undefined }),
   )

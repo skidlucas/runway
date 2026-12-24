@@ -276,9 +276,9 @@ export class Insights extends Context.Service<
               series: (series?.results ?? []) as Array<{ month: string; categoryId: string; total: number; toDate: number; count: number }>,
               payeesByCategory: (payeesByCategory?.results ?? []) as Array<{ categoryId: string; name: string; amount: number }>,
               topPayees: (topPayees?.results ?? []) as PayeeTotal[],
-              monthTotal: ((monthTotal?.results?.[0] as { total: number } | undefined)?.total ?? 0) as number,
+              monthTotal: ((monthTotal?.results?.[0] as { total: number } | undefined)?.total ?? 0),
               budgets: (budgets?.results ?? []) as Array<{ month: Month; categoryId: string; amount: number }>,
-              income: ((income?.results?.[0] as { total: number } | undefined)?.total ?? 0) as number,
+              income: ((income?.results?.[0] as { total: number } | undefined)?.total ?? 0),
             }
           }),
           categoriesService.tree,

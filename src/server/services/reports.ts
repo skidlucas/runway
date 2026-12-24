@@ -79,7 +79,7 @@ export class Reports extends Context.Service<
             ).bind(firstDay(w.from), w.today),
           ])
           return {
-            opening: ((opening?.results?.[0] as { total: number } | undefined)?.total ?? 0) as number,
+            opening: ((opening?.results?.[0] as { total: number } | undefined)?.total ?? 0),
             monthly: (monthly?.results ?? []) as Array<{ month: Month; total: number }>,
           }
         })

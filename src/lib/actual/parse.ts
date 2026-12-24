@@ -28,7 +28,7 @@ type Row = Record<string, unknown>
 const all = (db: Database, sql: string): Row[] => {
   const stmt = db.prepare(sql)
   const rows: Row[] = []
-  while (stmt.step()) rows.push(stmt.getAsObject() as Row)
+  while (stmt.step()) rows.push(stmt.getAsObject())
   stmt.free()
   return rows
 }
@@ -295,7 +295,7 @@ const translateCondition = (
   if ((field === "imported_payee" || field === "notes" || field === "payee") && typeof c.value === "string") {
     const op = c.op === "contains" || c.op === "matches" || c.op === "is" ? c.op : null
     if (!op || (op === "matches" && patternProblem(c.value))) return null
-    return { conditions: [{ field: field as RuleCondition["field"], op, value: c.value }], anyOf: false }
+    return { conditions: [{ field: field, op, value: c.value }], anyOf: false }
   }
   if (field === "amount") return translateAmount(c)
   if (field === "account" && c.op === "is" && typeof c.value === "string") {

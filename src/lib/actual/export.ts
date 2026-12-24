@@ -1,6 +1,5 @@
 import { strToU8, zipSync } from "fflate"
 import type { SqlJsStatic } from "sql.js"
-import type { RuleCondition } from "#domain/rules"
 import type { ExportMeta, ExportTransaction } from "#server/services/import-export"
 
 // Writes Runway data into a copy of an empty Actual database (public/actual-template.sqlite,
@@ -127,7 +126,7 @@ export const buildActualExport = (
     for (const rule of meta.rules) {
       const conditions: Array<{ op: string; field: string; value: unknown; type?: string }> = []
       let ok = true
-      for (const c of rule.conditions as RuleCondition[]) {
+      for (const c of rule.conditions) {
         if (c.field === "payee" && c.op === "is" && typeof c.value === "string") {
           const id = payeeByName.get(c.value.toLowerCase())
           if (!id) {

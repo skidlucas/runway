@@ -1,6 +1,86 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  "extends": [
+    "./node_modules/@effect/tsgo/oxlint-presets/recommended.json"
+  ],
+  "plugins": [
+    "typescript",
+    "import",
+    "effecttsgo"
+  ],
+  "options": {
+    "typeAware": true
+  },
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
   "rules": {
-    "no-unused-vars": ["warn", { "ignoreRestSiblings": true, "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }]
-  }
+    "no-unused-vars": [
+      "error",
+      {
+        "ignoreRestSiblings": true,
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_"
+      }
+    ],
+    "prefer-const": [
+      "error",
+      {
+        "destructuring": "all"
+      }
+    ],
+    "no-shadow": "off",
+    "no-underscore-dangle": "off",
+    "no-new": "off",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-extraneous-class": "off",
+    "typescript/consistent-return": "off",
+    "import/no-unassigned-import": "off",
+    "effecttsgo/async-function": "off",
+    "effecttsgo/global-date": "off",
+    "effecttsgo/global-date-in-effect": "off",
+    "effecttsgo/global-console": "off",
+    "effecttsgo/global-fetch": "off",
+    "effecttsgo/global-timers": "off",
+    "effecttsgo/node-builtin-import": "off",
+    "effecttsgo/new-promise": "off",
+    "effecttsgo/process-env": "off",
+    "effecttsgo/schema-sync": "off",
+    "effecttsgo/strict-effect-provide": "off",
+    "effecttsgo/prefer-typed-schema-decoder": "off",
+    "effecttsgo/unstable-api-usage": "off",
+    "effecttsgo/experimental-api-usage": "off"
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/lib/actual/parse.ts"
+      ],
+      "rules": {
+        "typescript/no-base-to-string": "off"
+      }
+    },
+    {
+      "files": [
+        "src/data/Api.ts"
+      ],
+      "rules": {
+        "effecttsgo/any-unknown-in-error-context": "off"
+      }
+    },
+    {
+      "files": [
+        "tests/**/*.ts",
+        "e2e/**/*.ts"
+      ],
+      "rules": {
+        "typescript/no-explicit-any": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/no-base-to-string": "off",
+        "typescript/require-array-sort-compare": "off",
+        "effecttsgo/any-unknown-in-error-context": "off"
+      }
+    }
+  ]
 }

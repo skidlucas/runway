@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { Cause, Clock, Effect, Exit, Layer, ManagedRuntime, Option, Result, Schema } from "effect"
 import { Miniflare } from "miniflare"
-import type { BundleExtras, BundleStructure, IdMaps } from "#lib/import-bundle"
+import type { BundleExtras, IdMaps } from "#lib/import-bundle"
 import type { ImportApi } from "#lib/import-client"
 import { makeCoreLayer } from "#server/app-layer"
 import { ExternalError } from "#server/errors"
@@ -127,7 +127,7 @@ export const createHarness = async (
       },
     ],
   })
-  const d1 = (await mf.getD1Database("DB")) as unknown as D1Database
+  const d1 = await mf.getD1Database("DB")
   await migrate(d1)
   // Workers cap the queries of one invocation (50 on the free plan), each statement of a batch
   // included: every statement the application prepares is counted.
@@ -214,7 +214,7 @@ const overTheWire = (input: unknown): unknown => JSON.parse(JSON.stringify(input
 export const importApi = (h: Harness): ImportApi & { importExtras: (input: { extras: BundleExtras; maps: IdMaps }) => Promise<{ assets: number; views: number }> } => ({
   importStructure: (input) => {
     const data = Schema.decodeUnknownSync(ImportStructureInput)(overTheWire(input))
-    return h.run(ImportExport.use((s) => s.importStructure(data.structure as unknown as BundleStructure, data.include)))
+    return h.run(ImportExport.use((s) => s.importStructure(data.structure, data.include)))
   },
   importTransactions: (input) => {
     const data = Schema.decodeUnknownSync(ImportTransactionsInput)(overTheWire(input))
@@ -222,6 +222,6 @@ export const importApi = (h: Harness): ImportApi & { importExtras: (input: { ext
   },
   importExtras: (input) => {
     const data = Schema.decodeUnknownSync(ImportExtrasInput)(overTheWire(input))
-    return h.run(ImportExport.use((s) => s.importExtras(data.extras as unknown as BundleExtras, data.maps)))
+    return h.run(ImportExport.use((s) => s.importExtras(data.extras, data.maps)))
   },
 })
