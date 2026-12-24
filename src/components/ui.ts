@@ -1,6 +1,7 @@
 import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { RadioGroup, Tabs as KitTabs } from "effect/ui/kit"
+import { formatDayShort } from "#domain/dates"
 import { formatMoney } from "#domain/money"
 import { KeepFocusOnPage, SelectedTabInView } from "./dom.ts"
 import { Check, Search, Upload, X } from "./icons.ts"
@@ -404,6 +405,12 @@ export const HeroMoney = <M>(h: H<M>, value: number, className?: string) =>
   value < 0
     ? h.span.class("inline-flex w-fit items-center gap-2 rounded-[10px] bg-red px-2.5 pb-1.5 pt-1").children(OverspentMark(h, 22), BigMoney(h, value, className))
     : BigMoney(h, value, className)
+
+/** The day an account goes below zero, for a `hero` block. */
+export const OverdraftPill = <M>(h: H<M>, day: string) =>
+  h.span
+    .class("inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-[6px] bg-red px-2 font-semibold")
+    .children(OverspentMark(h), `À découvert dès le ${formatDayShort(day)}`)
 
 /** The dots of what has not happened yet, in front of a line. */
 export const NotYet = <M>(h: H<M>) => h.span.attr("aria-hidden", "true").class("halftone h-4 w-4 shrink-0 rounded-[3px] text-accent-fg")

@@ -1,19 +1,14 @@
 import { Html } from "effect/ui/html"
 import { ChevronDown, ChevronRight } from "#components/icons"
 import { type Overlay, Popover } from "#components/overlays"
-import { HeroMoney, Icon, Kpi, Money, NotYet, OverspentMark, touchHitArea } from "#components/ui"
+import { HeroMoney, Icon, Kpi, Money, NotYet, OverdraftPill, touchHitArea } from "#components/ui"
+import { forecastHref } from "#data/forecast"
 import type { AccountItem, Forecast } from "#data/types"
-import { addDays, formatDayShort, monthOf } from "#domain/dates"
+import { addDays, formatDayShort } from "#domain/dates"
 import { formatMoney } from "#domain/money"
 import { count } from "#domain/text"
 import { AppRoute } from "#routes"
 import { DAYS_AHEAD } from "./filter.ts"
-
-/** The account's forecast, on the month of its coming overdraft if it has one: that is where its cause is listed. */
-const forecastHref = (accountId: string, f: Forecast) => {
-  const month = f.overdraft ? monthOf(f.overdraft) : f.month
-  return AppRoute.Forecast.href({ search: { account: accountId, ...(month === f.month ? {} : { month }) } })
-}
 
 /** The balances of an account above its operations; `forecast` is undefined while it loads. */
 export const accountSummary = <M>(h: Html.H<M>, account: AccountItem, forecast: Forecast | undefined) => {
@@ -71,11 +66,7 @@ export const mobileAccountSummary = <M>(h: Html.H<M>, account: AccountItem, fore
             .class("flex flex-col items-end whitespace-nowrap", touchHitArea)
             .children(
               h.span.class(!overdraft && "underline decoration-line underline-offset-4").children("Fin de mois ", Money(h, f.projectedEndBalance)),
-              overdraft
-                ? h.span
-                    .class("inline-flex items-center gap-1.5 rounded-[6px] bg-red px-2 font-semibold")
-                    .children(OverspentMark(h), `À découvert dès le ${formatDayShort(overdraft)}`)
-                : null,
+              overdraft ? OverdraftPill(h, overdraft) : null,
             )
         : null,
     ),
