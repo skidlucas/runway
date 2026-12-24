@@ -44,11 +44,10 @@ type Call = <A, E>(effect: Effect.Effect<A, E>) => Promise<A>
  * the Command then fails with no message of its own.
  */
 const withCalls = <A>(toasts: Toasts["Service"], run: (call: Call, signal: AbortSignal) => Promise<A>) =>
-  Effect.tryPromise({
-    try: (signal) => run((effect) => Effect.runPromise(Effect.mapError(effect, (error) => new Reported(error)), { signal }), signal),
-    catch: (error) => error,
-  }).pipe(
-    Effect.tapError((error) => (error instanceof Reported ? Effect.void : toasts.failed(error))),
+  Effect.tryPromise((signal) =>
+    run((effect) => Effect.runPromise(Effect.mapError(effect, (error) => new Reported(error)), { signal }), signal),
+  ).pipe(
+    Effect.tapError(({ cause }) => (cause instanceof Reported ? Effect.void : toasts.failed(cause))),
     Effect.mapError(() => "failed"),
   )
 
