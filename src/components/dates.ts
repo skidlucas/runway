@@ -90,7 +90,7 @@ export const Calendar = Html.component({
     const start = firstDay(month)
     const days = Array.from({ length: daysInMonth(month) }, (_, i) => addDays(start, i))
     const moveTo = (day: Day) => CalendarMessage.MovedTo({ day })
-    return h.div.class("w-[260px] p-2.5").children(
+    return h.div.class("w-[260px] p-2.5 max-md:w-[min(328px,calc(100vw-24px))]").children(
       h.div.class("flex items-center justify-between pb-2").children(
         IconButton(h, { label: "Mois précédent", icon: ChevronLeft, size: "sm", iconSize: 14 }).on(
           "click",
@@ -103,7 +103,7 @@ export const Calendar = Html.component({
         ),
       ),
       h.div
-        .class("grid grid-cols-7 gap-0.5 text-center")
+        .class("grid grid-cols-7 gap-0.5 text-center max-md:gap-0")
         .on(
           "keydown",
           ({ key }) => {
@@ -134,7 +134,7 @@ export const Calendar = Html.component({
               })
               .disabled(!inRange(day, min, max))
               .class(
-                "num h-8 rounded-[6px] text-[12px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-line disabled:opacity-30",
+                "num h-8 rounded-[6px] text-[12px] max-md:h-[clamp(30px,calc((var(--available-height)-118px)/6),44px)] max-md:text-[14px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-line disabled:opacity-30",
                 selected ? "bg-accent-solid font-medium text-cream" : "text-fg-2 hover:bg-hover",
                 !selected && day === today && "font-semibold underline decoration-amber decoration-2 underline-offset-4",
               )
@@ -248,7 +248,7 @@ export const DateInput = Html.component({
             trigger: h.button
               .attrs({ type: "button", "aria-label": "Calendrier" })
               .class(
-                "absolute right-1 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] text-faint hover:bg-hover hover:text-fg max-md:after:absolute max-md:after:-inset-2",
+                "absolute right-1 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] text-faint hover:bg-hover hover:text-fg max-md:after:absolute max-md:after:-inset-2.5",
               )
               .children(Icon(h, CalendarDays, { size: 14 })),
             children: model.open
