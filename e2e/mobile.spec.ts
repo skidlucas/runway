@@ -27,8 +27,8 @@ test("the tab bar reaches every section without horizontal scroll", async ({ pag
 test("the main tabs open without waiting for the server", async ({ page }) => {
   const asked: string[] = []
   page.on("request", (request) => asked.push(...Array.from((request.postData() ?? "").matchAll(/"tag":"(\w+)"/g), (match) => match[1]!)))
-  await open(page, "/budget")
-  await expect.poll(() => asked, { timeout: 10_000 }).toEqual(expect.arrayContaining(["ListTransactions", "GetSchedules"]))
+  await open(page, "/wealth")
+  await expect.poll(() => asked, { timeout: 10_000 }).toEqual(expect.arrayContaining(["ListTransactions", "GetSchedules", "GetBudgetMonth"]))
   await page.waitForLoadState("networkidle")
   asked.length = 0
   const nav = page.getByRole("navigation", { name: "Navigation" })
@@ -38,6 +38,8 @@ test("the main tabs open without waiting for the server", async ({ page }) => {
   await expect(page.getByLabel("Rechercher une opération")).toBeVisible()
   await nav.getByRole("link", { name: "Échéances" }).click()
   await expect(page.getByText("Dépenses récurrentes par mois")).toBeVisible()
+  await nav.getByRole("link", { name: "Budget" }).click()
+  await expect(page.getByRole("main").getByRole("button", { name: /^Courses/ })).toBeVisible()
   expect(asked).toEqual([])
 })
 

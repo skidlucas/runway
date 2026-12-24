@@ -127,7 +127,8 @@ const loadMainTabs = (accountId: string) =>
       const router = yield* Router.Router
       // After the page's own requests.
       yield* Effect.sleep("300 millis")
-      for (const href of [AppRoute.Forecast.href(), AppRoute.Register.href({ params: { accountId } }), AppRoute.Schedules.href()]) {
+      const tabs = [AppRoute.Forecast.href(), AppRoute.Register.href({ params: { accountId } }), AppRoute.Schedules.href(), AppRoute.Budget.href()]
+      for (const href of tabs) {
         yield* Effect.callback<void>((resume) => void whenIdle(() => resume(Effect.void)))
         yield* router.intent(href)
       }
