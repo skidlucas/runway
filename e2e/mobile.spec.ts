@@ -122,6 +122,13 @@ test("the + button adds what the page shows: to the open account, or a schedule"
   await expect(sheet.getByRole("button", { name: "Ajouter", exact: true })).toBeHidden()
   await sheet.getByRole("button", { name: "Annuler" }).click()
 
+  await open(page, "/forecast")
+  await page.getByRole("tab", { name, exact: true }).click()
+  await expect(page).toHaveURL(/account=/)
+  await page.getByRole("button", { name: "Nouvelle opération" }).click()
+  await expect(sheet.getByRole("combobox")).toContainText(name)
+  await sheet.getByRole("button", { name: "Annuler" }).click()
+
   await open(page, "/schedules")
   await page.getByRole("button", { name: "Ajouter une échéance" }).click()
   await expect(page.getByRole("dialog", { name: "Nouvelle échéance" })).toBeVisible()

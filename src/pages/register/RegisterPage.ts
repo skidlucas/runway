@@ -466,7 +466,7 @@ export const RegisterPage = Html.component({
           : mobile
             ? h.div.class("contents").children(
                 account && !filtered && !m.text.trim() ? furtherSchedules(h, account, forecast) : null,
-                mobileList(h, { lines, swipe: m.swipe, ctx }),
+                mobileList(h, { lines, swipe: m.swipe, ctx, showAccount: all }),
               )
             : transactionTable(h, {
                 lines,

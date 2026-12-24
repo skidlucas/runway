@@ -25,14 +25,14 @@ export const swipeActions = (tx: TxRow) => [
 
 export const swipeWidth = (tx: TxRow) => swipeActions(tx).length * ACTION_WIDTH
 
-const scheduledLine = (h: H, row: ScheduledRow, ctx: RowContext) =>
+const scheduledLine = (h: H, row: ScheduledRow, ctx: RowContext, showAccount: boolean) =>
   h.div.attr("data-testid", "scheduled-row").class("flex items-center gap-3 border-b border-line-subtle px-5 py-3 text-muted").children(
     NotYet(h),
     h.div.class("flex min-w-0 flex-1 flex-col gap-0.5").children(
       h.span.class("truncate font-medium").attr("title", row.name).children(row.name),
       h.span
         .class("truncate text-[12px] text-faint")
-        .children(h.span.class(row.overdue && "text-warning").children(scheduledDate(row)), ` · Échéance · ${scheduledCategory(row, ctx)}`),
+        .children(h.span.class(row.overdue && "text-warning").children(scheduledDate(row)), showAccount ? [h.span.class("sr-only").children(" · Échéance"), ` · ${ctx.accountName(row.accountId)}`] : " · Échéance", ` · ${scheduledCategory(row, ctx)}`),
     ),
     Money(h, row.amount, { sign: "always", class: "text-[14px]" }),
     row.next
@@ -47,8 +47,8 @@ const scheduledLine = (h: H, row: ScheduledRow, ctx: RowContext) =>
   )
 
 /** The phone register: rows that open the editor when tapped and reveal actions when swiped. */
-export const mobileList = (h: H, options: { readonly lines: ReadonlyArray<Line>; readonly swipe: Swipe; readonly ctx: RowContext }) => {
-  const { lines, swipe, ctx } = options
+export const mobileList = (h: H, options: { readonly lines: ReadonlyArray<Line>; readonly swipe: Swipe; readonly ctx: RowContext; readonly showAccount: boolean }) => {
+  const { lines, swipe, ctx, showAccount } = options
   const byKey = new Map(lines.map((line) => [lineKey(line), line]))
 
   const transactionLine = (tx: TxRow) => {
@@ -87,7 +87,7 @@ export const mobileList = (h: H, options: { readonly lines: ReadonlyArray<Line>;
             h.span.class("truncate font-medium", future && "text-muted").children(tx.payeeName ?? tx.notes ?? tx.categoryName ?? "—"),
             h.span
               .class("truncate text-[12px] text-faint", needsCategory(tx) && "text-warning")
-              .children(`${formatDayShort(tx.date)}${future ? " · À venir" : ""} · ${categoryLabel(tx)}`),
+              .children(`${formatDayShort(tx.date)}${future ? " · À venir" : ""} · ${showAccount ? `${tx.accountName} · ` : ""}${categoryLabel(tx)}`),
           ),
           suggestionChip(h, tx, ctx, true),
           Money(h, tx.amount, { sign: "always", colored: !future, class: cx("text-[14px]", future && "text-muted") }),
@@ -118,7 +118,7 @@ export const mobileList = (h: H, options: { readonly lines: ReadonlyArray<Line>;
               const element = trigger(h.div.key(key).attr("tabindex", "-1"), key)
               return list
                 .item({ element, index })
-                .children(line.kind === "scheduled" ? scheduledLine(h, line.row, ctx) : transactionLine(line.tx))
+                .children(line.kind === "scheduled" ? scheduledLine(h, line.row, ctx, showAccount) : transactionLine(line.tx))
             }),
           ),
       }),

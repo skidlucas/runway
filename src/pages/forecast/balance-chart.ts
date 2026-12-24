@@ -205,23 +205,28 @@ export const BalanceChart = Html.component({
 const line = (h: H, d: string, attrs: Record<string, string>) =>
   d ? h.path.attrs({ d, stroke: "var(--cream)", "vector-effect": "non-scaling-stroke", ...attrs } as never) : null
 
-/** What a day holds, next to it: on its left in the second half of the month, so it stays in the chart. */
+/** What a day holds, next to it: on its left in the second half of the month, and over it when the chart is too narrow. */
 const pointer = (h: H, d: Day, slot: number, slots: number, items: Forecast["upcoming"]) => {
   const left = ((slot + 0.5) / slots) * 100
+  const firstHalf = slot < slots / 2
   return [
     h.span.key("pointer").class("absolute inset-y-0 w-0 border-l border-dashed border-cream").style({ left: pct(left) }),
     h.div
       .key("day")
-      .class("pointer-events-none absolute top-0 z-10 flex w-max max-w-[210px] flex-col rounded-[8px] bg-cream px-3 py-2 text-[12px] leading-snug text-ink")
-      .style(slot < slots / 2 ? { left: `calc(${pct(left)} + 10px)` } : { right: `calc(${pct(100 - left)} + 10px)` })
+      .class("pointer-events-none absolute inset-x-0 top-0 z-10 flex", !firstHalf && "flex-row-reverse")
       .children(
-        h.span.children(`${formatDayShort(d.date)} · ${d.kind === "future" ? "prévu" : "réel"}`),
-        h.span.class("display text-[17px]").children(formatMoney(d.balance)),
-        items.map((u, i) =>
-          h.span
-            .key(String(i))
-            .class(cx("flex justify-between gap-3", i === 0 && "mt-1"))
-            .children(h.span.class("truncate").children(u.name), h.span.class("num").children(formatMoney(u.amount, { sign: "always" }))),
+        h.span.class("min-w-0 shrink").style({ width: `calc(${pct(firstHalf ? left : 100 - left)} + 10px)` }),
+        h.div.class("flex w-max max-w-[min(210px,100%)] shrink-0 flex-col rounded-[8px] bg-cream px-3 py-2 text-[12px] leading-snug text-ink").children(
+          h.span.children(`${formatDayShort(d.date)} · ${d.kind === "future" ? "prévu" : "réel"}`),
+          h.span.class("display text-[17px]").children(formatMoney(d.balance)),
+          // Not in the balance above yet.
+          d.kind === "today" && items.length > 0 ? h.span.class("mt-1").children("Encore prévu") : null,
+          items.map((u, i) =>
+            h.span
+              .key(String(i))
+              .class(cx("flex justify-between gap-3", i === 0 && d.kind !== "today" && "mt-1"))
+              .children(h.span.class("truncate").children(u.name), h.span.class("num").children(formatMoney(u.amount, { sign: "always" }))),
+          ),
         ),
       ),
   ]

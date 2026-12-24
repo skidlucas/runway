@@ -3,11 +3,17 @@ import { ChevronDown, ChevronRight } from "#components/icons"
 import { type Overlay, Popover } from "#components/overlays"
 import { HeroMoney, Icon, Kpi, Money, NotYet, OverspentMark, touchHitArea } from "#components/ui"
 import type { AccountItem, Forecast } from "#data/types"
-import { addDays, formatDayShort } from "#domain/dates"
+import { addDays, formatDayShort, monthOf } from "#domain/dates"
 import { formatMoney } from "#domain/money"
 import { count } from "#domain/text"
 import { AppRoute } from "#routes"
 import { DAYS_AHEAD } from "./filter.ts"
+
+/** The account's forecast, on the month of its coming overdraft if it has one: that is where its cause is listed. */
+const forecastHref = (accountId: string, f: Forecast) => {
+  const month = f.overdraft ? monthOf(f.overdraft) : f.month
+  return AppRoute.Forecast.href({ search: { account: accountId, ...(month === f.month ? {} : { month }) } })
+}
 
 /** The balances of an account above its operations; `forecast` is undefined while it loads. */
 export const accountSummary = <M>(h: Html.H<M>, account: AccountItem, forecast: Forecast | undefined) => {
@@ -40,7 +46,7 @@ export const accountSummary = <M>(h: Html.H<M>, account: AccountItem, forecast: 
         hint: account.offBudget
           ? "Échéances comprises"
           : h.a
-              .attr("href", AppRoute.Forecast.href({ search: { account: account.id } }))
+              .attr("href", f ? forecastHref(account.id, f) : AppRoute.Forecast.href({ search: { account: account.id } }))
               .class(overdraft ? "text-negative" : "hover:text-fg")
               .children(`${overdraft ? `À découvert dès le ${formatDayShort(overdraft)}` : "Échéances comprises"} · détail`),
       }),
@@ -61,7 +67,7 @@ export const mobileAccountSummary = <M>(h: Html.H<M>, account: AccountItem, fore
       h.span.class("whitespace-nowrap").children("Pointé ", Money(h, account.clearedBalance)),
       f
         ? h.a
-            .attr("href", AppRoute.Forecast.href({ search: { account: account.id } }))
+            .attr("href", forecastHref(account.id, f))
             .class("flex flex-col items-end whitespace-nowrap", touchHitArea)
             .children(
               h.span.class(!overdraft && "underline decoration-line underline-offset-4").children("Fin de mois ", Money(h, f.projectedEndBalance)),
@@ -112,9 +118,9 @@ export const accountSwitcher = <M>(
       .attrs({ href, ...(active ? { "aria-current": "page" } : {}) })
       .class("flex min-h-[44px] items-center gap-2 rounded-[7px] px-3 active:bg-hover", active && "font-semibold")
       .children(
-        h.span.class("truncate").children(label),
-        active ? h.span.attr("aria-hidden", "true").class("dash h-[6px] w-[15px]") : null,
-        balance === undefined ? null : Money(h, balance, { class: "ml-auto pl-3 text-[13px]" }),
+        h.span.class("line-clamp-2 break-words").children(label),
+        active ? h.span.attr("aria-hidden", "true").class("dash h-[6px] w-[15px] shrink-0") : null,
+        balance === undefined ? null : Money(h, balance, { class: "ml-auto shrink-0 pl-3 text-[13px]" }),
       )
   const section = (title: string, list: ReadonlyArray<AccountItem>) =>
     list.length === 0

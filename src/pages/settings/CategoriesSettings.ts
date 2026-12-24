@@ -215,7 +215,7 @@ const menuFor = (tree: ReadonlyArray<CategoryGroup>, rowId: string): Array<MenuE
 const inlineName = (h: H, options: { key: string; value: string; onSave: (name: string) => Message; class?: string | undefined }) =>
   InlineEdit(h, {
     key: options.key,
-    props: { value: options.value, label: "Nom", class: cx("truncate text-left hover:underline max-md:h-[44px]", options.class) },
+    props: { value: options.value, label: "Nom", class: cx("truncate text-left hover:underline max-md:h-[44px] max-md:min-w-[44px]", options.class) },
     onEmit: ({ text }) => options.onSave(text),
     slots: { content: options.value },
   })

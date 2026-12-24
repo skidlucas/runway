@@ -284,7 +284,7 @@ export const Tabs = <M, T extends string, R = never>(
               .key(item.value)
               .class(
                 "group -mb-px flex shrink-0 items-center border-b-[3px] transition-colors duration-[120ms]",
-                active ? "border-amber text-fg" : "border-transparent text-muted hover:text-fg",
+                active ? "tab-on border-amber text-fg" : "border-transparent text-muted hover:text-fg",
               )
               .children(
                 tabs

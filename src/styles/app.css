@@ -192,6 +192,10 @@ body {
   body {
     font-size: 15px;
   }
+  /* What the keyboard reaches stops above the tab bar. */
+  html {
+    scroll-padding-bottom: 80px;
+  }
 }
 
 /* iOS zooms into a focused field whose text is under 16px. A field that sets its own size keeps it. */
@@ -221,6 +225,10 @@ body {
   --ts-chart-tooltip-font: 12px / 1.45 var(--font-sans);
   --ts-chart-tooltip-active-row-background: transparent;
   --ts-chart-tooltip-active-row-font-weight: inherit;
+}
+/* The library draws its axis labels at 68% opacity, too pale for their size. */
+.ts-chart__axes text {
+  fill-opacity: 1;
 }
 /* The chart takes the focus when it is touched, which browsers outline as a plain `:focus`. */
 .ts-chart:focus:not(:focus-visible) {
@@ -265,7 +273,10 @@ body {
 [data-theme="light"] .dash {
   box-shadow: 0 0 0 1.25px var(--ink);
 }
-[data-theme="light"] .hero .dash {
+[data-theme="light"] .tab-on {
+  box-shadow: 0 1.25px 0 var(--ink);
+}
+[data-theme="light"] .hero :is(.dash, .tab-on) {
   box-shadow: none;
 }
 

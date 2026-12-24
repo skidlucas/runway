@@ -54,13 +54,11 @@ export type Forecast = {
   upcoming: Array<UpcomingItem & { tag: UpcomingTag }>
 }
 
-const firstOverdraft = (balance: number, items: ReadonlyArray<UpcomingItem>, earliest: Day): Day | null => {
+/** What is still to pay today counts before tomorrow's income, even if the series only shows it from tomorrow. */
+const firstOverdraft = (balance: number, items: ReadonlyArray<UpcomingItem>): Day | null => {
   if (balance < 0) return null
   const byDay = new Map<Day, number>()
-  for (const u of items) {
-    const day = u.date < earliest ? earliest : u.date
-    byDay.set(day, (byDay.get(day) ?? 0) + u.amount)
-  }
+  for (const u of items) byDay.set(u.date, (byDay.get(u.date) ?? 0) + u.amount)
   let running = balance
   for (const [day, amount] of [...byDay].sort(([a], [b]) => compareIso(a, b))) {
     running += amount
@@ -123,8 +121,6 @@ export const computeForecast = (input: ForecastInput): Forecast => {
   const overdraft = firstOverdraft(
     balanceToday,
     input.upcoming.filter((u) => u.date >= from && u.date <= (isFuture ? end : addDays(today, OVERDRAFT_DAYS))),
-    // What is due today weighs from tomorrow, as in the series above.
-    isFuture ? start : addDays(today, 1),
   )
 
   return {

@@ -287,7 +287,8 @@ export const TransactionEntry = Html.component({
               .children(pending ? null : "OK"),
           ),
           // The keypad always stays on screen: what does not fit above it scrolls.
-          h.div.class("flex min-h-0 flex-1 flex-col overflow-y-auto pb-3").children(
+          // Its padding leaves room above for the touch area of the first control, which it would cut.
+          h.div.class("-mt-2 flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 pt-2").children(
             kindPicker("mx-5 shrink-0"),
             chips
               ? h.div.class("mx-5 mt-2 flex shrink-0 justify-center gap-2").children(
@@ -419,7 +420,7 @@ export const TransactionEntry = Html.component({
             h.input
               .attrs({ "aria-label": "Montant", autofocus: "", inputmode: "decimal", placeholder: "0,00" })
               .style({ outline: "none" })
-              .class("display w-[260px] bg-transparent text-center text-[44px] placeholder:text-ghost")
+              .class("display w-[260px] bg-transparent text-center text-[44px] placeholder:text-faint")
               .value(m.amount)
               .on("input", ({ value }) => Message.TypedAmount({ amount: value }))
               .on("keydown", ({ key, shift }) => (key === "Tab" && !shift ? Message.TabbedTo({ picker: "payee" }) : undefined), {

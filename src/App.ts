@@ -67,8 +67,10 @@ const pageTitle = (route: AppRoute) => {
 const ENTRY_PAGES: ReadonlySet<AppRoute["_tag"]> = new Set(["Forecast", "Budget", "Register"])
 
 /** A new operation goes to the account on screen. */
-const entryDefaults = (route: AppRoute): EntryDefaults =>
-  route._tag === "Register" && route.params.accountId !== "all" ? { accountId: route.params.accountId } : {}
+const entryDefaults = (route: AppRoute): EntryDefaults => {
+  const account = route._tag === "Register" ? route.params.accountId : route._tag === "Forecast" ? route.search.account : undefined
+  return account === undefined || account === "all" ? {} : { accountId: account }
+}
 
 const syncSchedules = () =>
   SyncSchedules.make({ timeZone: browserTimeZone() }).pipe(

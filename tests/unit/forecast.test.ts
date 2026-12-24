@@ -96,7 +96,11 @@ describe("forecast", () => {
       expect(f.overdraft).toBe("2027-01-02")
       expect(f.projectedEndBalance).toBe(50_000)
       expect(f.upcoming).toEqual([])
-      expect(overdraft("2026-12-31", 50_000, item("2026-12-31", -85_000))).toBe("2027-01-01")
+      expect(overdraft("2026-12-31", 50_000, item("2026-12-31", -85_000))).toBe("2026-12-31")
+    })
+
+    it("counts what is still to pay today before tomorrow's income", () => {
+      expect(overdraft("2026-12-24", 5_000, item("2026-12-24", -8_000), item("2026-12-25", 10_000))).toBe("2026-12-24")
     })
 
     it("adds up a day's movements before judging it, and stops 31 days ahead", () => {

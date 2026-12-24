@@ -160,8 +160,13 @@ const suggestionRow = (h: H, s: RuleSuggestionItem, names: RuleNames, creating: 
     .key(`${s.payeeId}-${s.categoryId}`)
     .class("flex items-center gap-3 border-t border-line-subtle px-5 py-2")
     .children(
-      h.span.class("flex min-w-0 flex-1 items-baseline gap-2").children(
-        h.span.class("truncate").children(`« ${s.payeeName} » → `, h.span.class("text-fg").children(names.category(s.categoryId) ?? "?")),
+      h.span.class("flex min-w-0 flex-1 items-center gap-2").children(
+        h.span
+          .class("flex min-w-0 max-md:flex-col")
+          .children(
+            h.span.class("truncate").children(`« ${s.payeeName} »`),
+            h.span.class("truncate text-fg md:pl-1").children(`→ ${names.category(s.categoryId) ?? "?"}`),
+          ),
         h.span
           .class("shrink-0 text-[12px] text-faint")
           .children(
