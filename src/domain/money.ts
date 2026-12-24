@@ -31,17 +31,6 @@ export const formatMoney = (cents: number, options: FormatOptions = {}): string 
   return body
 }
 
-/** Compact form for dense charts: "1,2 k€". */
-export const formatCompact = (cents: number): string => {
-  const euros = cents / 100
-  const abs = Math.abs(euros)
-  const prefix = euros < 0 ? MINUS : ""
-  if (abs >= 1_000_000) return `${prefix}${formatter(1).format(abs / 1_000_000)} M€`
-  if (abs >= 10_000) return `${prefix}${formatter(0).format(abs / 1000)} k€`
-  if (abs >= 1000) return `${prefix}${formatter(1).format(abs / 1000)} k€`
-  return `${prefix}${formatter(0).format(abs)} €`
-}
-
 export const formatPercent = (ratio: number, options: { sign?: boolean; decimals?: number } = {}): string => {
   const { sign = false, decimals = 1 } = options
   const value = formatter(decimals).format(Math.abs(ratio) * 100) + " %"

@@ -152,16 +152,18 @@ export const formatMonthName = (month: Month): string => MONTHS_LONG[Number(mont
 /** "oct." */
 export const formatMonthShort = (month: Month): string => MONTHS_SHORT[Number(month.slice(5, 7)) - 1] ?? ""
 
-/** "2 oct." */
+const dayOfMonth = (d: number) => (d === 1 ? "1er" : String(d))
+
+/** "2 oct.", "1er oct." */
 export const formatDayShort = (day: Day): string => {
   const { m, d } = parseDay(day)
-  return `${d} ${MONTHS_SHORT[m - 1]}`
+  return `${dayOfMonth(d)} ${MONTHS_SHORT[m - 1]}`
 }
 
 /** "2 oct. 2026" */
 export const formatDayLong = (day: Day): string => {
   const { y, m, d } = parseDay(day)
-  return `${d} ${MONTHS_SHORT[m - 1]} ${y}`
+  return `${dayOfMonth(d)} ${MONTHS_SHORT[m - 1]} ${y}`
 }
 
 /** "2 oct.", with the year when it is not today's. */

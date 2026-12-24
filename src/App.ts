@@ -64,7 +64,7 @@ const pageTitle = (route: AppRoute) => {
 }
 
 /** The pages with a floating button that adds an operation. The others add something else, or nothing. */
-const ENTRY_PAGES: ReadonlySet<AppRoute["_tag"]> = new Set(["Forecast", "Budget", "Register", "More"])
+const ENTRY_PAGES: ReadonlySet<AppRoute["_tag"]> = new Set(["Forecast", "Budget", "Register"])
 
 /** A new operation goes to the account on screen. */
 const entryDefaults = (route: AppRoute): EntryDefaults =>

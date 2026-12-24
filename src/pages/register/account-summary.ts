@@ -2,7 +2,6 @@ import { Html } from "effect/ui/html"
 import { ChevronDown, ChevronRight } from "#components/icons"
 import { type Overlay, Popover } from "#components/overlays"
 import { HeroMoney, Icon, Kpi, Money, NotYet, OverspentMark, touchHitArea } from "#components/ui"
-import { comingOverdraft } from "#data/forecast"
 import type { AccountItem, Forecast } from "#data/types"
 import { addDays, formatDayShort } from "#domain/dates"
 import { formatMoney } from "#domain/money"
@@ -13,7 +12,7 @@ import { DAYS_AHEAD } from "./filter.ts"
 /** The balances of an account above its operations; `forecast` is undefined while it loads. */
 export const accountSummary = <M>(h: Html.H<M>, account: AccountItem, forecast: Forecast | undefined) => {
   const f = forecast?.accountId === account.id ? forecast : undefined
-  const overdraft = f && comingOverdraft(f)
+  const overdraft = f?.overdraft
   const uncleared = account.balanceToday - account.clearedBalance
   return h.div.class("contents").children(
     h.div.class("flex flex-wrap gap-x-12 gap-y-4 px-5 pb-4 pt-5").children(
@@ -52,19 +51,26 @@ export const accountSummary = <M>(h: Html.H<M>, account: AccountItem, forecast: 
 /** The balances of the phone header, which stays on screen while the operations scroll. */
 export const mobileAccountSummary = <M>(h: Html.H<M>, account: AccountItem, forecast: Forecast | undefined) => {
   const f = forecast?.accountId === account.id ? forecast : undefined
-  const overdraft = f && comingOverdraft(f)
+  const overdraft = f?.overdraft
   return h.div.class("flex flex-wrap items-end justify-between gap-x-3 gap-y-1 pb-1.5").children(
     h.span.class("flex min-w-0 flex-col gap-0.5").children(
       h.span.class("text-[12px]").children("Aujourd'hui"),
       HeroMoney(h, account.balanceToday, "text-[clamp(28px,9vw,36px)]"),
     ),
-    h.span.class("flex shrink-0 flex-col items-end text-[12px] leading-[1.6]").children(
+    h.span.class("ml-auto flex shrink-0 flex-col items-end text-[12px] leading-[1.6]").children(
       h.span.class("whitespace-nowrap").children("Pointé ", Money(h, account.clearedBalance)),
       f
         ? h.a
             .attr("href", AppRoute.Forecast.href({ search: { account: account.id } }))
-            .class("whitespace-nowrap", touchHitArea, overdraft ? "inline-flex items-center gap-1.5 rounded-[6px] bg-red px-2 font-semibold" : "underline decoration-line underline-offset-4")
-            .children(overdraft ? [OverspentMark(h), `À découvert dès le ${formatDayShort(overdraft)}`] : ["Fin de mois ", Money(h, f.projectedEndBalance)])
+            .class("flex flex-col items-end whitespace-nowrap", touchHitArea)
+            .children(
+              h.span.class(!overdraft && "underline decoration-line underline-offset-4").children("Fin de mois ", Money(h, f.projectedEndBalance)),
+              overdraft
+                ? h.span
+                    .class("inline-flex items-center gap-1.5 rounded-[6px] bg-red px-2 font-semibold")
+                    .children(OverspentMark(h), `À découvert dès le ${formatDayShort(overdraft)}`)
+                : null,
+            )
         : null,
     ),
   )

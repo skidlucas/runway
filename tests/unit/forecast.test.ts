@@ -75,4 +75,37 @@ describe("forecast", () => {
     expect(f.days[30]?.balance).toBe(200000 - 80000 - 2000)
     expect(f.projectedEndBalance).toBe(200000 - 80000 - 2000)
   })
+
+  describe("coming overdraft", () => {
+    const item = (date: string, amount: number) => ({ date, name: "x", amount, categoryId: null, source: "schedule" as const, scheduleId: date, overdue: false })
+    const overdraft = (today: string, balance: number, ...upcoming: ReadonlyArray<ReturnType<typeof item>>) =>
+      computeForecast({ today, month: today.slice(0, 7), dailyBalances: new Map([[today, balance]]), openingBalance: balance, upcoming }).overdraft
+
+    it("is the first day below zero, even if the month ends above it", () => {
+      expect(overdraft("2026-12-02", 1_000, item("2026-12-04", -1_300), item("2026-12-05", 4_000))).toBe("2026-12-04")
+    })
+
+    it("sees past the end of the month, and what is due on its last day", () => {
+      const f = computeForecast({
+        today: "2026-12-31",
+        month: "2026-12",
+        dailyBalances: new Map([["2026-12-31", 50_000]]),
+        openingBalance: 50_000,
+        upcoming: [item("2027-01-02", -85_000)],
+      })
+      expect(f.overdraft).toBe("2027-01-02")
+      expect(f.projectedEndBalance).toBe(50_000)
+      expect(f.upcoming).toEqual([])
+      expect(overdraft("2026-12-31", 50_000, item("2026-12-31", -85_000))).toBe("2027-01-01")
+    })
+
+    it("adds up a day's movements before judging it, and stops 31 days ahead", () => {
+      expect(overdraft("2026-12-02", 1_000, item("2026-12-04", -1_300), item("2026-12-04", 500))).toBeNull()
+      expect(overdraft("2026-12-02", 1_000, item("2027-01-03", -1_300))).toBeNull()
+    })
+
+    it("is left out for an account already below zero", () => {
+      expect(overdraft("2026-12-02", -100, item("2026-12-04", -200))).toBeNull()
+    })
+  })
 })

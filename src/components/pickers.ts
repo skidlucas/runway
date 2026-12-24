@@ -4,6 +4,7 @@ import { UiSchema } from "effect/ui"
 import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { formatMoney } from "#domain/money"
+import { compareIso } from "#domain/dates"
 import { normalizeText } from "#domain/rules"
 import { GetAccounts, GetCategories, GetPayeeNames } from "#data/queries"
 import type { AccountItem, CategoryGroup, PayeeName } from "#data/types"
@@ -319,15 +320,20 @@ export type PayeeValue = typeof PayeeValue.Type
 export const payeeLabel = (value: PayeeValue) => (value.kind === "none" ? "" : value.name)
 
 export const MAX_PAYEE_OPTIONS = 50
+const RECENT_PAYEES = 5
 
 export const PayeePickerEvents = UiSchema.TaggedEnum({ Changed: { value: PayeeValue } })
 
-// Imports can bring thousands of payees: their search keys are computed once per list.
-const payeeIndex = new WeakMap<ReadonlyArray<PayeeName>, ReadonlyArray<{ readonly payee: PayeeName; readonly key: string }>>()
+type IndexedPayee = { readonly payee: PayeeName; readonly key: string }
+
+// Imports can bring thousands of payees: their search keys and the last ones used are computed once per list.
+const payeeIndex = new WeakMap<ReadonlyArray<PayeeName>, { readonly all: ReadonlyArray<IndexedPayee>; readonly recent: ReadonlySet<IndexedPayee> }>()
 const indexPayees = (payees: ReadonlyArray<PayeeName>) => {
   let index = payeeIndex.get(payees)
   if (!index) {
-    index = payees.filter((p) => !p.transferAccountId).map((payee) => ({ payee, key: normalizeText(payee.name) }))
+    const all = payees.filter((p) => !p.transferAccountId).map((payee) => ({ payee, key: normalizeText(payee.name) }))
+    const used = all.filter((p) => p.payee.lastUsed !== null).sort((a, b) => compareIso(b.payee.lastUsed ?? "", a.payee.lastUsed ?? ""))
+    index = { all, recent: new Set(used.slice(0, RECENT_PAYEES)) }
     payeeIndex.set(payees, index)
   }
   return index
@@ -368,23 +374,22 @@ export const PayeePicker = Html.component({
     let hidden = 0
     const payees = dataOf(h.queries.payees)
     if (model.open) {
-      const indexed = indexPayees(payees ?? [])
+      const { all: indexed, recent } = indexPayees(payees ?? [])
       const search = model.query.trim()
       const needle = normalizeText(search)
       const parts = needle.split(" ").filter(Boolean)
-      const matches = parts.length === 0 ? indexed : indexed.filter((p) => parts.every((part) => p.key.includes(part)))
+      const matches = indexed.filter((p) => (parts.length === 0 ? !recent.has(p) : parts.every((part) => p.key.includes(part))))
       const exact = needle !== "" && indexed.some((p) => p.key === needle)
-      const items: Array<CommandItem<PickerMessage>> = []
-      for (const { payee } of matches.slice(0, MAX_PAYEE_OPTIONS))
-        items.push({
-          key: payee.id,
-          pick: pick({ kind: "id", id: payee.id, name: payee.name }),
-          title: payee.name,
-          children: [
-            h.span.class("flex-1 truncate").children(payee.name),
-            props.value.kind === "id" && props.value.id === payee.id ? Icon(h, Check, { size: 13, class: "text-accent-fg" }) : null,
-          ],
-        })
+      const option = ({ payee }: IndexedPayee): CommandItem<PickerMessage> => ({
+        key: payee.id,
+        pick: pick({ kind: "id", id: payee.id, name: payee.name }),
+        title: payee.name,
+        children: [
+          h.span.class("flex-1 truncate").children(payee.name),
+          props.value.kind === "id" && props.value.id === payee.id ? Icon(h, Check, { size: 13, class: "text-accent-fg" }) : null,
+        ],
+      })
+      const items = matches.slice(0, MAX_PAYEE_OPTIONS).map(option)
       // Last, so Enter after a few letters picks the payee they match rather than creating a new one,
       // and only once the list is there to tell which of the two it is.
       if (payees && search && !exact)
@@ -394,7 +399,9 @@ export const PayeePicker = Html.component({
           children: [Icon(h, Plus, { size: 13, class: "text-muted" }), h.span.children("Créer « ", h.span.class("text-fg").children(search), " »")],
         })
       hidden = Math.max(0, matches.length - MAX_PAYEE_OPTIONS)
-      groups.push({ items })
+      const showRecent = parts.length === 0 && recent.size > 0
+      if (showRecent) groups.push({ heading: "Récents", items: [...recent].map(option) })
+      if (items.length > 0) groups.push(showRecent ? { heading: "Autres", items } : { items })
       const transfers =
         props.transfers === false
           ? []

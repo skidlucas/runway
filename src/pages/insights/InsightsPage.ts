@@ -14,7 +14,7 @@ import { GetAiStatus, GetCategories, GetFindings, GetInsightView, GetPayees, Get
 import type { CategoryGroup, InsightView, Payee } from "#data/types"
 import { formatMonthName } from "#domain/dates"
 import { type Finding, type FindingTone, INSIGHT_MONTHS, INSIGHT_ROLLING } from "#domain/insights"
-import { formatCompact, formatMoney } from "#domain/money"
+import { formatMoney } from "#domain/money"
 import { normalizeText } from "#domain/rules"
 import { capitalize, count } from "#domain/text"
 import { parseInsightSearch, queryToSearch, searchToQuery } from "#lib/insight-search"
@@ -621,7 +621,7 @@ const mobileInsights = (
               h.span.class("truncate font-medium").attr("title", r.name).children(r.name),
               h.span.class("text-[12px] text-faint").children(count(r.count, "opération")),
             ),
-          h.span.class("num").children(formatCompact(r.amount)),
+          h.span.class("num").children(formatMoney(r.amount)),
         ),
     ),
   )

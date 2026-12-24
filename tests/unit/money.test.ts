@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { amountInput, formatCompact, formatMoney, formatPercent, parseAmount, parseAmountChange } from "#domain/money"
+import { amountInput, formatMoney, formatPercent, parseAmount, parseAmountChange } from "#domain/money"
 
 const nbsp = (s: string) => s.replace(/ /g, " ").replace(/ €/g, " €")
 
@@ -16,8 +16,7 @@ describe("formatMoney", () => {
     expect(formatMoney(-40, { decimals: 0 })).toBe(nbsp("0 €"))
   })
 
-  it("formats compact and percent values", () => {
-    expect(formatCompact(123456)).toBe("1,2\u00a0k€")
+  it("formats percent values", () => {
     expect(formatPercent(0.042, { sign: true })).toBe("+4,2\u00a0%")
     expect(formatPercent(-0.175)).toBe("−17,5\u00a0%")
   })

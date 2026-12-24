@@ -84,7 +84,7 @@ export const mobileList = (h: H, options: { readonly lines: ReadonlyArray<Line>;
         .children(
           // Keyboard users open the row through this button; its click reaches the row's handler.
           h.button.attr("type", "button").class("flex min-w-0 flex-1 flex-col gap-0.5 text-left").children(
-            h.span.class("truncate font-medium", future && "text-muted").children(tx.payeeName ?? tx.notes ?? "—"),
+            h.span.class("truncate font-medium", future && "text-muted").children(tx.payeeName ?? tx.notes ?? tx.categoryName ?? "—"),
             h.span
               .class("truncate text-[12px] text-faint", needsCategory(tx) && "text-warning")
               .children(`${formatDayShort(tx.date)}${future ? " · À venir" : ""} · ${categoryLabel(tx)}`),

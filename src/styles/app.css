@@ -222,6 +222,10 @@ body {
   --ts-chart-tooltip-active-row-background: transparent;
   --ts-chart-tooltip-active-row-font-weight: inherit;
 }
+/* The chart takes the focus when it is touched, which browsers outline as a plain `:focus`. */
+.ts-chart:focus:not(:focus-visible) {
+  outline: none;
+}
 
 .num {
   font-family: var(--font-mono);

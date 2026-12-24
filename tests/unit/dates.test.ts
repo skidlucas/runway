@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addDays, addMonths, compareIso, diffDays, formatDayInput, isDay, isMonth, lastDay, monthRange, parseDayInput, todayIn, weekday } from "#domain/dates"
+import { addDays, addMonths, compareIso, diffDays, formatDayInput, formatDayShort, isDay, isMonth, lastDay, monthRange, parseDayInput, todayIn, weekday } from "#domain/dates"
 import { nextOnOrAfter } from "#domain/recurrence"
 
 describe("calendar edges", () => {
@@ -49,6 +49,11 @@ describe("calendar edges", () => {
     expect(todayIn("Europe/Paris", new Date("2026-03-29T00:30:00Z"))).toBe("2026-03-29")
     expect(todayIn("America/New_York", new Date("2026-10-04T03:00:00Z"))).toBe("2026-10-03")
   })
+})
+
+it("writes the first of a month as French does", () => {
+  expect(formatDayShort("2026-10-01")).toBe("1er oct.")
+  expect(formatDayShort("2026-10-21")).toBe("21 oct.")
 })
 
 describe("typed dates", () => {

@@ -10,7 +10,7 @@ import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
 import { buttonClass, Chip, EmptyState, ErrorState, HeroMoney, Icon, Money, NotYet, SectionTitle, SkeletonRows, Tabs } from "#components/ui"
 import { RefreshData } from "#data/commands"
-import { comingOverdraft, defaultForecastAccount, forecastScope } from "#data/forecast"
+import { defaultForecastAccount, forecastScope } from "#data/forecast"
 import { GetAccounts, GetForecast } from "#data/queries"
 import type { Forecast } from "#data/types"
 import { addMonths, firstDay, formatDayShort, isMonth, monthOf } from "#domain/dates"
@@ -145,7 +145,6 @@ const figure = <M>(h: Html.H<M>, id: string, label: string, value: number) =>
 /** The poster of the month: where the balance ends, where it stands and how it gets there. */
 const hero = <M>(h: Html.H<M>, f: Forecast) => {
   const sum = (sign: 1 | -1) => Math.abs(f.upcoming.reduce((total, u) => (u.amount * sign > 0 ? total + u.amount : total), 0))
-  const overdraft = comingOverdraft(f)
   return h.section
     .attr("aria-label", "Solde du mois")
     .class("hero overflow-hidden px-5 pb-3 pt-4 md:mx-5 md:mt-5 md:rounded-[18px] md:px-7 md:pb-4 md:pt-6")
@@ -160,8 +159,8 @@ const hero = <M>(h: Html.H<M>, f: Forecast) => {
               .class("mb-1.5 text-[13px] font-medium")
               .children(`Solde projeté au ${formatDayShort(f.days[f.days.length - 1]?.date ?? f.today)}`),
             HeroMoney(h, f.projectedEndBalance, "text-[clamp(38px,13.5vw,54px)] md:text-[62px]"),
-            overdraft
-              ? h.span.class("mt-1.5 text-[14px] font-semibold").children(`À découvert dès le ${formatDayShort(overdraft)}`)
+            f.overdraft
+              ? h.span.class("mt-1.5 text-[14px] font-semibold").children(`À découvert dès le ${formatDayShort(f.overdraft)}`)
               : null,
           ),
         // Today's balance, less what is to pay, plus what is to receive, makes the amount above.

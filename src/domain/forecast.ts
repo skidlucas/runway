@@ -3,6 +3,9 @@ import { addDays, compareIso, type Day, daysInMonth, diffDays, firstDay, lastDay
 /** How many months after the current one the forecast can be opened on. */
 export const MAX_FORECAST_MONTHS = 12
 
+/** How far ahead a coming overdraft is announced: at least the end of the month, and past it when the month is ending. */
+export const OVERDRAFT_DAYS = 31
+
 export type UpcomingItem = {
   readonly date: Day
   readonly name: string
@@ -23,6 +26,7 @@ export type ForecastInput = {
   readonly dailyBalances: ReadonlyMap<Day, number>
   /** Balance before the first day of the month: projected when the month has not started yet. */
   readonly openingBalance: number
+  /** For the current month, up to OVERDRAFT_DAYS ahead: what falls after the month only counts for `overdraft`. */
   readonly upcoming: ReadonlyArray<UpcomingItem>
 }
 
@@ -44,8 +48,25 @@ export type Forecast = {
   /** Future-dated transactions already entered, not yet in today's balance. */
   bookedUpcoming: number
   projectedEndBalance: number
+  /** The first day to come below zero, which may be after the month; null when there is none or the balance already is. */
+  overdraft: Day | null
   days: ForecastDay[]
   upcoming: Array<UpcomingItem & { tag: UpcomingTag }>
+}
+
+const firstOverdraft = (balance: number, items: ReadonlyArray<UpcomingItem>, earliest: Day): Day | null => {
+  if (balance < 0) return null
+  const byDay = new Map<Day, number>()
+  for (const u of items) {
+    const day = u.date < earliest ? earliest : u.date
+    byDay.set(day, (byDay.get(day) ?? 0) + u.amount)
+  }
+  let running = balance
+  for (const [day, amount] of [...byDay].sort(([a], [b]) => compareIso(a, b))) {
+    running += amount
+    if (running < 0) return day
+  }
+  return null
 }
 
 /**
@@ -99,6 +120,13 @@ export const computeForecast = (input: ForecastInput): Forecast => {
     }
   }
 
+  const overdraft = firstOverdraft(
+    balanceToday,
+    input.upcoming.filter((u) => u.date >= from && u.date <= (isFuture ? end : addDays(today, OVERDRAFT_DAYS))),
+    // What is due today weighs from tomorrow, as in the series above.
+    isFuture ? start : addDays(today, 1),
+  )
+
   return {
     month,
     today,
@@ -109,6 +137,7 @@ export const computeForecast = (input: ForecastInput): Forecast => {
     upcomingIncome,
     bookedUpcoming,
     projectedEndBalance,
+    overdraft,
     days,
     upcoming,
   }

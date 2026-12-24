@@ -1,6 +1,6 @@
 import { Context, Effect, Layer } from "effect"
 import { addDays, addMonths, compareIso, type Day, firstDay, isMonth, lastDay, type Month, monthOf } from "#domain/dates"
-import { computeForecast, type Forecast, MAX_FORECAST_MONTHS, type UpcomingItem } from "#domain/forecast"
+import { computeForecast, type Forecast, MAX_FORECAST_MONTHS, OVERDRAFT_DAYS, type UpcomingItem } from "#domain/forecast"
 import { Db, type DbError } from "../db/client"
 import { Invalid, NotFound } from "../errors"
 import { type Occurrence, Schedules } from "./schedules"
@@ -94,7 +94,8 @@ export class ForecastService extends Context.Service<
         }
         const accountId = scope.accountId ?? null
         const start = firstDay(m)
-        const end = lastDay(m)
+        // The current month reads further than its end, to announce an overdraft that falls just after it.
+        const until = m === current ? addDays(today, OVERDRAFT_DAYS) : lastDay(m)
 
         const [raw, occurrences] = yield* Effect.all([
           db.use(async (_, d1) => {
@@ -116,7 +117,7 @@ export class ForecastService extends Context.Service<
                  WHERE ${scopeOf(accountId, "t.account_id")} AND t.parent_id IS NULL AND t.date BETWEEN ?2 AND ?3
                  GROUP BY t.date ORDER BY t.date`,
               ).bind(accountId, start, today),
-              bookedAfter(d1, accountId, today, end),
+              bookedAfter(d1, accountId, today, until),
             ])
             const balances = (accounts?.results ?? []) as ForecastAccount[]
             const moved = ((sinceStart?.results?.[0] as { total: number } | undefined)?.total ?? 0) as number
@@ -127,7 +128,7 @@ export class ForecastService extends Context.Service<
               future: (future?.results ?? []) as BookedRow[],
             }
           }),
-          schedules.occurrences(today, end),
+          schedules.occurrences(today, until),
         ], { concurrency: "unbounded" })
 
         if (accountId !== null && raw.accounts.length === 0) return yield* new NotFound({ entity: "Compte", id: accountId })
