@@ -52,16 +52,22 @@ test("the forecast opens on the first budget account, in the order set on the ac
   await expect(tabs.getByRole("tab", { name: first! })).toHaveAttribute("aria-selected", "true")
 
   await open(page, "/accounts")
+  // The list moves before the server answers; leaving the page too early would lose the new order.
+  const orderSaved = () => page.waitForResponse((response) => (response.request().postData() ?? "").includes('"ReorderAccounts"'))
   const rows = page.getByRole("region", { name: "Budget", exact: true }).getByTestId("account-row")
   const row = (name: string) => rows.filter({ has: page.getByRole("link", { name: new RegExp(`^${name}\\s`) }) })
+  let saved = orderSaved()
   await row(second!).getByRole("button", { name: "Monter" }).click()
   await expect(rows.first()).toContainText(second!)
+  await saved
   await open(page, "/forecast")
   await expect(tabs.getByRole("tab", { name: second! })).toHaveAttribute("aria-selected", "true")
 
   await open(page, "/accounts")
+  saved = orderSaved()
   await row(second!).getByRole("button", { name: "Descendre" }).click()
   await expect(rows.first()).toContainText(first!)
+  await saved
 })
 
 test("insights chart a year of spending and break it down by payee", async ({ page }) => {
