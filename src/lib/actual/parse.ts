@@ -1,6 +1,7 @@
+import { Option, Schema } from "effect"
 import { unzipSync } from "fflate"
 import type { Database, SqlJsStatic } from "sql.js"
-import { addDays } from "#domain/dates"
+import { addDays, isDay } from "#domain/dates"
 import { nextOnOrAfter, occurrence, periodDays, type Recurrence, toMonday } from "#domain/recurrence"
 import { patternProblem, type RuleAction, type RuleCondition, type RuleConditionsOp } from "#domain/rules"
 import { type BundleRule, type BundleSchedule, type BundleTransaction, type ImportBundle, orderStamps } from "../import-bundle"
@@ -261,8 +262,9 @@ const readDatabase = (db: Database, name: string): ImportBundle => {
   }
 }
 
-type ActualCondition = { field: string; op: string; value: unknown; options?: unknown }
-type ActualAction = { op: string; field?: string; value?: unknown }
+const ActualCondition = Schema.Struct({ field: Schema.String, op: Schema.String, value: Schema.optional(Schema.Unknown) })
+type ActualCondition = typeof ActualCondition.Type
+const ActualAction = Schema.Struct({ op: Schema.String, field: Schema.optional(Schema.String), value: Schema.optional(Schema.Unknown) })
 
 // Actual's internal column names for the fields its rule editor calls payee, account and
 // imported payee.
@@ -302,13 +304,16 @@ const translateCondition = (
   return null
 }
 
+const isAmount = Schema.is(Schema.Finite)
+const isRange = Schema.is(Schema.Struct({ num1: Schema.Finite, num2: Schema.Finite }))
+
 // Actual's amounts are signed and its "isapprox" has a tolerance; runway compares the absolute
 // amount exactly, so "isapprox" becomes "is".
 const translateAmount = (c: ActualCondition): { conditions: RuleCondition[]; anyOf: boolean } | null => {
-  const v = c.value as number | { num1: number; num2: number }
+  const v = c.value
   const one = (condition: RuleCondition) => ({ conditions: [condition], anyOf: false })
-  if (c.op === "isbetween" && typeof v === "object" && v) return one({ field: "amount", op: "between", value: [Math.abs(v.num1), Math.abs(v.num2)] })
-  if (typeof v !== "number") return null
+  if (c.op === "isbetween" && isRange(v)) return one({ field: "amount", op: "between", value: [Math.abs(v.num1), Math.abs(v.num2)] })
+  if (!isAmount(v)) return null
   if (c.op === "is" || c.op === "isapprox") return one({ field: "amount", op: "is", value: Math.abs(v) })
   if (c.op === "gt" || c.op === "gte" || c.op === "lt" || c.op === "lte") {
     // Below a negative threshold means spending more than it. Amounts are whole cents, so an
@@ -321,13 +326,17 @@ const translateAmount = (c: ActualCondition): { conditions: RuleCondition[]; any
   return null
 }
 
-const parseJson = <T>(text: unknown): T | null => {
-  try {
-    return JSON.parse(String(text)) as T
-  } catch {
-    return null
-  }
-}
+const decodeConditions = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(ActualCondition)))
+const decodeActions = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(ActualAction)))
+
+/**
+ * A rule's stored conditions and actions. A list with one unreadable entry comes back empty, so its
+ * rule or schedule is skipped: without that condition, the rule would match more than in Actual.
+ */
+const readRule = (row: Row) => ({
+  conds: Option.getOrElse(decodeConditions(row.conditions), () => []),
+  acts: Option.getOrElse(decodeActions(row.actions), () => []),
+})
 
 const readRules = (
   db: Database,
@@ -346,8 +355,7 @@ const readRules = (
   let skipped = 0
   for (const row of rows) {
     if (scheduleRules.has(String(row.id))) continue
-    const conds = parseJson<ActualCondition[]>(row.conditions) ?? []
-    const acts = parseJson<ActualAction[]>(row.actions) ?? []
+    const { conds, acts } = readRule(row)
     let op: RuleConditionsOp = row.conditions_op === "or" ? "or" : "and"
     const conditions: RuleCondition[] = []
     let ok = true
@@ -413,14 +421,13 @@ const readSchedules = (
   let skipped = 0
   let approximated = 0
   for (const row of rows) {
-    const conds = parseJson<ActualCondition[]>(row.conditions) ?? []
-    const acts = parseJson<ActualAction[]>(row.actions) ?? []
+    const { conds, acts } = readRule(row)
     const get = (field: string) => conds.find((c) => c.field === field || FIELD_ALIASES[c.field] === field)
     const account = get("account")?.value
     const amountCond = get("amount")
     const dateCond = get("date")
-    const rawAmount = amountCond?.value as number | { num1: number; num2: number } | undefined
-    const amount = typeof rawAmount === "number" ? rawAmount : rawAmount ? Math.round((rawAmount.num1 + rawAmount.num2) / 2) : null
+    const rawAmount = amountCond?.value
+    const amount = isAmount(rawAmount) ? Math.round(rawAmount) : isRange(rawAmount) ? Math.round((rawAmount.num1 + rawAmount.num2) / 2) : null
     const date = dateCond?.value as
       | string
       | {
@@ -441,7 +448,8 @@ const readSchedules = (
     }
     const recurring = typeof date === "object"
     const unit = recurring ? FREQUENCY[date.frequency] : "once"
-    if (!unit) {
+    const startDate = recurring ? date.start : date
+    if (!unit || !isDay(startDate)) {
       skipped++
       continue
     }
@@ -450,7 +458,6 @@ const readSchedules = (
     // plain rhythm, for the user to check.
     const skipWeekend = recurring && date.skipWeekend === true
     if (recurring && ((date.patterns?.length ?? 0) > 0 || (skipWeekend && date.weekendSolveMode === "before"))) approximated++
-    const startDate = recurring ? date.start : date
     const recurrence: Recurrence = {
       unit,
       interval: recurring ? Math.max(1, Number(date.interval ?? 1)) : 1,
