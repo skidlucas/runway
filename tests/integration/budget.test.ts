@@ -104,7 +104,12 @@ describe("Budget engine", () => {
   const budget = (m: string, category: string, amount: number) => h.run(Budget.use((s) => s.setAmount(m, ids[category]!, amount)))
   const FEBRUARY = "2026-02"
   const febBudgets = async () =>
-    Object.fromEntries((await month(FEBRUARY)).groups.flatMap((g) => g.categories).filter((c) => !c.isIncome).map((c) => [c.name, c.budgeted]))
+    Object.fromEntries(
+      (await month(FEBRUARY)).groups
+        .flatMap((g) => g.categories)
+        .filter((c) => !c.isIncome)
+        .map((c) => [c.name, c.budgeted]),
+    )
 
   beforeAll(async () => {
     h = await createHarness({ now: NOW })
@@ -258,7 +263,17 @@ describe("Budget planned from schedules", () => {
     const create = (name: string, categoryId: string, amount: number, unit: "month" | "year", startDate: string, endDate?: string) =>
       h.run(
         Schedules.use((s) =>
-          s.create({ name, payee: { kind: "name", name }, accountId, categoryId, amount, recurrence: { unit, interval: 1 }, startDate, endDate, autoPost: false }),
+          s.create({
+            name,
+            payee: { kind: "name", name },
+            accountId,
+            categoryId,
+            amount,
+            recurrence: { unit, interval: 1 },
+            startDate,
+            endDate,
+            autoPost: false,
+          }),
         ),
       )
     await create("Box", a, -5_000, "month", "2030-01-15", "2030-12-15")
@@ -306,7 +321,16 @@ describe("Budget planned from a yearly bill", () => {
     const bill = (name: string) =>
       h.run(
         Schedules.use((s) =>
-          s.create({ name, payee: { kind: "name", name }, accountId, categoryId: c, amount: -60_000, recurrence: { unit: "year", interval: 1 }, startDate: "2030-11-03", autoPost: false }),
+          s.create({
+            name,
+            payee: { kind: "name", name },
+            accountId,
+            categoryId: c,
+            amount: -60_000,
+            recurrence: { unit: "year", interval: 1 },
+            startDate: "2030-11-03",
+            autoPost: false,
+          }),
         ),
       )
     const early = await bill("Taxe payée en avance")
@@ -327,7 +351,16 @@ describe("Budget planned from a yearly bill", () => {
     const accountId = (await h.run(Accounts.use((s) => s.list)))[0]!.id
     const repair = await h.run(
       Schedules.use((s) =>
-        s.create({ name: "Garagiste", payee: { kind: "name", name: "Garagiste" }, accountId, categoryId: c, amount: -40_000, recurrence: { unit: "once", interval: 1 }, startDate: "2030-09-12", autoPost: false }),
+        s.create({
+          name: "Garagiste",
+          payee: { kind: "name", name: "Garagiste" },
+          accountId,
+          categoryId: c,
+          amount: -40_000,
+          recurrence: { unit: "once", interval: 1 },
+          startDate: "2030-09-12",
+          autoPost: false,
+        }),
       ),
     )
     h.setNow("2030-09-12T10:00:00Z")
@@ -341,7 +374,16 @@ describe("Budget planned from a yearly bill", () => {
     const monthly = (name: string) =>
       h.run(
         Schedules.use((s) =>
-          s.create({ name, payee: { kind: "name", name }, accountId, categoryId: c, amount: -5_000, recurrence: { unit: "month", interval: 1 }, startDate: "2030-05-08", autoPost: false }),
+          s.create({
+            name,
+            payee: { kind: "name", name },
+            accountId,
+            categoryId: c,
+            amount: -5_000,
+            recurrence: { unit: "month", interval: 1 },
+            startDate: "2030-05-08",
+            autoPost: false,
+          }),
         ),
       )
     const skipped = await monthly("PER passé")
@@ -360,11 +402,22 @@ describe("Budget planned from a yearly bill", () => {
     const other = (await h.run(Categories.use((s) => s.tree))).find((g) => !g.isIncome)!.categories[1]!.id
     await h.run(
       Schedules.use((s) =>
-        s.create({ name: "Prêt", payee: { kind: "name", name: "Prêt" }, accountId, categoryId: other, amount: -500_000, recurrence: { unit: "once", interval: 1 }, startDate: "2030-07-08", autoPost: false }),
+        s.create({
+          name: "Prêt",
+          payee: { kind: "name", name: "Prêt" },
+          accountId,
+          categoryId: other,
+          amount: -500_000,
+          recurrence: { unit: "once", interval: 1 },
+          startDate: "2030-07-08",
+          autoPost: false,
+        }),
       ),
     )
     h.setNow("2030-07-10T10:00:00Z")
-    await h.run(Transactions.use((s) => s.create({ accountId, date: "2030-07-07", amount: 500_000, payee: { kind: "name", name: "Banque" }, categoryId: other })))
+    await h.run(
+      Transactions.use((s) => s.create({ accountId, date: "2030-07-07", amount: 500_000, payee: { kind: "name", name: "Banque" }, categoryId: other })),
+    )
     h.setNow(NOW)
     await h.run(Budget.use((s) => s.setAmount("2030-07", other, 5_470)))
     const july = (await h.run(Budget.use((s) => s.month("2030-07")))).groups.flatMap((g) => g.categories).find((x) => x.id === other)!
@@ -408,8 +461,7 @@ describe("Budget amounts shown per category", () => {
   let h: Harness
   let food: string
   let salary: string
-  const row = async (id: string) =>
-    (await h.run(Budget.use((s) => s.month("2026-04")))).groups.flatMap((g) => g.categories).find((x) => x.id === id)!
+  const row = async (id: string) => (await h.run(Budget.use((s) => s.month("2026-04")))).groups.flatMap((g) => g.categories).find((x) => x.id === id)!
 
   beforeAll(async () => {
     h = await createHarness({ now: NOW })

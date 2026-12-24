@@ -32,10 +32,9 @@ const BUDGETS: Record<string, number> = {
   Imprévus: 50000,
 }
 
-export class Demo extends Context.Service<
-  Demo,
-  { readonly seed: Effect.Effect<{ transactions: number }, DbError | Invalid | NotFound> }
->()("runway/server/services/Demo") {
+export class Demo extends Context.Service<Demo, { readonly seed: Effect.Effect<{ transactions: number }, DbError | Invalid | NotFound> }>()(
+  "runway/server/services/Demo",
+) {
   static readonly layer = Layer.effect(
     Demo,
     Effect.gen(function* () {
@@ -52,12 +51,9 @@ export class Demo extends Context.Service<
       // check would refuse every retry.
       const undo = db
         .batch(
-          [
-            "DELETE FROM transactions",
-            "DELETE FROM schedules",
-            "DELETE FROM payees WHERE transfer_account_id IS NOT NULL",
-            "DELETE FROM accounts",
-          ].map((sql) => db.d1.prepare(sql)),
+          ["DELETE FROM transactions", "DELETE FROM schedules", "DELETE FROM payees WHERE transfer_account_id IS NOT NULL", "DELETE FROM accounts"].map((sql) =>
+            db.d1.prepare(sql),
+          ),
         )
         .pipe(Effect.ignore({ log: "Warn", message: "Démo non nettoyée après un échec" }))
 
@@ -123,9 +119,7 @@ export class Demo extends Context.Service<
           d.category === "Revenus" ? income : d.category ? cat(d.category) : null,
           d.date < today.slice(0, 8) + "01" ? 1 : 0,
         ])
-        yield* db.batch(
-          bulkInsertStatements(db.d1, "transactions", ["id", "account_id", "date", "amount", "payee_id", "category_id", "cleared"], rows),
-        )
+        yield* db.batch(bulkInsertStatements(db.d1, "transactions", ["id", "account_id", "date", "amount", "payee_id", "category_id", "cleared"], rows))
         const budgetRows = monthRange(firstMonth, currentMonth).flatMap((month) =>
           Object.entries(BUDGETS).flatMap(([name, amount]) => {
             const id = cat(name)

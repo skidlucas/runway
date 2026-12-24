@@ -173,12 +173,7 @@ PBonus
 describe("order of a day", () => {
   it("stamps the highest rank last, ties in input order", () => {
     const stamps = orderStamps([5, 1, 5, 3], Date.UTC(2026, 9, 3))
-    expect(stamps).toEqual([
-      "2026-10-02T23:59:59.998Z",
-      "2026-10-02T23:59:59.996Z",
-      "2026-10-02T23:59:59.999Z",
-      "2026-10-02T23:59:59.997Z",
-    ])
+    expect(stamps).toEqual(["2026-10-02T23:59:59.998Z", "2026-10-02T23:59:59.996Z", "2026-10-02T23:59:59.999Z", "2026-10-02T23:59:59.997Z"])
   })
 
   it("puts the first row of a newest-first file on top of its day", () => {

@@ -18,9 +18,7 @@ export const withBudgetChanges = (budget: BudgetMonthDto, changes: ReadonlyMap<s
       return row
     })
     total += delta
-    return g.categories.some((c) => changes.has(c.id))
-      ? { ...g, budgeted: g.budgeted + delta, available: g.available + delta, categories }
-      : g
+    return g.categories.some((c) => changes.has(c.id)) ? { ...g, budgeted: g.budgeted + delta, available: g.available + delta, categories } : g
   })
   return {
     ...budget,

@@ -126,7 +126,6 @@ export type AssetInput = {
 
 export type RefreshResult = { updated: number; failures: Array<{ assetId: string; name: string; message: string }> }
 
-
 type AssetRow = typeof assets.$inferSelect
 type AccountRow = { id: string; name: string; kind: string; offBudget: number; closed: number; inNetWorth: number; balance: number; opening: number }
 type MonthlyTotal = { accountId: string; month: Month; total: number }
@@ -191,7 +190,15 @@ const groupBy = <T>(rows: ReadonlyArray<T>, key: (row: T) => string) => {
 
 const estimateOf = (source: ValuationSource, latest: ValuationRow | undefined, today: Day, schedule: ReadonlyArray<LoanRow>): EstimateDto | null => {
   if (source.kind === "loan") {
-    return { kind: "loan", amount: loanBalanceAt(source, schedule, today), date: today, label: "Tableau d'amortissement", automatic: true, unitPrice: null, asOf: null }
+    return {
+      kind: "loan",
+      amount: loanBalanceAt(source, schedule, today),
+      date: today,
+      label: "Tableau d'amortissement",
+      automatic: true,
+      unitPrice: null,
+      asOf: null,
+    }
   }
   if (!latest) return null
   return {
@@ -206,13 +213,7 @@ const estimateOf = (source: ValuationSource, latest: ValuationRow | undefined, t
 }
 
 /** `valuations`: the asset's own, by ascending date. `days`: the day each history month is read at. */
-const assetItem = (
-  asset: AssetRow,
-  valuations: ReadonlyArray<ValuationRow>,
-  days: ReadonlyArray<Day>,
-  today: Day,
-  trend: CoinTrend | null,
-): WealthItem => {
+const assetItem = (asset: AssetRow, valuations: ReadonlyArray<ValuationRow>, days: ReadonlyArray<Day>, today: Day, trend: CoinTrend | null): WealthItem => {
   const source = asset.source
   // Computed once for today and every month of the history.
   const schedule = source.kind === "loan" ? loanSchedule(source) : []
@@ -442,50 +443,49 @@ export class Wealth extends Context.Service<
           }
         })
 
-      const overviewOf = (withAccounts: boolean) => Effect.gen(function* () {
-        const today = yield* settings.today
-        const current = monthOf(today)
-        const months = monthRange(addMonths(current, -HISTORY_MONTHS), current)
-        // Past months are read at their last day, the current one today.
-        const days = months.map((m) => (m === current ? today : lastDay(m)))
-        const [rows, valuations, lastAuto, trends, accountData] = yield* Effect.all(
-          [
-            loadAssets,
-            loadValuations(days[0]!),
-            lastAutomaticDates,
-            coinTrends,
-            withAccounts ? accountRows(firstDay(months[0]!), today) : Effect.succeed({ accounts: [], monthly: [] }),
-          ],
-          { concurrency: "unbounded" },
-        )
+      const overviewOf = (withAccounts: boolean) =>
+        Effect.gen(function* () {
+          const today = yield* settings.today
+          const current = monthOf(today)
+          const months = monthRange(addMonths(current, -HISTORY_MONTHS), current)
+          // Past months are read at their last day, the current one today.
+          const days = months.map((m) => (m === current ? today : lastDay(m)))
+          const [rows, valuations, lastAuto, trends, accountData] = yield* Effect.all(
+            [
+              loadAssets,
+              loadValuations(days[0]!),
+              lastAutomaticDates,
+              coinTrends,
+              withAccounts ? accountRows(firstDay(months[0]!), today) : Effect.succeed({ accounts: [], monthly: [] }),
+            ],
+            { concurrency: "unbounded" },
+          )
 
-        const byAsset = groupBy(valuations, (v) => v.assetId)
-        const accounts = accountItems(accountData.accounts, accountData.monthly, months, today)
-        const trendOf = (a: AssetRow) => (a.source.kind === "crypto" ? (trends.get(a.source.coinId) ?? null) : null)
-        const items = [...rows.map((a) => assetItem(a, byAsset.get(a.id) ?? [], days, today, trendOf(a))), ...accounts.open]
-        const closed = accounts.closed
+          const byAsset = groupBy(valuations, (v) => v.assetId)
+          const accounts = accountItems(accountData.accounts, accountData.monthly, months, today)
+          const trendOf = (a: AssetRow) => (a.source.kind === "crypto" ? (trends.get(a.source.coinId) ?? null) : null)
+          const items = [...rows.map((a) => assetItem(a, byAsset.get(a.id) ?? [], days, today, trendOf(a))), ...accounts.open]
+          const closed = accounts.closed
 
-        const history = months.map(
-          (_, i) => items.reduce((sum, item) => sum + item.history[i]!, 0) + closed.reduce((sum, c) => sum + c.history[i]!, 0),
-        )
-        const netWorth = items.reduce((sum, item) => sum + item.value, 0)
-        const change = historyChange(history, months, netWorth)
-        return {
-          today,
-          months,
-          netWorth,
-          change,
-          allocation: allocation(items),
-          history,
-          items,
-          closed,
-          excluded: accounts.excluded,
-          // A coin CoinGecko no longer lists is marked as tried today, so it does not refresh on every visit.
-          needsRefresh: rows.some(
-            (a) => refreshDue(a.source, lastAuto.get(a.id) ?? null, today) && !(a.source.kind === "crypto" && trends.get(a.source.coinId)?.date === today),
-          ),
-        } satisfies WealthOverview
-      })
+          const history = months.map((_, i) => items.reduce((sum, item) => sum + item.history[i]!, 0) + closed.reduce((sum, c) => sum + c.history[i]!, 0))
+          const netWorth = items.reduce((sum, item) => sum + item.value, 0)
+          const change = historyChange(history, months, netWorth)
+          return {
+            today,
+            months,
+            netWorth,
+            change,
+            allocation: allocation(items),
+            history,
+            items,
+            closed,
+            excluded: accounts.excluded,
+            // A coin CoinGecko no longer lists is marked as tried today, so it does not refresh on every visit.
+            needsRefresh: rows.some(
+              (a) => refreshDue(a.source, lastAuto.get(a.id) ?? null, today) && !(a.source.kind === "crypto" && trends.get(a.source.coinId)?.date === today),
+            ),
+          } satisfies WealthOverview
+        })
       const overview = overviewOf(true).pipe(Effect.withSpan("Wealth.overview"))
       const assetsOverview = overviewOf(false).pipe(Effect.withSpan("Wealth.assetsOverview"))
 
@@ -531,7 +531,13 @@ export class Wealth extends Context.Service<
         const rows: Array<{ assetId: string; date: Day; amount: number; source: string; unitPrice: number }> = []
         if (missing.length === 0) return rows
         const keyOf = (s: ValuationSource) =>
-          s.kind === "crypto" ? `crypto|${s.coinId}` : s.kind === "stock" ? `stock|${s.symbol}` : s.kind === "real_estate" ? `dvf|${s.inseeCode}|${s.propertyType}` : null
+          s.kind === "crypto"
+            ? `crypto|${s.coinId}`
+            : s.kind === "stock"
+              ? `stock|${s.symbol}`
+              : s.kind === "real_estate"
+                ? `dvf|${s.inseeCode}|${s.propertyType}`
+                : null
         const keys = [...new Set(missing.flatMap(({ asset }) => keyOf(asset.source) ?? []))]
         const histories = new Map(
           yield* Effect.forEach(
@@ -600,9 +606,7 @@ export class Wealth extends Context.Service<
             .all<{ id: string; historyDate: Day | null; daysSince: number }>(),
         )
         const known = new Map(results.map((r) => [r.id, r]))
-        const complete = new Set(
-          results.filter((r) => r.historyDate !== null && r.daysSince >= diffDays(r.historyDate, today) - 1).map((r) => r.id),
-        )
+        const complete = new Set(results.filter((r) => r.historyDate !== null && r.daysSince >= diffDays(r.historyDate, today) - 1).map((r) => r.id))
         const rank = (id: string) => (backfill.has(id) ? 0 : known.get(id)?.historyDate ? 2 : 1)
         const missing = coinIds.filter((id) => !complete.has(id)).toSorted((a, b) => rank(a) - rank(b))
         const writes: D1PreparedStatement[] = []
@@ -619,7 +623,13 @@ export class Wealth extends Context.Service<
           }
           histories.set(coinId, history.success)
           writes.push(
-            ...bulkInsertStatements(db.d1, "coin_prices", ["coin_id", "date", "price"], history.success.map((p) => [coinId, p.date, p.price]), "replace"),
+            ...bulkInsertStatements(
+              db.d1,
+              "coin_prices",
+              ["coin_id", "date", "price"],
+              history.success.map((p) => [coinId, p.date, p.price]),
+              "replace",
+            ),
             db.d1
               .prepare("INSERT INTO coins (id, history_date) VALUES (?1, ?2) ON CONFLICT (id) DO UPDATE SET history_date = excluded.history_date")
               .bind(coinId, today),
@@ -659,9 +669,7 @@ export class Wealth extends Context.Service<
           concurrency: "unbounded",
         })
         const wanted = options.ids ? new Set(options.ids) : null
-        const due = rows.filter((a) =>
-          wanted ? wanted.has(a.id) && isAutomaticSource(a.source) : refreshDue(a.source, lastAuto.get(a.id) ?? null, today),
-        )
+        const due = rows.filter((a) => (wanted ? wanted.has(a.id) && isAutomaticSource(a.source) : refreshDue(a.source, lastAuto.get(a.id) ?? null, today)))
         const failures: RefreshResult["failures"] = []
         const estimates: Array<{ assetId: string; amount: number; source: string; unitPrice: number; asOf?: Month }> = []
         const fail = (a: AssetRow, message: string) => failures.push({ assetId: a.id, name: a.name, message })
@@ -683,7 +691,10 @@ export class Wealth extends Context.Service<
               dvfKeys,
               (key) => {
                 const [insee, type] = key.split("|") as [string, PropertyType]
-                return market.dvfPricePerM2(insee, type).pipe(Effect.result, Effect.map((r) => [key, r] as const))
+                return market.dvfPricePerM2(insee, type).pipe(
+                  Effect.result,
+                  Effect.map((r) => [key, r] as const),
+                )
               },
               { concurrency: 2 },
             ),
@@ -748,13 +759,17 @@ export class Wealth extends Context.Service<
               )
               .bind(id, today, change24h, change7d, sparkline, at),
           ),
-          ...bulkInsertStatements(db.d1, "coin_prices", ["coin_id", "date", "price"], markets.map(([id, m]) => [id, today, m.price]), "replace"),
+          ...bulkInsertStatements(
+            db.d1,
+            "coin_prices",
+            ["coin_id", "date", "price"],
+            markets.map(([id, m]) => [id, today, m.price]),
+            "replace",
+          ),
           ...estimates.flatMap((e) => [
             db.d1.prepare("DELETE FROM asset_valuations WHERE asset_id = ? AND date = ? AND automatic = 1").bind(e.assetId, today),
             db.d1
-              .prepare(
-                "INSERT INTO asset_valuations (id, asset_id, date, amount, source, unit_price, as_of, automatic) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
-              )
+              .prepare("INSERT INTO asset_valuations (id, asset_id, date, amount, source, unit_price, as_of, automatic) VALUES (?, ?, ?, ?, ?, ?, ?, 1)")
               .bind(newId(), e.assetId, today, e.amount, e.source, e.unitPrice, e.asOf ?? null),
           ]),
         ])
@@ -784,9 +799,7 @@ export class Wealth extends Context.Service<
         // Best effort: once the asset is inserted, nothing may fail the creation, or a retry would
         // add it a second time. The wealth page fetches the missing estimate on its next refresh.
         if (isAutomaticSource(input.source)) {
-          yield* refresh({ ids: [id] }).pipe(
-            Effect.catchCause((cause) => Effect.logWarning("Première estimation impossible", { id, cause })),
-          )
+          yield* refresh({ ids: [id] }).pipe(Effect.catchCause((cause) => Effect.logWarning("Première estimation impossible", { id, cause })))
         }
         return id
       })

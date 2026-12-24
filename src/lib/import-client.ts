@@ -103,12 +103,7 @@ const importChunks = async (
   return progress
 }
 
-export const runBundleImport = async (
-  bundle: ImportBundle,
-  include: ImportInclude,
-  api: ImportApi,
-  onProgress: (p: ImportProgress) => void = () => {},
-) => {
+export const runBundleImport = async (bundle: ImportBundle, include: ImportInclude, api: ImportApi, onProgress: (p: ImportProgress) => void = () => {}) => {
   const maps = await api.importStructure({
     structure: structureOf(bundle),
     include: { budgets: include.budgets, rules: include.rules, schedules: include.schedules },
@@ -174,7 +169,7 @@ export const countBundleDuplicates = async (
     }))
     .sort((a, b) => compareIso(a.date, b.date))
   let total = 0
-  for (let start = 0; start < probes.length; ) {
+  for (let start = 0; start < probes.length;) {
     if (cancelled()) return null
     let end = Math.min(start + PROBES_PER_REQUEST, probes.length)
     while (end < probes.length && probes[end]!.date === probes[end - 1]!.date) end++

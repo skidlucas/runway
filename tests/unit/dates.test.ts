@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest"
-import { addDays, addMonths, compareIso, diffDays, formatDayInput, formatDayNear, formatDayShort, isDay, isMonth, lastDay, monthRange, parseDayInput, todayIn, weekday } from "#domain/dates"
+import {
+  addDays,
+  addMonths,
+  compareIso,
+  diffDays,
+  formatDayInput,
+  formatDayNear,
+  formatDayShort,
+  isDay,
+  isMonth,
+  lastDay,
+  monthRange,
+  parseDayInput,
+  todayIn,
+  weekday,
+} from "#domain/dates"
 import { nextOnOrAfter } from "#domain/recurrence"
 
 describe("calendar edges", () => {

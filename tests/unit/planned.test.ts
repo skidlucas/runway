@@ -41,7 +41,11 @@ describe("plannedByCategory", () => {
   it("drops an occurrence of the month that was skipped", () => {
     const skipped = schedule("per", -5000, monthly, "2025-02-08", { nextDate: "2026-11-08" })
     expect(plannedByCategory([skipped], "2026-10", none).has("cat")).toBe(false)
-    const weekly = schedule("courses", -3000, { unit: "week", interval: 1 }, "2026-10-02", { nextDate: "2026-10-16", lastBooked: "2026-10-02", bookedInMonth: 1 })
+    const weekly = schedule("courses", -3000, { unit: "week", interval: 1 }, "2026-10-02", {
+      nextDate: "2026-10-16",
+      lastBooked: "2026-10-02",
+      bookedInMonth: 1,
+    })
     // Fridays of October 2026: the 2nd booked, the 9th skipped, the 16th, 23rd and 30th to come.
     expect(plannedByCategory([weekly], "2026-10", none).get("cat")?.lines[0]).toMatchObject({ date: "2026-10-02", count: 4 })
   })
@@ -61,11 +65,7 @@ describe("plannedByCategory", () => {
   })
 
   it("meets the nearest due date when several spaced-out schedules share a category", () => {
-    const planned = plannedByCategory(
-      [schedule("taxe", -120000, yearly, "2027-10-15"), schedule("entretien", -30000, yearly, "2027-02-10")],
-      "2027-01",
-      none,
-    )
+    const planned = plannedByCategory([schedule("taxe", -120000, yearly, "2027-10-15"), schedule("entretien", -30000, yearly, "2027-02-10")], "2027-01", none)
     // 300 € in 2 months (150 €/month) beats 1 500 € in 10 months (150 €/month): both hold at 150 €.
     expect(planned.get("cat")?.amount).toBe(15000)
     expect(planned.get("cat")?.lines.map((l) => l.scheduleId)).toEqual(["entretien", "taxe"])
@@ -77,11 +77,7 @@ describe("plannedByCategory", () => {
   })
 
   it("adds the dues of the month to the amount set aside", () => {
-    const planned = plannedByCategory(
-      [schedule("box", -3000, monthly, "2026-01-12"), schedule("assurance", -24000, yearly, "2027-03-01")],
-      "2027-01",
-      none,
-    )
+    const planned = plannedByCategory([schedule("box", -3000, monthly, "2026-01-12"), schedule("assurance", -24000, yearly, "2027-03-01")], "2027-01", none)
     expect(planned.get("cat")).toMatchObject({ due: 3000, setAside: 8000, amount: 11000 })
   })
 

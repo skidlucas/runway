@@ -53,7 +53,13 @@ const statsOf = (bundle: ImportBundle) => {
   return stats
 }
 
-const Included = Schema.Struct({ transactions: Schema.Boolean, budgets: Schema.Boolean, rules: Schema.Boolean, schedules: Schema.Boolean, extras: Schema.Boolean })
+const Included = Schema.Struct({
+  transactions: Schema.Boolean,
+  budgets: Schema.Boolean,
+  rules: Schema.Boolean,
+  schedules: Schema.Boolean,
+  extras: Schema.Boolean,
+})
 type Included = typeof Included.Type
 const Optional = Schema.Literals(["transactions", "budgets", "rules", "schedules", "extras"])
 type Optional = typeof Optional.Type
@@ -215,10 +221,12 @@ export const BundleImportDialog = Html.component({
             }),
           ),
           m.progress && m.progress.total > 0
-            ? h.div.class("mx-5 mb-4 flex flex-col gap-1.5").children(
-                ProgressBar(h, m.progress.done / m.progress.total),
-                h.span.class("num text-[12px] text-muted").children(`${fmt.format(m.progress.done)} / ${fmt.format(m.progress.total)}`),
-              )
+            ? h.div
+                .class("mx-5 mb-4 flex flex-col gap-1.5")
+                .children(
+                  ProgressBar(h, m.progress.done / m.progress.total),
+                  h.span.class("num text-[12px] text-muted").children(`${fmt.format(m.progress.done)} / ${fmt.format(m.progress.total)}`),
+                )
             : null,
         ],
         footer: [
@@ -302,7 +310,9 @@ export const BankImportDialog = Html.component({
     PickedAccount: ($, { accountId }) => $.evolve({ accountId, overlay: null }),
     Mapped: ($, { mapping }) => {
       const rows = $.props.file.guessed?.rows
-      return rows ? $.evolve({ mapping, overlay: null }).run(MapCsv.make({ rows, mapping }).pipe(Command.map((parsed) => BankMessage.Parsed({ parsed })))) : $.model
+      return rows
+        ? $.evolve({ mapping, overlay: null }).run(MapCsv.make({ rows, mapping }).pipe(Command.map((parsed) => BankMessage.Parsed({ parsed }))))
+        : $.model
     },
     Parsed: ($, { parsed }) => $.evolve({ parsed }),
     ToggledRules: ($, { applyRules }) => $.evolve({ applyRules }),
@@ -344,7 +354,8 @@ export const BankImportDialog = Html.component({
               onOverlay,
               ariaLabel: label,
               value: mapping[key] === null ? "" : String(mapping[key]),
-              onChange: (value) => BankMessage.Mapped({ mapping: { ...mapping, [key]: key === "date" || key === "payee" ? Number(value || mapping[key]) : column(value) } }),
+              onChange: (value) =>
+                BankMessage.Mapped({ mapping: { ...mapping, [key]: key === "date" || key === "payee" ? Number(value || mapping[key]) : column(value) } }),
               options: columnOptions,
               ...(placeholder === undefined ? {} : { placeholder }),
             }),
@@ -362,7 +373,14 @@ export const BankImportDialog = Html.component({
           label: "Dans le compte",
           group: true,
           children: accounts.length
-            ? AccountSelect(h, { id: "account", overlay: m.overlay, onOverlay, accounts, value: accountId, onChange: (id) => BankMessage.PickedAccount({ accountId: id }) })
+            ? AccountSelect(h, {
+                id: "account",
+                overlay: m.overlay,
+                onOverlay,
+                accounts,
+                value: accountId,
+                onChange: (id) => BankMessage.PickedAccount({ accountId: id }),
+              })
             : h.span.class("text-warning").children("Crée d'abord un compte."),
         }),
         mapping
@@ -415,10 +433,12 @@ export const BankImportDialog = Html.component({
         m.progress ? ProgressBar(h, m.progress.done / Math.max(1, m.progress.total)) : null,
       ),
       footer: [
-        h.div.class("flex items-center gap-2 text-muted").children(
-          Switch(h, { checked: m.applyRules, label: "Appliquer les règles", onChange: (applyRules) => BankMessage.ToggledRules({ applyRules }) }),
-          "Catégoriser avec les règles",
-        ),
+        h.div
+          .class("flex items-center gap-2 text-muted")
+          .children(
+            Switch(h, { checked: m.applyRules, label: "Appliquer les règles", onChange: (applyRules) => BankMessage.ToggledRules({ applyRules }) }),
+            "Catégoriser avec les règles",
+          ),
         h.div.class("flex gap-2").children(
           Button(h, { disabled: m.running }).on("click", BankMessage.Cancelled()).children("Annuler"),
           Button(h, { variant: "primary", loading: m.running, disabled: !accountId || total === 0 })

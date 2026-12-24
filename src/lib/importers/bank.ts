@@ -29,12 +29,7 @@ export type ParsedBankFile = { transactions: BankTransaction[]; errors: number }
 
 export type CsvPreview = { rows: string[][]; mapping: CsvMapping; headers: string[] }
 
-const norm = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .trim()
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim()
 
 export const parseCsvText = (text: string): string[][] => {
   const result = Papa.parse<string[]>(text.replace(/^﻿/, ""), { skipEmptyLines: "greedy" })
@@ -157,7 +152,12 @@ const ofxField = (block: string, tag: string) => {
 }
 
 const decodeEntities = (s: string) =>
-  s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&apos;/g, "'").replace(/&quot;/g, '"')
+  s
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&apos;/g, "'")
+    .replace(/&quot;/g, '"')
 
 /** Handles both SGML (OFX 1.x, no closing tags) and XML (OFX 2.x) statements. */
 export const parseOfx = (text: string): ParsedBankFile => {

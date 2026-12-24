@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 160,
+  "semi": false,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "ignorePatterns": [
+    "**/node_modules",
+    "dist",
+    "drizzle",
+    "**/*.css",
+    "**/*.md",
+    "index.html",
+    "public",
+    "tsconfig.json",
+    "scripts/bench/results",
+    "tests/fixtures"
+  ]
+}

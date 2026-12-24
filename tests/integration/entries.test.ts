@@ -64,7 +64,9 @@ describe("Entries", () => {
       ),
     )
     const recorded = await h.run(
-      Entries.use((e) => e.record({ accountId: checking, date: "2026-10-09", amount: -1_200, payee: { kind: "name", name: "Cinéma" }, notes: "Avant-première" })),
+      Entries.use((e) =>
+        e.record({ accountId: checking, date: "2026-10-09", amount: -1_200, payee: { kind: "name", name: "Cinéma" }, notes: "Avant-première" }),
+      ),
     )
     expect(recorded).toMatchObject({ kind: "schedule", date: "2026-10-09" })
     expect(await transaction(recorded.id)).toBeNull()
@@ -143,7 +145,9 @@ describe("Entries", () => {
 
   it("plans a moved transfer from its budget side and removes both sides", async () => {
     const id = await h.run(
-      Transactions.use((t) => t.create({ accountId: checking, date: "2026-10-02", amount: -4_000, payee: { kind: "transfer", accountId: broker }, categoryId: groceries })),
+      Transactions.use((t) =>
+        t.create({ accountId: checking, date: "2026-10-02", amount: -4_000, payee: { kind: "transfer", accountId: broker }, categoryId: groceries }),
+      ),
     )
     const mirror = (await h.run(Transactions.use((t) => t.get(id)))).transferId!
     const recorded = await h.run(Entries.use((e) => e.amend(mirror, { date: "2026-10-15" })))
@@ -171,7 +175,9 @@ describe("Entries", () => {
     const account = await h.run(
       Accounts.use((a) => a.create({ name: "Rapproché", kind: "checking", offBudget: false, startingBalance: 1_000, startingDate: "2026-01-01" })),
     )
-    const reconciled = await h.run(Transactions.use((t) => t.create({ accountId: account, date: "2026-10-02", amount: -100, payee: { kind: "none" }, cleared: true })))
+    const reconciled = await h.run(
+      Transactions.use((t) => t.create({ accountId: account, date: "2026-10-02", amount: -100, payee: { kind: "none" }, cleared: true })),
+    )
     await h.run(Accounts.use((a) => a.reconcile(account, 900)))
     expect(await h.fail(Entries.use((e) => e.amend(reconciled, { date: "2026-10-12" })))).toMatchObject({ _tag: "Invalid" })
   })

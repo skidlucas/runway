@@ -39,7 +39,9 @@ describe("Reports and dashboards", () => {
     await tx(`${lastMonth}-03`, -90_000, rent, "Propriétaire")
     await tx(`${lastMonth}-01`, -5_000, food)
     await tx(`${month}-01`, -2_000, food)
-    await h.run(Transactions.use((t) => t.create({ accountId: checking, date: `${month}-01`, amount: -10_000, payee: { kind: "transfer", accountId: savings } })))
+    await h.run(
+      Transactions.use((t) => t.create({ accountId: checking, date: `${month}-01`, amount: -10_000, payee: { kind: "transfer", accountId: savings } })),
+    )
   }, 60_000)
   afterAll(() => h?.dispose())
 

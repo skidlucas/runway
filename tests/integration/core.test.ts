@@ -172,7 +172,12 @@ describe("core flows on D1", () => {
 
   it("counts the register only on its first page and carries the balance across pages", async () => {
     const account = await openAccount(10000, "2026-09-30")
-    for (const [day, amount] of [["01", -100], ["02", -200], ["03", -300], ["04", -400]] as const) {
+    for (const [day, amount] of [
+      ["01", -100],
+      ["02", -200],
+      ["03", -300],
+      ["04", -400],
+    ] as const) {
       await h.run(Transactions.use((t) => t.create({ accountId: account, date: `2026-10-${day}`, amount, payee: { kind: "none" }, categoryId: null })))
     }
     const first = await h.run(Transactions.use((t) => t.list({ accountId: account, limit: 2 })))
@@ -187,7 +192,7 @@ describe("core flows on D1", () => {
     for (const filter of [{ accountId: ids.checking }, {}, { categoryId: ids.courses }]) {
       const whole = await h.run(Transactions.use((t) => t.list({ ...filter, limit: 1000 })))
       const paged: typeof whole.rows = []
-      for (let after = undefined as (typeof whole)["next"] | undefined; ; ) {
+      for (let after = undefined as (typeof whole)["next"] | undefined; ;) {
         const page: typeof whole = await h.run(Transactions.use((t) => t.list({ ...filter, limit: 2, ...(after ? { after } : {}) })))
         paged.push(...page.rows)
         if (!page.next) break
@@ -209,7 +214,16 @@ describe("core flows on D1", () => {
     const account = await openAccount(50000)
     await h.run(Transactions.use((t) => t.create({ accountId: account, date: "2026-10-02", amount: -1234, payee: { kind: "none" }, categoryId: null })))
     await h.run(
-      Transactions.use((t) => t.list({ accountId: account })).pipe(Effect.flatMap((p) => Transactions.use((t) => t.setCleared(p.rows.map((r) => r.id), true)))),
+      Transactions.use((t) => t.list({ accountId: account })).pipe(
+        Effect.flatMap((p) =>
+          Transactions.use((t) =>
+            t.setCleared(
+              p.rows.map((r) => r.id),
+              true,
+            ),
+          ),
+        ),
+      ),
     )
     const before = (await h.run(Accounts.use((a) => a.list))).find((a) => a.id === account)!
     expect(before.clearedBalance).toBe(48766)
@@ -257,7 +271,10 @@ describe("demo data", () => {
       const result = await fresh.run(Demo.use((d) => d.seed))
       expect(result.transactions).toBe(DEMO_TRANSACTIONS)
       const accounts = await fresh.run(Accounts.use((a) => a.list))
-      expect(accounts.map((a) => [a.name, a.transactionCount])).toEqual([["Compte courant", 268], ["Livret A", 14]])
+      expect(accounts.map((a) => [a.name, a.transactionCount])).toEqual([
+        ["Compte courant", 268],
+        ["Livret A", 14],
+      ])
       const forecast = await fresh.run(ForecastService.use((f) => f.month()))
       expect(forecast.upcoming.length).toBe(3)
       expect(forecast.days.length).toBe(31)

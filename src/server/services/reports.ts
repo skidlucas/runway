@@ -73,13 +73,15 @@ export class Reports extends Context.Service<
                  WHERE t.parent_id IS NULL AND a.in_net_worth = 1 AND t.date < ?`,
               )
               .bind(firstDay(w.from)),
-            d1.prepare(
-              `SELECT substr(t.date, 1, 7) AS month, SUM(t.amount) AS total FROM transactions t JOIN accounts a ON a.id = t.account_id
+            d1
+              .prepare(
+                `SELECT substr(t.date, 1, 7) AS month, SUM(t.amount) AS total FROM transactions t JOIN accounts a ON a.id = t.account_id
                WHERE t.parent_id IS NULL AND a.in_net_worth = 1 AND t.date >= ? AND t.date <= ? GROUP BY 1`,
-            ).bind(firstDay(w.from), w.today),
+              )
+              .bind(firstDay(w.from), w.today),
           ])
           return {
-            opening: ((opening?.results?.[0] as { total: number } | undefined)?.total ?? 0),
+            opening: (opening?.results?.[0] as { total: number } | undefined)?.total ?? 0,
             monthly: (monthly?.results ?? []) as Array<{ month: Month; total: number }>,
           }
         })

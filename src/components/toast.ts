@@ -186,8 +186,13 @@ export class ShowToast extends Command.Service<ShowToast>()("components/ShowToas
     duration: Schema.optional(Schema.Number),
   },
 }) {
-  static readonly layer = this.toLayer(Toasts.useSync((toasts) => ({ message, tone, undoId, duration }) =>
-      toasts.show(message, { ...(tone ? { tone } : {}), ...(undoId ? { undoId } : {}), ...(duration ? { duration } : {}) })))
+  static readonly layer = this.toLayer(
+    Toasts.useSync(
+      (toasts) =>
+        ({ message, tone, undoId, duration }) =>
+          toasts.show(message, { ...(tone ? { tone } : {}), ...(undoId ? { undoId } : {}), ...(duration ? { duration } : {}) }),
+    ),
+  )
 }
 
 export const toast = (message: string, tone?: Toast["tone"]) => ShowToast.make(tone ? { message, tone } : { message })
@@ -205,7 +210,13 @@ export const undoToast = (message: string, undoId: string) => ShowToast.make({ m
 export class ShowFailure extends Command.Service<ShowFailure>()("components/ShowFailure", {
   args: { error: Schema.Unknown },
 }) {
-  static readonly layer = this.toLayer(Toasts.useSync((toasts) => ({ error }) => toasts.failed(error)))
+  static readonly layer = this.toLayer(
+    Toasts.useSync(
+      (toasts) =>
+        ({ error }) =>
+          toasts.failed(error),
+    ),
+  )
 }
 
 export const showFailure = (error: unknown) => ShowFailure.make({ error })
@@ -213,11 +224,23 @@ export const showFailure = (error: unknown) => ShowFailure.make({ error })
 class HoldToast extends Command.Service<HoldToast>()("components/HoldToast", {
   args: { id: Schema.Number, held: Schema.Boolean },
 }) {
-  static readonly layer = this.toLayer(Toasts.useSync((toasts) => ({ id, held }) => toasts.hold(id, held)))
+  static readonly layer = this.toLayer(
+    Toasts.useSync(
+      (toasts) =>
+        ({ id, held }) =>
+          toasts.hold(id, held),
+    ),
+  )
 }
 
 class DismissToast extends Command.Service<DismissToast>()("components/DismissToast", { args: { id: Schema.Number } }) {
-  static readonly layer = this.toLayer(Toasts.useSync((toasts) => ({ id }) => toasts.dismiss(id)))
+  static readonly layer = this.toLayer(
+    Toasts.useSync(
+      (toasts) =>
+        ({ id }) =>
+          toasts.dismiss(id),
+    ),
+  )
 }
 
 /** Restores the deleted operations an undo offer names. The app provides it: only it knows how. */
@@ -252,17 +275,12 @@ const ToasterNoDeps = Html.component({
     ClickedUndo: ($, { id, undoId }) => $.run(UndoToast.make({ undoId })).run(DismissToast.make({ id })),
   },
   subscriptions: () => [
-    Subscription.make(
-      "toasts",
-      Stream.unwrap(Toasts.useSync((toasts) => toasts.changes)).pipe(Stream.map((state) => ToasterMessage.ChangedToasts(state))),
-    ),
+    Subscription.make("toasts", Stream.unwrap(Toasts.useSync((toasts) => toasts.changes)).pipe(Stream.map((state) => ToasterMessage.ChangedToasts(state)))),
   ],
   view: (h, model) =>
     h.div
       .attr("role", "status")
-      .class(
-        "pointer-events-none fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-md:bottom-[calc(140px+env(safe-area-inset-bottom))] max-md:left-4",
-      )
+      .class("pointer-events-none fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-md:bottom-[calc(140px+env(safe-area-inset-bottom))] max-md:left-4")
       .children(
         (model.dialogOpen ? model.toasts.filter((t) => t.tone === "error") : model.toasts).map((t) =>
           h.div

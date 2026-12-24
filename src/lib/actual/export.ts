@@ -169,23 +169,24 @@ export const buildActualExport = (
       const byName = {
         payee: { op: "is", field: "description", value: s.payeeId, type: "id" },
         account: { op: "is", field: "acct", value: s.accountId, type: "id" },
-        date: s.recurrence.unit === "once"
-          ? { op: "is", field: "date", type: "date", value: s.startDate }
-          : {
-              op: "isapprox",
-              field: "date",
-              type: "date",
-              value: {
-                start: s.startDate,
-                frequency: FREQUENCY[s.recurrence.unit],
-                interval: s.recurrence.interval,
-                patterns: [],
-                skipWeekend: s.recurrence.skipWeekend === true,
-                weekendSolveMode: "after",
-                endMode: s.endDate ? "on_date" : "never",
-                ...(s.endDate ? { endDate: s.endDate } : {}),
+        date:
+          s.recurrence.unit === "once"
+            ? { op: "is", field: "date", type: "date", value: s.startDate }
+            : {
+                op: "isapprox",
+                field: "date",
+                type: "date",
+                value: {
+                  start: s.startDate,
+                  frequency: FREQUENCY[s.recurrence.unit],
+                  interval: s.recurrence.interval,
+                  patterns: [],
+                  skipWeekend: s.recurrence.skipWeekend === true,
+                  weekendSolveMode: "after",
+                  endMode: s.endDate ? "on_date" : "never",
+                  ...(s.endDate ? { endDate: s.endDate } : {}),
+                },
               },
-            },
         amount: { op: "isapprox", field: "amount", value: s.amount, type: "number" },
       }
       const conditions = SCHEDULE_CONDITIONS.map((name) => byName[name])

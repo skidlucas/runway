@@ -17,7 +17,10 @@ export const open = async (page: Page, path: string) => {
 
 /** "1 457,50 €" / "−42,50 €" → cents. */
 export const cents = (text: string) => {
-  const cleaned = text.replace(/[\s  €]/g, "").replace("−", "-").replace(",", ".")
+  const cleaned = text
+    .replace(/[\s  €]/g, "")
+    .replace("−", "-")
+    .replace(",", ".")
   return Math.round(Number(cleaned) * 100)
 }
 
@@ -42,8 +45,7 @@ export const pickInCommand = async (page: Page, trigger: Locator, query: string,
 }
 
 /** The register row of an account, from the accounts page. */
-export const accountLink = (page: Page, name: string) =>
-  page.getByRole("main").getByRole("link", { name: new RegExp(`^${name}\\s`) })
+export const accountLink = (page: Page, name: string) => page.getByRole("main").getByRole("link", { name: new RegExp(`^${name}\\s`) })
 
 export const accountBalance = async (page: Page, name: string) => {
   await open(page, "/accounts")

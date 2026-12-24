@@ -100,7 +100,8 @@ export const PayeesSettings = Html.component({
     Merged: ($) => $.evolve({ merging: null, selected: [] }),
     AskedCleanup: ($, { open }) => $.evolve({ cleaning: open, overlay: null }),
     ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
-    ConfirmedCleanup: ($) => $.evolve({ cleaning: false }).run(DeleteUnusedPayees.make({}).pipe(act((deleted) => Message.CleanedUp({ deleted }), { awaitRefresh: false }))),
+    ConfirmedCleanup: ($) =>
+      $.evolve({ cleaning: false }).run(DeleteUnusedPayees.make({}).pipe(act((deleted) => Message.CleanedUp({ deleted }), { awaitRefresh: false }))),
     CleanedUp: ($, { deleted }) => $.run(toast(`${count(deleted, "bénéficiaire")} ${plural(deleted, "supprimé")}`)),
   },
   view: (h, m) => {
@@ -116,9 +117,7 @@ export const PayeesSettings = Html.component({
         title: "Réglages",
         crumb: "Bénéficiaires",
         right: [
-          chosen.length >= 2
-            ? Button(h, { variant: "primary" }).on("click", Message.OpenedMerge()).children(`Fusionner ${chosen.length} bénéficiaires`)
-            : null,
+          chosen.length >= 2 ? Button(h, { variant: "primary" }).on("click", Message.OpenedMerge()).children(`Fusionner ${chosen.length} bénéficiaires`) : null,
           h.reads.app.mobile
             ? Menu(h, {
                 id: "actions",
@@ -127,7 +126,9 @@ export const PayeesSettings = Html.component({
                 trigger: IconButton(h, { label: "Actions", icon: MoreHorizontal }),
                 items: [{ label: "Supprimer les inutilisés", icon: Trash2, danger: true, msg: Message.AskedCleanup({ open: true }) }],
               })
-            : Button(h, { variant: "ghost", loading: h.isRunning(DeleteUnusedPayees) }).on("click", Message.AskedCleanup({ open: true })).children("Supprimer les inutilisés"),
+            : Button(h, { variant: "ghost", loading: h.isRunning(DeleteUnusedPayees) })
+                .on("click", Message.AskedCleanup({ open: true }))
+                .children("Supprimer les inutilisés"),
         ],
       }),
       search.wrap(
@@ -142,33 +143,45 @@ export const PayeesSettings = Html.component({
           : SkeletonRows(h)
         : list.length === 0
           ? EmptyState(h, {
-              title: m.filter.trim() === "" ? "Aucun bénéficiaire pour l'instant : ils apparaissent avec vos opérations." : `Aucun bénéficiaire ne correspond à « ${m.filter.trim()} ».`,
+              title:
+                m.filter.trim() === ""
+                  ? "Aucun bénéficiaire pour l'instant : ils apparaissent avec vos opérations."
+                  : `Aucun bénéficiaire ne correspond à « ${m.filter.trim()} ».`,
             })
           : h.div.children(
-            h.div
-              .class(COLUMNS, "h-[34px] border-y border-line text-[12px] text-faint")
-              .children(
-                h.span,
-                h.span.children("Nom"),
-                h.span.class("max-md:hidden").children("Catégorie habituelle"),
-                h.span.class("text-right").children("Opérations"),
-                h.span.class("text-right max-md:hidden").children("Dernière"),
-              ),
-            VirtualList(h, {
-              key: "payees",
-              props: { count: list.length, itemSize: h.reads.app.mobile ? 44 : 36, keys: list.map((p) => p.id), overscan: 10, initialCount: 30, layout: "absolute" },
-              view: (rows) =>
-                rows.list(h.div).children(
-                  rows.items.map((index) => {
-                    const p = list[index]!
-                    return rows
-                      .item({ element: h.div.key(p.id).class(COLUMNS, "h-9 max-md:h-[44px] border-b border-line-subtle hover:bg-hover"), index })
-                      .children(payeeLine(h, p, selected.has(p.id), p.lastCategoryId ? names.get(p.lastCategoryId) : undefined))
-                  }),
+              h.div
+                .class(COLUMNS, "h-[34px] border-y border-line text-[12px] text-faint")
+                .children(
+                  h.span,
+                  h.span.children("Nom"),
+                  h.span.class("max-md:hidden").children("Catégorie habituelle"),
+                  h.span.class("text-right").children("Opérations"),
+                  h.span.class("text-right max-md:hidden").children("Dernière"),
                 ),
-            }),
-          ),
-      m.merging ? MergeDialog(h, { key: "merge", props: { options: m.merging }, onEmit: (e) => (e._tag === "Merged" ? Message.Merged() : Message.ClosedMerge()) }) : null,
+              VirtualList(h, {
+                key: "payees",
+                props: {
+                  count: list.length,
+                  itemSize: h.reads.app.mobile ? 44 : 36,
+                  keys: list.map((p) => p.id),
+                  overscan: 10,
+                  initialCount: 30,
+                  layout: "absolute",
+                },
+                view: (rows) =>
+                  rows.list(h.div).children(
+                    rows.items.map((index) => {
+                      const p = list[index]!
+                      return rows
+                        .item({ element: h.div.key(p.id).class(COLUMNS, "h-9 max-md:h-[44px] border-b border-line-subtle hover:bg-hover"), index })
+                        .children(payeeLine(h, p, selected.has(p.id), p.lastCategoryId ? names.get(p.lastCategoryId) : undefined))
+                    }),
+                  ),
+              }),
+            ),
+      m.merging
+        ? MergeDialog(h, { key: "merge", props: { options: m.merging }, onEmit: (e) => (e._tag === "Merged" ? Message.Merged() : Message.ClosedMerge()) })
+        : null,
       Confirm(h, {
         key: "confirm-cleanup",
         open: m.cleaning,
@@ -216,8 +229,7 @@ const MergeDialog = Html.component({
   update: {
     Picked: ($, { target }) => $.evolve({ target }),
     ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
-    Submitted: ($) =>
-      $.run(MergePayees.make({ sourceIds: $.props.options.map((o) => o.id), targetId: $.model.target }).pipe(act(() => MergeMessage.Done()))),
+    Submitted: ($) => $.run(MergePayees.make({ sourceIds: $.props.options.map((o) => o.id), targetId: $.model.target }).pipe(act(() => MergeMessage.Done()))),
     Done: ($) => $.run(toastThen("Bénéficiaires fusionnés", MergeMessage.Announced())),
     Announced: ($) => $.emit({ _tag: "Merged" }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),
@@ -248,7 +260,9 @@ const MergeDialog = Html.component({
         ),
         footer: [
           h.span,
-          Button(h, { variant: "primary", loading: h.isRunning(MergePayees) }).on("click", MergeMessage.Submitted()).children("Fusionner"),
+          Button(h, { variant: "primary", loading: h.isRunning(MergePayees) })
+            .on("click", MergeMessage.Submitted())
+            .children("Fusionner"),
         ],
       }),
     )

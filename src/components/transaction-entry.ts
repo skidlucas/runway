@@ -144,8 +144,7 @@ export const TransactionEntry = Html.component({
     PickedKind: ($, { kind }) => $.evolve({ kind }),
     TypedAmount: ($, { amount }) => $.evolve({ amount }),
     PressedKey: ($, { key }) => $.evolve({ amount: pressKey($.model.amount, key) }),
-    TabbedTo: ($, { picker }) =>
-      $.evolve(picker === "payee" ? { payeeOpens: $.model.payeeOpens + 1 } : { categoryOpens: $.model.categoryOpens + 1 }),
+    TabbedTo: ($, { picker }) => $.evolve(picker === "payee" ? { payeeOpens: $.model.payeeOpens + 1 } : { categoryOpens: $.model.categoryOpens + 1 }),
     PickedPayee: ($, { payee }) => $.evolve(withPayee($.model, payee, dataOf($.queries.payees) ?? [])),
     PickedCategory: ($, { categoryId }) => $.evolve({ categoryId, categoryTouched: true }),
     PickedAccount: ($, { accountId }) => $.evolve({ accountId }),
@@ -250,7 +249,14 @@ export const TransactionEntry = Html.component({
           value: m.payee,
           ...(inline ? {} : { triggerId: "entry-payee", autoOpen: m.payeeOpens > 0 }),
           ...(accountId ? { currentAccountId: accountId } : {}),
-          ...(inline ? { variant: "inline", class: "min-w-0 flex-1", triggerClass: "justify-end text-right font-medium after:absolute after:inset-0", placeholder: "Choisir" } : {}),
+          ...(inline
+            ? {
+                variant: "inline",
+                class: "min-w-0 flex-1",
+                triggerClass: "justify-end text-right font-medium after:absolute after:inset-0",
+                placeholder: "Choisir",
+              }
+            : {}),
         },
         onEmit: ({ value }) => Message.PickedPayee({ payee: value }),
       })
@@ -261,7 +267,9 @@ export const TransactionEntry = Html.component({
           value: m.categoryId,
           ...(inline ? {} : { triggerId: "entry-category", autoOpen: m.categoryOpens > 0 }),
           available,
-          ...(inline ? { variant: "inline", class: "min-w-0", triggerClass: "justify-end text-right font-medium after:absolute after:inset-0", placeholder: "Choisir" } : {}),
+          ...(inline
+            ? { variant: "inline", class: "min-w-0", triggerClass: "justify-end text-right font-medium after:absolute after:inset-0", placeholder: "Choisir" }
+            : {}),
         },
         onEmit: ({ value }) => Message.PickedCategory({ categoryId: value }),
       })
@@ -312,7 +320,10 @@ export const TransactionEntry = Html.component({
               : null,
             h.div
               .attr("aria-live", "polite")
-              .class("flex shrink-0 items-end justify-center px-5 pb-3 pt-2 text-[46px] leading-[1.1] tall:pb-4 tall:text-[54px]", chips ? "tall:pt-3" : "tall:pt-8")
+              .class(
+                "flex shrink-0 items-end justify-center px-5 pb-3 pt-2 text-[46px] leading-[1.1] tall:pb-4 tall:text-[54px]",
+                chips ? "tall:pt-3" : "tall:pt-8",
+              )
               .children(
                 h.span
                   .class("display whitespace-nowrap")
@@ -324,13 +335,17 @@ export const TransactionEntry = Html.component({
               ),
             h.div.class("mx-5 flex shrink-0 flex-col rounded-[10px] border border-line").children(
               h.div.class(row).children(h.span.class("text-muted").children("Bénéficiaire"), payeePicker(true)),
-              h.div.class(row).children(
-                h.span.class("text-muted").children("Catégorie"),
-                h.span.class("flex min-w-0 flex-1 items-center justify-end gap-2").children(
-                  categoryPicker(true),
-                  remaining !== null ? h.span.class("num shrink-0 text-[12px]", remainingTone).children(`${formatMoney(remaining)} dispo`) : null,
+              h.div
+                .class(row)
+                .children(
+                  h.span.class("text-muted").children("Catégorie"),
+                  h.span
+                    .class("flex min-w-0 flex-1 items-center justify-end gap-2")
+                    .children(
+                      categoryPicker(true),
+                      remaining !== null ? h.span.class("num shrink-0 text-[12px]", remainingTone).children(`${formatMoney(remaining)} dispo`) : null,
+                    ),
                 ),
-              ),
               h.div.class(row).children(
                 h.span.class("text-muted").children("Compte"),
                 AccountSelect(h, {
@@ -363,10 +378,12 @@ export const TransactionEntry = Html.component({
               ),
               future
                 ? null
-                : h.div.class(rowBase).children(
-                    h.span.class("text-muted").children("Pointée"),
-                    Switch(h, { checked: m.cleared, onChange: (cleared) => Message.ToggledCleared({ cleared }), label: "Pointée" }),
-                  ),
+                : h.div
+                    .class(rowBase)
+                    .children(
+                      h.span.class("text-muted").children("Pointée"),
+                      Switch(h, { checked: m.cleared, onChange: (cleared) => Message.ToggledCleared({ cleared }), label: "Pointée" }),
+                    ),
             ),
             future ? h.p.class("mx-5 mt-2 shrink-0 text-[12px] text-muted").children("Datée dans le futur : sera créée comme échéance.") : null,
           ),
@@ -376,14 +393,18 @@ export const TransactionEntry = Html.component({
                 h.button
                   .key(k)
                   .attrs({ type: "button", "aria-label": k === "⌫" ? "Effacer" : k })
-                  .class(
-                    "display flex h-[46px] items-center justify-center tall:h-[50px] rounded-[9px] bg-cream text-[23px] text-ink active:opacity-80",
-                  )
+                  .class("display flex h-[46px] items-center justify-center tall:h-[50px] rounded-[9px] bg-cream text-[23px] text-ink active:opacity-80")
                   .on("click", Message.PressedKey({ key: k }))
                   .children(k === "⌫" ? Icon(h, Delete, { size: 20 }) : k),
               ),
             ),
-            Button(h, { variant: "inverse", size: "lg", disabled: !canSubmit, loading: pending, class: "h-[50px]! w-full bg-ink! text-[16px]! font-semibold! text-cream! not-tall:hidden" })
+            Button(h, {
+              variant: "inverse",
+              size: "lg",
+              disabled: !canSubmit,
+              loading: pending,
+              class: "h-[50px]! w-full bg-ink! text-[16px]! font-semibold! text-cream! not-tall:hidden",
+            })
               .on("click", Message.Submitted())
               .children(future ? "Créer l'échéance" : "Ajouter"),
           ),
@@ -416,37 +437,41 @@ export const TransactionEntry = Html.component({
             : null,
           kindPicker("w-full"),
           // The focus ring goes around the amount and its "€" together, not the borderless field alone.
-          h.div.class("mx-auto flex items-baseline justify-center gap-1 rounded-[10px] px-3 py-2 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-[var(--accent)] has-[input:focus-visible]:outline-solid").children(
-            h.input
-              .attrs({ "aria-label": "Montant", autofocus: "", inputmode: "decimal", placeholder: "0,00" })
-              .style({ outline: "none" })
-              .class("display w-[260px] bg-transparent text-center text-[44px] placeholder:text-faint")
-              .value(m.amount)
-              .on("input", ({ value }) => Message.TypedAmount({ amount: value }))
-              .on("keydown", ({ key, shift }) => (key === "Tab" && !shift ? Message.TabbedTo({ picker: "payee" }) : undefined), {
-                preventDefault: true,
-              }),
-            h.span.class("display text-[28px] text-muted").children("€"),
-          ),
+          h.div
+            .class(
+              "mx-auto flex items-baseline justify-center gap-1 rounded-[10px] px-3 py-2 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-[var(--accent)] has-[input:focus-visible]:outline-solid",
+            )
+            .children(
+              h.input
+                .attrs({ "aria-label": "Montant", autofocus: "", inputmode: "decimal", placeholder: "0,00" })
+                .style({ outline: "none" })
+                .class("display w-[260px] bg-transparent text-center text-[44px] placeholder:text-faint")
+                .value(m.amount)
+                .on("input", ({ value }) => Message.TypedAmount({ amount: value }))
+                .on("keydown", ({ key, shift }) => (key === "Tab" && !shift ? Message.TabbedTo({ picker: "payee" }) : undefined), {
+                  preventDefault: true,
+                }),
+              h.span.class("display text-[28px] text-muted").children("€"),
+            ),
           h.div.class("grid grid-cols-2 gap-3").children(
             Field(h, {
               label: "Bénéficiaire",
               group: true,
               // Only the closed trigger reaches this listener: the open picker's search field handles its own keys.
               children: h.div
-                .on("keydown", ({ key, shift }) =>
-                  key === "Tab" && !shift && m.categoryId === null ? Message.TabbedTo({ picker: "category" }) : undefined,
-                  { preventDefault: true },
-                )
+                .on("keydown", ({ key, shift }) => (key === "Tab" && !shift && m.categoryId === null ? Message.TabbedTo({ picker: "category" }) : undefined), {
+                  preventDefault: true,
+                })
                 .children(payeePicker(false)),
             }),
-            h.div.attrs({ role: "group", "aria-label": "Catégorie" }).class("flex flex-col gap-1.5").children(
-              h.span.class("text-[12px] text-muted").children("Catégorie"),
-              categoryPicker(false),
-              remaining !== null
-                ? h.span.class("num text-[12px]", remainingTone).children(`${formatMoney(remaining)} dispo après cette opération`)
-                : null,
-            ),
+            h.div
+              .attrs({ role: "group", "aria-label": "Catégorie" })
+              .class("flex flex-col gap-1.5")
+              .children(
+                h.span.class("text-[12px] text-muted").children("Catégorie"),
+                categoryPicker(false),
+                remaining !== null ? h.span.class("num text-[12px]", remainingTone).children(`${formatMoney(remaining)} dispo après cette opération`) : null,
+              ),
             Field(h, {
               label: "Compte",
               group: true,
@@ -478,10 +503,9 @@ export const TransactionEntry = Html.component({
           }),
           future
             ? null
-            : h.label.class("flex items-center gap-2 text-fg-2").children(
-                Switch(h, { checked: m.cleared, onChange: (cleared) => Message.ToggledCleared({ cleared }), label: "Pointée" }),
-                "Pointée",
-              ),
+            : h.label
+                .class("flex items-center gap-2 text-fg-2")
+                .children(Switch(h, { checked: m.cleared, onChange: (cleared) => Message.ToggledCleared({ cleared }), label: "Pointée" }), "Pointée"),
           // Enter in a field submits the form: the browser does it only for a form with a submit button.
           h.button.attrs({ type: "submit", tabindex: "-1", "aria-hidden": "true" }).class("sr-only"),
         ),

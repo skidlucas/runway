@@ -60,9 +60,7 @@ export const LoanScheduleDialog = Html.component({
       const payment = parseAmount($.model.stepText)
       const installment = $.model.step
       if (installment === null || payment === null || payment <= 0) return $.model
-      return $.run(
-        SetLoanPayments.make({ id: $.props.assetId, changes: [{ installment, payment, onward: true }] }).pipe(act(() => Message.ClosedStep())),
-      )
+      return $.run(SetLoanPayments.make({ id: $.props.assetId, changes: [{ installment, payment, onward: true }] }).pipe(act(() => Message.ClosedStep())))
     },
     Closed: ($) => $.emit({ _tag: "Closed" }),
   },
@@ -202,4 +200,3 @@ const scheduleRow = (
     }),
   )
 }
-

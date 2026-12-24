@@ -27,10 +27,12 @@ export const ACCOUNT_KIND_LABELS: Record<AccountKind, string> = {
 const ACCOUNT_KIND_OPTIONS = ACCOUNT_KINDS.map((value) => ({ value, label: ACCOUNT_KIND_LABELS[value] }))
 
 const SwitchRow = <M>(h: H<M>, options: { label: string; hint: string; checked: boolean; onChange: (checked: boolean) => M }) =>
-  h.label.class("flex items-center justify-between gap-3").children(
-    h.span.children(options.label, h.span.class("block text-[12px] text-faint").children(options.hint)),
-    Switch(h, { checked: options.checked, onChange: options.onChange, label: options.label }),
-  )
+  h.label
+    .class("flex items-center justify-between gap-3")
+    .children(
+      h.span.children(options.label, h.span.class("block text-[12px] text-faint").children(options.hint)),
+      Switch(h, { checked: options.checked, onChange: options.onChange, label: options.label }),
+    )
 
 // --- Actions -------------------------------------------------------------------------
 
@@ -193,7 +195,11 @@ export const CreateAccountDialog = Html.component({
             }),
             Field(h, {
               label: "Au",
-              children: DateInput(h, { key: "date", props: { value: m.date }, onEmit: { Changed: ({ day }) => CreateMessage.PickedDate({ date: day }), Entered: () => undefined } }),
+              children: DateInput(h, {
+                key: "date",
+                props: { value: m.date },
+                onEmit: { Changed: ({ day }) => CreateMessage.PickedDate({ date: day }), Entered: () => undefined },
+              }),
             }),
           ),
           SwitchRow(h, {
@@ -284,7 +290,12 @@ export const EditAccountDialog = Html.component({
         .class("flex flex-col gap-3 px-5 py-4")
         .on("submit", EditMessage.Submitted())
         .children(
-          Field(h, { label: "Nom", children: Input(h).value(m.name).on("input", ({ value }) => EditMessage.TypedName({ name: value })) }),
+          Field(h, {
+            label: "Nom",
+            children: Input(h)
+              .value(m.name)
+              .on("input", ({ value }) => EditMessage.TypedName({ name: value })),
+          }),
           Field(h, {
             label: "Type",
             children: Select(h, {
@@ -318,7 +329,9 @@ export const EditAccountDialog = Html.component({
         ),
       footer: [
         h.span,
-        Button(h, { variant: "primary", loading: h.isRunning(UpdateAccount) }).on("click", EditMessage.Submitted()).children("Enregistrer"),
+        Button(h, { variant: "primary", loading: h.isRunning(UpdateAccount) })
+          .on("click", EditMessage.Submitted())
+          .children("Enregistrer"),
       ],
     }),
 })
@@ -371,7 +384,9 @@ export const ReconcileDialog = Html.component({
         .class("flex flex-col gap-3 px-5 py-4")
         .on("submit", ReconcileMessage.Submitted())
         .children(
-          h.div.class("flex justify-between text-muted").children(h.span.children("Solde pointé"), h.span.class("num text-fg").children(formatMoney(account.clearedBalance))),
+          h.div
+            .class("flex justify-between text-muted")
+            .children(h.span.children("Solde pointé"), h.span.class("num text-fg").children(formatMoney(account.clearedBalance))),
           h.div
             .class("flex justify-between text-muted")
             .children(h.span.children("Non pointé"), h.span.class("num text-fg").children(formatMoney(account.balance - account.clearedBalance))),

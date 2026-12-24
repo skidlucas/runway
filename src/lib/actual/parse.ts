@@ -33,8 +33,7 @@ const all = (db: Database, sql: string): Row[] => {
   return rows
 }
 
-const hasTable = (db: Database, name: string) =>
-  all(db, `SELECT name FROM sqlite_master WHERE type = 'table' AND name = '${name}'`).length > 0
+const hasTable = (db: Database, name: string) => all(db, `SELECT name FROM sqlite_master WHERE type = 'table' AND name = '${name}'`).length > 0
 
 const columns = (db: Database, table: string) => new Set(all(db, `PRAGMA table_info(${table})`).map((r) => String(r.name)))
 
@@ -211,8 +210,7 @@ const readDatabase = (db: Database, name: string): ImportBundle => {
 
   // A tracking budget keeps its amounts in reflect_budgets: zero_budgets then only holds what was
   // budgeted before switching, which Actual no longer shows. Runway only has envelopes.
-  const tracking =
-    hasTable(db, "preferences") && all(db, "SELECT value FROM preferences WHERE id = 'budgetType'")[0]?.value === "tracking"
+  const tracking = hasTable(db, "preferences") && all(db, "SELECT value FROM preferences WHERE id = 'budgetType'")[0]?.value === "tracking"
   // No category_mapping here: deleting a category into another already added its amounts to the
   // other one, and the deleted category's own rows are leftovers.
   const budgetRows = (table: string) =>
@@ -422,8 +420,7 @@ const readSchedules = (
     const amountCond = get("amount")
     const dateCond = get("date")
     const rawAmount = amountCond?.value as number | { num1: number; num2: number } | undefined
-    const amount =
-      typeof rawAmount === "number" ? rawAmount : rawAmount ? Math.round((rawAmount.num1 + rawAmount.num2) / 2) : null
+    const amount = typeof rawAmount === "number" ? rawAmount : rawAmount ? Math.round((rawAmount.num1 + rawAmount.num2) / 2) : null
     const date = dateCond?.value as
       | string
       | {

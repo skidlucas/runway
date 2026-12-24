@@ -11,7 +11,21 @@ import { Confirm, ContextMenu, Menu, type MenuEntry, Overlay, type RowTrigger, S
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
 import { ShowToast, toast } from "#components/toast"
-import { Button, Chip, cx, EmptyState, ErrorState, heroAmountClass, Icon, IconButton, Money, SectionTitle, SkeletonRows, Tabs, touchHitArea } from "#components/ui"
+import {
+  Button,
+  Chip,
+  cx,
+  EmptyState,
+  ErrorState,
+  heroAmountClass,
+  Icon,
+  IconButton,
+  Money,
+  SectionTitle,
+  SkeletonRows,
+  Tabs,
+  touchHitArea,
+} from "#components/ui"
 import { act, DeleteAsset, fire, RefreshData, RefreshValuations, UpdateAsset } from "#data/commands"
 import { GetWealth } from "#data/queries"
 import type { RefreshResult, WealthItem, WealthOverview } from "#data/types"
@@ -144,8 +158,7 @@ export const WealthPage = Html.component({
       return $.props.new ? closed.run(AppNavigation.Wealth.push({ search: type ? { type } : {} }).pipe(Command.asNoop)) : closed
     },
     SavedAsset: ($, { id }) => $.evolve({ selectedId: id }),
-    Refreshed: ($, { ids }) =>
-      $.evolve({ overlay: null }).run(RefreshValuations.make({ ids: [...ids] }).pipe(act(refreshed, { awaitRefresh: false }))),
+    Refreshed: ($, { ids }) => $.evolve({ overlay: null }).run(RefreshValuations.make({ ids: [...ids] }).pipe(act(refreshed, { awaitRefresh: false }))),
     RefreshedStale: ($) => $.evolve({ autoRefreshed: true }).run(fire(RefreshValuations.make({}))),
     ToastedRefresh: ($, { updated, failures }) =>
       $.run(
@@ -183,13 +196,10 @@ export const WealthPage = Html.component({
       return $.run(UpdateAsset.make({ id, input }).pipe(act(() => Message.Retained(), { awaitRefresh: false })))
     },
     Retained: ($) => $.run(toast("Valeur retenue modifiée")),
-    WentToAccount: ($, { id }) =>
-      $.evolve({ overlay: null }).run(AppNavigation.Register.push({ params: { accountId: id }, search: {} }).pipe(Command.asNoop)),
+    WentToAccount: ($, { id }) => $.evolve({ overlay: null }).run(AppNavigation.Register.push({ params: { accountId: id }, search: {} }).pipe(Command.asNoop)),
   },
   subscriptions: ({ model, queries }) => [
-    !model.autoRefreshed &&
-      dataOf(queries.wealth)?.needsRefresh === true &&
-      Subscription.make("refresh-stale", Stream.make(Message.RefreshedStale())),
+    !model.autoRefreshed && dataOf(queries.wealth)?.needsRefresh === true && Subscription.make("refresh-stale", Stream.make(Message.RefreshedStale())),
   ],
   view: (h, m) => {
     const data = dataOf(h.queries.wealth)
@@ -222,7 +232,9 @@ export const WealthPage = Html.component({
           Button(h, { variant: "ghost", disabled: refreshing, class: "max-md:hidden" })
             .on("click", Message.Refreshed({ ids: items.filter((i) => isAutomaticSource(i.source)).map((i) => i.id) }))
             .children(Icon(h, RefreshCw, { size: 14, class: cx(refreshing && "animate-spin") }), "Mettre à jour"),
-          Button(h, { icon: Plus }).on("click", Message.OpenedDialog({ id: null })).children("Ajouter un bien"),
+          Button(h, { icon: Plus })
+            .on("click", Message.OpenedDialog({ id: null }))
+            .children("Ajouter un bien"),
         ],
       }),
       !data
@@ -310,8 +322,7 @@ const desktopWealth = (
 ) => {
   const shown = type ? items.filter((i) => i.type === type) : items
   const excluded = allExcluded.filter((i) => !type || i.type === type)
-  const selected =
-    [...shown, ...excluded].find((i) => i.id === selectedId) ?? shown.find((i) => i.kind === "asset") ?? shown[0] ?? excluded[0] ?? null
+  const selected = [...shown, ...excluded].find((i) => i.id === selectedId) ?? shown.find((i) => i.kind === "asset") ?? shown[0] ?? excluded[0] ?? null
   const types = assetTypeTotals([...items, ...allExcluded], { includeAccounts: true })
   const selectedRowId = selected?.id ?? null
   return h.div.class("grid min-h-[calc(100vh-48px)] grid-cols-[minmax(0,1fr)_340px] max-[1100px]:grid-cols-1").children(
@@ -326,31 +337,44 @@ const desktopWealth = (
             class: "pt-1",
           })
         : null,
-      type ? typeSummary(h, type, shown, data.closed.filter((c) => c.type === type), data.months) : summary(h, data),
-      rowMenu(h, ctx, [...shown, ...excluded], (overlay) => Message.ChangedRowMenu({ overlay }), (trigger) =>
-        h.div.class("contents").children(
-          shown.length === 0
-            ? excluded.length > 0
-              ? null
-              : EmptyState(h, {
-                  title: "Aucun bien pour l'instant.",
-                  action: Button(h, { variant: "primary" }).on("click", Message.OpenedDialog({ id: null })).children("Ajouter un bien"),
-                })
-            : type === "crypto"
-              ? cryptoTable(h, shown, selectedRowId, ctx.today, trigger)
-              : assetTable(h, "Biens", shown, selectedRowId, ctx.today, trigger),
-          excluded.length > 0
-            ? h.section
-                .attr("aria-label", "Hors patrimoine")
-                .class("mt-4")
-                .children(excludedTitle(h, excluded), assetTable(h, "Comptes", excluded, selectedRowId, ctx.today, trigger))
-            : null,
-        ),
+      type
+        ? typeSummary(
+            h,
+            type,
+            shown,
+            data.closed.filter((c) => c.type === type),
+            data.months,
+          )
+        : summary(h, data),
+      rowMenu(
+        h,
+        ctx,
+        [...shown, ...excluded],
+        (overlay) => Message.ChangedRowMenu({ overlay }),
+        (trigger) =>
+          h.div.class("contents").children(
+            shown.length === 0
+              ? excluded.length > 0
+                ? null
+                : EmptyState(h, {
+                    title: "Aucun bien pour l'instant.",
+                    action: Button(h, { variant: "primary" })
+                      .on("click", Message.OpenedDialog({ id: null }))
+                      .children("Ajouter un bien"),
+                  })
+              : type === "crypto"
+                ? cryptoTable(h, shown, selectedRowId, ctx.today, trigger)
+                : assetTable(h, "Biens", shown, selectedRowId, ctx.today, trigger),
+            excluded.length > 0
+              ? h.section
+                  .attr("aria-label", "Hors patrimoine")
+                  .class("mt-4")
+                  .children(excludedTitle(h, excluded), assetTable(h, "Comptes", excluded, selectedRowId, ctx.today, trigger))
+              : null,
+          ),
       ),
     ),
-    h.aside
-      .class("bg-panel max-[1100px]:border-t max-[1100px]:border-line")
-      .children(selected ? detail(h, selected, ctx).key(selected.id) : null),
+    h.aside.class("bg-panel max-[1100px]:border-t max-[1100px]:border-line").children(selected ? detail(h, selected, ctx).key(selected.id) : null),
   )
 }
 
@@ -449,14 +473,16 @@ const assetTable = (h: H, label: string, items: ReadonlyArray<WealthItem>, selec
             .class(COLUMNS, ROW, selectedId === item.id && "bg-hover")
             .on("click", Message.Selected({ id: item.id }))
             .children(
-              h.span.class("flex min-w-0 flex-col gap-0.5").children(
-                nameCell(h, item),
-                h.span
-                  .class("truncate text-[11px] text-faint")
-                  .children(
-                    `${item.isLiability ? "Passif" : TYPE_LABELS[item.type]}${item.subtitle ? ` · ${item.subtitle}` : ""}${item.trend && item.trend.date !== today ? ` · ${formatDayShort(item.trend.date)}` : ""}`,
-                  ),
-              ),
+              h.span
+                .class("flex min-w-0 flex-col gap-0.5")
+                .children(
+                  nameCell(h, item),
+                  h.span
+                    .class("truncate text-[11px] text-faint")
+                    .children(
+                      `${item.isLiability ? "Passif" : TYPE_LABELS[item.type]}${item.subtitle ? ` · ${item.subtitle}` : ""}${item.trend && item.trend.date !== today ? ` · ${formatDayShort(item.trend.date)}` : ""}`,
+                    ),
+                ),
               h.span.class("num text-right text-[12px] text-muted").children(item.purchase ? euros(own(item.purchase.amount)) : "—"),
               h.span.class("num text-right text-[12px] text-fg-2").children(item.declared ? euros(own(item.declared.amount)) : "—"),
               h.span
@@ -569,107 +595,116 @@ const detail = (h: H, item: WealthItem, ctx: Ctx) => {
     ),
   ]
   const history = HistoryBars(h, item.history, months)
-  return h.div.attr("data-testid", "asset-detail").class("flex flex-col").children(
-    h.div.class("flex h-12 items-center gap-2 border-b border-line px-[18px]").children(
-      h.span.class("min-w-0 flex-1 truncate font-medium").attr("title", item.name).children(item.name),
-      isAutomaticSource(item.source)
-        ? IconButton(h, { label: "Mettre à jour l'estimation", icon: RefreshCw, size: "sm", iconSize: 14, disabled: ctx.refreshing, class: cx(ctx.refreshing && "[&_svg]:animate-spin") }).on(
-            "click",
-            Message.Refreshed({ ids: [item.id] }),
-          )
-        : null,
-      isAsset
-        ? Menu(h, {
-            id: `detail-${item.id}`,
-            overlay: ctx.overlay,
-            onOverlay: (overlay) => Message.ChangedOverlay({ overlay }),
-            trigger: IconButton(h, { label: "Actions du bien", icon: MoreHorizontal, size: "sm", iconSize: 14 }),
-            items: ctx.actionsFor(item),
-          })
-        : null,
-    ),
-    h.div.class("flex flex-col gap-[18px] p-[18px]").children(
-      h.div.class("flex flex-col gap-1").children(
-        h.span
-          .class("text-[12px] text-faint")
-          .children(
-            `Valeur retenue${item.retainedUsed ? ` · ${RETAINED_LABELS[item.retainedUsed].toLowerCase()}` : ""}${shared ? ` · ta part ${formatShare(item.share)}` : ""}`,
-          ),
-        h.span.class("display text-[28px]").children(euros(item.value)),
-        gain !== null && purchase! > 0
-          ? h.span
-              .class(gain >= 0 ? "text-positive" : "text-negative")
-              .children(
-                `${formatMoney(gain, { sign: "always", decimals: 0 })} depuis l'achat (${formatPercent(gain / purchase!, { sign: true, decimals: 0 })})`,
-              )
+  return h.div
+    .attr("data-testid", "asset-detail")
+    .class("flex flex-col")
+    .children(
+      h.div.class("flex h-12 items-center gap-2 border-b border-line px-[18px]").children(
+        h.span.class("min-w-0 flex-1 truncate font-medium").attr("title", item.name).children(item.name),
+        isAutomaticSource(item.source)
+          ? IconButton(h, {
+              label: "Mettre à jour l'estimation",
+              icon: RefreshCw,
+              size: "sm",
+              iconSize: 14,
+              disabled: ctx.refreshing,
+              class: cx(ctx.refreshing && "[&_svg]:animate-spin"),
+            }).on("click", Message.Refreshed({ ids: [item.id] }))
+          : null,
+        isAsset
+          ? Menu(h, {
+              id: `detail-${item.id}`,
+              overlay: ctx.overlay,
+              onOverlay: (overlay) => Message.ChangedOverlay({ overlay }),
+              trigger: IconButton(h, { label: "Actions du bien", icon: MoreHorizontal, size: "sm", iconSize: 14 }),
+              items: ctx.actionsFor(item),
+            })
           : null,
       ),
-      isAsset && !item.isLiability
-        ? h.div.class("flex flex-col rounded-[8px] border border-line-control").children(
-            values.map((v, i) => {
-              const active = item.retainedUsed === v.kind
-              return h.button
-                .key(v.kind)
-                .attrs({ type: "button", ...(v.amount === null ? {} : { title: "Retenir cette valeur" }) })
-                .disabled(v.amount === null)
-                .class(
-                  "flex items-center justify-between gap-3 px-3 py-2.5 text-left disabled:cursor-default",
-                  i < values.length - 1 && "border-b border-line",
-                  active ? "bg-accent-soft" : "enabled:hover:bg-hover",
-                )
-                .on("click", Message.PickedRetained({ id: item.id, retained: v.kind }))
-                .children(
-                  h.span
-                    .class("flex min-w-0 flex-col gap-0.5")
-                    .children(
-                      h.span.children(v.label, active ? h.span.class("text-accent-fg").children(" · retenue") : null),
-                      v.caption ? h.span.class("truncate text-[11px] text-faint").attr("title", v.caption).children(v.caption) : null,
-                    ),
-                  h.span.class("num shrink-0 text-[12px]").children(v.amount === null ? "—" : euros(v.amount)),
-                )
-            }),
-          )
-        : null,
-      item.source?.kind === "crypto"
-        ? CoinChart(h, {
-            key: `coin:${item.id}`,
-            props: {
-              coinId: item.source.coinId,
-              quantity: item.source.quantity,
-              share: item.share,
-              today,
-              history: item.history,
-              months,
-            },
-          })
-        : history,
-      isAsset && item.source?.kind === "manual" ? AddEstimate(h, { key: `estimate:${item.id}`, props: { assetId: item.id, shared } }) : null,
-      description || item.notes || item.kind === "account"
-        ? h.div.class("flex flex-col gap-1.5 text-fg-3").children(
-            h.span.class("text-[12px] text-faint").children("Infos"),
-            description ? h.span.children(description) : null,
-            item.source?.kind === "loan"
-              ? h.button
-                  .attr("type", "button")
-                  .class("self-start text-accent-fg hover:underline")
-                  .on("click", Message.OpenedLoan({ id: item.id }))
-                  .children("Tableau d'amortissement")
+      h.div.class("flex flex-col gap-[18px] p-[18px]").children(
+        h.div
+          .class("flex flex-col gap-1")
+          .children(
+            h.span
+              .class("text-[12px] text-faint")
+              .children(
+                `Valeur retenue${item.retainedUsed ? ` · ${RETAINED_LABELS[item.retainedUsed].toLowerCase()}` : ""}${shared ? ` · ta part ${formatShare(item.share)}` : ""}`,
+              ),
+            h.span.class("display text-[28px]").children(euros(item.value)),
+            gain !== null && purchase! > 0
+              ? h.span
+                  .class(gain >= 0 ? "text-positive" : "text-negative")
+                  .children(
+                    `${formatMoney(gain, { sign: "always", decimals: 0 })} depuis l'achat (${formatPercent(gain / purchase!, { sign: true, decimals: 0 })})`,
+                  )
               : null,
-            credit ? DataCredit(h, credit) : null,
-            item.notes ? h.span.class("whitespace-pre-line").children(item.notes) : null,
-            item.kind === "account"
-              ? h.span.children(
-                  "Repris automatiquement du budget · ",
-                  h.a
-                    .attr("href", AppRoute.Register.href({ params: { accountId: item.id }, search: {} }))
-                    .class("text-accent-fg hover:underline")
-                    .children("voir les opérations"),
-                )
-              : null,
-          )
-        : null,
-    ),
-  )
+          ),
+        isAsset && !item.isLiability
+          ? h.div.class("flex flex-col rounded-[8px] border border-line-control").children(
+              values.map((v, i) => {
+                const active = item.retainedUsed === v.kind
+                return h.button
+                  .key(v.kind)
+                  .attrs({ type: "button", ...(v.amount === null ? {} : { title: "Retenir cette valeur" }) })
+                  .disabled(v.amount === null)
+                  .class(
+                    "flex items-center justify-between gap-3 px-3 py-2.5 text-left disabled:cursor-default",
+                    i < values.length - 1 && "border-b border-line",
+                    active ? "bg-accent-soft" : "enabled:hover:bg-hover",
+                  )
+                  .on("click", Message.PickedRetained({ id: item.id, retained: v.kind }))
+                  .children(
+                    h.span
+                      .class("flex min-w-0 flex-col gap-0.5")
+                      .children(
+                        h.span.children(v.label, active ? h.span.class("text-accent-fg").children(" · retenue") : null),
+                        v.caption ? h.span.class("truncate text-[11px] text-faint").attr("title", v.caption).children(v.caption) : null,
+                      ),
+                    h.span.class("num shrink-0 text-[12px]").children(v.amount === null ? "—" : euros(v.amount)),
+                  )
+              }),
+            )
+          : null,
+        item.source?.kind === "crypto"
+          ? CoinChart(h, {
+              key: `coin:${item.id}`,
+              props: {
+                coinId: item.source.coinId,
+                quantity: item.source.quantity,
+                share: item.share,
+                today,
+                history: item.history,
+                months,
+              },
+            })
+          : history,
+        isAsset && item.source?.kind === "manual" ? AddEstimate(h, { key: `estimate:${item.id}`, props: { assetId: item.id, shared } }) : null,
+        description || item.notes || item.kind === "account"
+          ? h.div.class("flex flex-col gap-1.5 text-fg-3").children(
+              h.span.class("text-[12px] text-faint").children("Infos"),
+              description ? h.span.children(description) : null,
+              item.source?.kind === "loan"
+                ? h.button
+                    .attr("type", "button")
+                    .class("self-start text-accent-fg hover:underline")
+                    .on("click", Message.OpenedLoan({ id: item.id }))
+                    .children("Tableau d'amortissement")
+                : null,
+              credit ? DataCredit(h, credit) : null,
+              item.notes ? h.span.class("whitespace-pre-line").children(item.notes) : null,
+              item.kind === "account"
+                ? h.span.children(
+                    "Repris automatiquement du budget · ",
+                    h.a
+                      .attr("href", AppRoute.Register.href({ params: { accountId: item.id }, search: {} }))
+                      .class("text-accent-fg hover:underline")
+                      .children("voir les opérations"),
+                  )
+                : null,
+            )
+          : null,
+      ),
+    )
 }
 
 // --- Mobile ----------------------------------------------------------------------
@@ -696,13 +731,21 @@ const mobileWealth = (h: H, data: WealthOverview, items: ReadonlyArray<WealthIte
           .children(f.label),
       ),
     ),
-    rowMenu(h, ctx, [...shown, ...excluded], (overlay) => Message.ChangedOverlay({ overlay }), (trigger) =>
-      h.div.class("contents").children(
-        mobileRows(h, shown, ctx.today, trigger, "mt-2.5"),
-        excluded.length > 0
-          ? h.section.attr("aria-label", "Hors patrimoine").class("mt-4").children(excludedTitle(h, excluded), mobileRows(h, excluded, ctx.today, trigger))
-          : null,
-      ),
+    rowMenu(
+      h,
+      ctx,
+      [...shown, ...excluded],
+      (overlay) => Message.ChangedOverlay({ overlay }),
+      (trigger) =>
+        h.div.class("contents").children(
+          mobileRows(h, shown, ctx.today, trigger, "mt-2.5"),
+          excluded.length > 0
+            ? h.section
+                .attr("aria-label", "Hors patrimoine")
+                .class("mt-4")
+                .children(excludedTitle(h, excluded), mobileRows(h, excluded, ctx.today, trigger))
+            : null,
+        ),
     ),
     Sheet(h, {
       key: "asset-sheet",
@@ -710,14 +753,14 @@ const mobileWealth = (h: H, data: WealthOverview, items: ReadonlyArray<WealthIte
       onClose: Message.ClosedSheet(),
       title: open?.name ?? "",
       children: [
-        h.div
-          .class("flex h-12 shrink-0 items-center px-3")
-          .children(
-            Button(h, { variant: "ghost" }).on("click", Message.ClosedSheet()).children("Fermer"),
-            open?.kind === "asset"
-              ? Button(h, { variant: "ghost", class: "ml-auto" }).on("click", Message.OpenedDialog({ id: open.id })).children("Modifier")
-              : null,
-          ),
+        h.div.class("flex h-12 shrink-0 items-center px-3").children(
+          Button(h, { variant: "ghost" }).on("click", Message.ClosedSheet()).children("Fermer"),
+          open?.kind === "asset"
+            ? Button(h, { variant: "ghost", class: "ml-auto" })
+                .on("click", Message.OpenedDialog({ id: open.id }))
+                .children("Modifier")
+            : null,
+        ),
         h.div.class("min-h-0 flex-1 overflow-y-auto").children(open ? detail(h, open, ctx).key(open.id) : null),
       ],
     }),

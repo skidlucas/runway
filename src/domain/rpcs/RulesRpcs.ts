@@ -17,7 +17,8 @@ export const RulesRpcs = RpcGroup.make(
   Rpc.make("CreateRule", {
     payload: { rule: RuleInput, applyNow: Schema.optional(Schema.Boolean) },
     success: dto<{ rule: RuleDto; applied: number }>(),
-    error: AppFailure, defect: OpaqueDefect,
+    error: AppFailure,
+    defect: OpaqueDefect,
   }),
   Rpc.make("UpdateRule", { payload: { id: Id, rule: RuleInput }, success: returns<typeof Rules, "update">(), error: AppFailure, defect: OpaqueDefect }),
   Rpc.make("DeleteRule", { payload: { id: Id }, success: returns<typeof Rules, "remove">(), error: AppFailure, defect: OpaqueDefect }),

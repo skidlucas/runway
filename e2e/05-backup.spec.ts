@@ -12,7 +12,10 @@ const accountBalances = async (page: Page) => {
 const exportFile = async (page: Page, format: string) => {
   await open(page, "/settings/data")
   const download = page.waitForEvent("download")
-  await page.getByRole("group", { name: format }).getByRole("button", { name: /^Exporter/ }).click()
+  await page
+    .getByRole("group", { name: format })
+    .getByRole("button", { name: /^Exporter/ })
+    .click()
   return (await download).path()
 }
 

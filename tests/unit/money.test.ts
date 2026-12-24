@@ -62,12 +62,7 @@ describe("parseAmount", () => {
     const samples = [0, 1, -1, 99, -100, 100_000, -123_456_789, 999_999_999_99]
     for (let i = 0; i < 500; i++) samples.push(Math.round((random() - 0.5) * 10 ** Math.ceil(random() * 11)) || 0)
     for (const cents of samples) {
-      for (const text of [
-        formatMoney(cents),
-        formatMoney(cents, { currency: false }),
-        formatMoney(cents, { sign: "always" }),
-        amountInput(cents),
-      ]) {
+      for (const text of [formatMoney(cents), formatMoney(cents, { currency: false }), formatMoney(cents, { sign: "always" }), amountInput(cents)]) {
         expect(parseAmount(text), text).toBe(cents)
       }
     }

@@ -52,13 +52,8 @@ export const dto = <A>(): Schema.Codec<A, unknown> =>
     Schema.decodeTo(Schema.Unknown, SchemaTransformation.transform<unknown, unknown>({ decode: (value) => value, encode: withoutUndefined })),
   ) as unknown as Schema.Codec<A, unknown>
 
-type Returned<F> = F extends (...args: never) => Effect.Effect<infer A, infer _E, infer _R>
-  ? A
-  : F extends Effect.Effect<infer A, infer _E, infer _R>
-    ? A
-    : F
+type Returned<F> = F extends (...args: never) => Effect.Effect<infer A, infer _E, infer _R> ? A : F extends Effect.Effect<infer A, infer _E, infer _R> ? A : F
 
 /** The DTO a server service member returns, as the success of the RPC that calls it. */
 export const returns = <S, K extends keyof Context.Service.Shape<S>>(): Schema.Codec<Returned<Context.Service.Shape<S>[K]>, unknown> =>
   dto<Returned<Context.Service.Shape<S>[K]>>()
-

@@ -291,9 +291,7 @@ export class Transactions extends Context.Service<
           const like = `%${search.replace(/[%_]/g, "")}%`
           const typedEuros = Number(search.replace(",", ".").replace(/[^\d.-]/g, ""))
           const amountClause = Number.isFinite(typedEuros) && /\d/.test(search) ? " OR ABS(t.amount) = ?" : ""
-          where.push(
-            `(COALESCE(pa.name, p.name) LIKE ? OR t.notes LIKE ? OR t.imported_payee LIKE ? OR c.name LIKE ?${amountClause})`,
-          )
+          where.push(`(COALESCE(pa.name, p.name) LIKE ? OR t.notes LIKE ? OR t.imported_payee LIKE ? OR c.name LIKE ?${amountClause})`)
           params.push(like, like, like, like)
           if (amountClause) params.push(Math.round(Math.abs(typedEuros) * 100))
         }
@@ -332,9 +330,7 @@ export class Transactions extends Context.Service<
             ...(after
               ? []
               : [
-                  d1
-                    .prepare(`SELECT COUNT(*) AS n${withBalance ? ", COALESCE(SUM(t.amount), 0) AS sum" : ""} ${countFrom} ${countWhere}`)
-                    .bind(...countParams),
+                  d1.prepare(`SELECT COUNT(*) AS n${withBalance ? ", COALESCE(SUM(t.amount), 0) AS sum" : ""} ${countFrom} ${countWhere}`).bind(...countParams),
                 ]),
           ])
           const counted = count?.results?.[0] as { n: number; sum?: number } | undefined
@@ -382,9 +378,7 @@ export class Transactions extends Context.Service<
       })
 
       const get = Effect.fn("Transactions.get")(function* (id: string) {
-        const row = yield* db.use((_, d1) =>
-          d1.prepare(`SELECT ${SELECT_ROW}, NULL AS balance ${FROM_ROW} WHERE t.id = ?`).bind(id).first<RawRow>(),
-        )
+        const row = yield* db.use((_, d1) => d1.prepare(`SELECT ${SELECT_ROW}, NULL AS balance ${FROM_ROW} WHERE t.id = ?`).bind(id).first<RawRow>())
         if (!row) return yield* new NotFound({ entity: "Opération", id })
         return toRow(row)
       })
@@ -395,9 +389,7 @@ export class Transactions extends Context.Service<
           .pipe(Effect.flatMap((a) => (a ? Effect.succeed(a) : Effect.fail(new NotFound({ entity: "Compte", id })))))
 
       const transferPayee = Effect.fn("Transactions.transferPayee")(function* (accountId: string) {
-        const existing = yield* db.use((orm) =>
-          orm.select({ id: payees.id }).from(payees).where(eq(payees.transferAccountId, accountId)).get(),
-        )
+        const existing = yield* db.use((orm) => orm.select({ id: payees.id }).from(payees).where(eq(payees.transferAccountId, accountId)).get())
         if (existing) return existing.id
         const account = yield* db.use((orm) => orm.select().from(accounts).where(eq(accounts.id, accountId)).get())
         const id = newId()
@@ -407,9 +399,7 @@ export class Transactions extends Context.Service<
             .values({ id, name: account?.name ?? "Virement", transferAccountId: accountId })
             .onConflictDoNothing(),
         )
-        const created = yield* db.use((orm) =>
-          orm.select({ id: payees.id }).from(payees).where(eq(payees.transferAccountId, accountId)).get(),
-        )
+        const created = yield* db.use((orm) => orm.select({ id: payees.id }).from(payees).where(eq(payees.transferAccountId, accountId)).get())
         return created?.id ?? id
       })
 
@@ -447,9 +437,7 @@ export class Transactions extends Context.Service<
           payee: (id) => Effect.succeed(payeesById.get(id)),
           transferPayee: (accountId) => {
             const known = transferPayees.get(accountId)
-            return known
-              ? Effect.succeed(known)
-              : transferPayee(accountId).pipe(Effect.tap((id) => Effect.sync(() => transferPayees.set(accountId, id))))
+            return known ? Effect.succeed(known) : transferPayee(accountId).pipe(Effect.tap((id) => Effect.sync(() => transferPayees.set(accountId, id))))
           },
         }
         return lookup
@@ -661,7 +649,13 @@ export class Transactions extends Context.Service<
       /** A split line follows its parent's date, payee and account: only its category and notes change. */
       const updateSplitLine = Effect.fn("Transactions.updateSplitLine")(function* (id: string, patch: TxPatch) {
         // Its amount must keep the lines summing to the parent's total: only the parent's editor can change those.
-        if (patch.amount !== undefined || patch.date !== undefined || patch.payee !== undefined || patch.accountId !== undefined || patch.splits !== undefined) {
+        if (
+          patch.amount !== undefined ||
+          patch.date !== undefined ||
+          patch.payee !== undefined ||
+          patch.accountId !== undefined ||
+          patch.splits !== undefined
+        ) {
           return yield* new Invalid({ message: "Modifie l'opération ventilée pour changer cette ligne" })
         }
         const values: Partial<typeof transactions.$inferInsert> = {}
@@ -683,11 +677,12 @@ export class Transactions extends Context.Service<
         if (patch.amount !== undefined) values.amount = patch.amount
         if (patch.categoryId !== undefined && !current.isParent) {
           // Same rule as `buildRows`: a transfer inside the budget drops any category it is given.
-          const internal = patch.categoryId !== null && isTransfer
-            ? yield* db.use((_, d1) =>
-                d1.prepare(`SELECT ${IS_INTERNAL_TRANSFER} AS internal FROM transactions t WHERE t.id = ?`).bind(id).first<{ internal: number }>(),
-              )
-            : null
+          const internal =
+            patch.categoryId !== null && isTransfer
+              ? yield* db.use((_, d1) =>
+                  d1.prepare(`SELECT ${IS_INTERNAL_TRANSFER} AS internal FROM transactions t WHERE t.id = ?`).bind(id).first<{ internal: number }>(),
+                )
+              : null
           values.categoryId = internal?.internal === 1 ? null : patch.categoryId
         }
         if (patch.notes !== undefined) values.notes = patch.notes
@@ -727,10 +722,7 @@ export class Transactions extends Context.Service<
         const splits =
           patch.splits === null
             ? undefined
-            : (patch.splits ??
-              (current.isParent
-                ? existingChildren.map((c) => ({ amount: c.amount, categoryId: c.categoryId, notes: c.notes }))
-                : undefined))
+            : (patch.splits ?? (current.isParent ? existingChildren.map((c) => ({ amount: c.amount, categoryId: c.categoryId, notes: c.notes })) : undefined))
         const input: TxInput = {
           accountId,
           date: patch.date ?? current.date,
@@ -776,9 +768,7 @@ export class Transactions extends Context.Service<
         if (patch.date !== undefined && !isDay(patch.date)) return yield* new Invalid({ message: "Date invalide" })
         if (patch.date !== undefined && patch.date > (yield* settings.today)) return yield* new Invalid({ message: FUTURE })
 
-        const currentPayee = current.payeeId
-          ? yield* db.use((orm) => orm.select().from(payees).where(eq(payees.id, current.payeeId!)).get())
-          : undefined
+        const currentPayee = current.payeeId ? yield* db.use((orm) => orm.select().from(payees).where(eq(payees.id, current.payeeId!)).get()) : undefined
         const structural = patch.payee !== undefined || patch.accountId !== undefined || patch.splits !== undefined
         if (!structural) return yield* updateInPlace(current, Boolean(currentPayee?.transferAccountId), patch)
 
@@ -825,11 +815,7 @@ export class Transactions extends Context.Service<
             )
             .bind(JSON.stringify(chunk), undoId, now),
         )
-        yield* db.batch([
-          db.d1.prepare("DELETE FROM transaction_trash WHERE deleted_at < ?").bind(now - TRASH_KEPT_MS),
-          ...trash,
-          ...deleteStatements(ids),
-        ])
+        yield* db.batch([db.d1.prepare("DELETE FROM transaction_trash WHERE deleted_at < ?").bind(now - TRASH_KEPT_MS), ...trash, ...deleteStatements(ids)])
         return { undoId }
       })
 
@@ -894,4 +880,3 @@ export class Transactions extends Context.Service<
     }),
   )
 }
-

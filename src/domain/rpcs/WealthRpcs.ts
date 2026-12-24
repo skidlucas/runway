@@ -31,7 +31,8 @@ export const WealthRpcs = RpcGroup.make(
   Rpc.make("AddAssetValuation", {
     payload: { assetId: Id, date: Day, amount: Schema.Int },
     success: returns<typeof Wealth, "addValuation">(),
-    error: AppFailure, defect: OpaqueDefect,
+    error: AppFailure,
+    defect: OpaqueDefect,
   }),
   Rpc.make("SetLoanPayments", {
     payload: {
@@ -45,9 +46,15 @@ export const WealthRpcs = RpcGroup.make(
       ),
     },
     success: returns<typeof Wealth, "setLoanPayments">(),
-    error: AppFailure, defect: OpaqueDefect,
+    error: AppFailure,
+    defect: OpaqueDefect,
   }),
-  Rpc.make("RefreshValuations", { payload: { ids: Schema.optional(Ids) }, success: returns<typeof Wealth, "refresh">(), error: AppFailure, defect: OpaqueDefect }),
+  Rpc.make("RefreshValuations", {
+    payload: { ids: Schema.optional(Ids) },
+    success: returns<typeof Wealth, "refresh">(),
+    error: AppFailure,
+    defect: OpaqueDefect,
+  }),
   Rpc.make("SearchCoins", { payload: Query, success: returns<typeof MarketData, "searchCoins">(), error: AppFailure, defect: OpaqueDefect }),
   Rpc.make("SearchSymbols", { payload: Query, success: returns<typeof MarketData, "searchSymbols">(), error: AppFailure, defect: OpaqueDefect }),
   Rpc.make("SearchCommunes", { payload: Query, success: returns<typeof MarketData, "searchCommunes">(), error: AppFailure, defect: OpaqueDefect }),

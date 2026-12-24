@@ -37,7 +37,12 @@ const EditorMessage = UiSchema.TaggedEnum({
   TypedNotes: { notes: Schema.String },
   ToggledCleared: { cleared: Schema.Boolean },
   StartedSplit: {},
-  ChangedLine: { key: Schema.Number, amount: Schema.optional(Schema.String), categoryId: Schema.optional(Schema.NullOr(Schema.String)), notes: Schema.optional(Schema.String) },
+  ChangedLine: {
+    key: Schema.Number,
+    amount: Schema.optional(Schema.String),
+    categoryId: Schema.optional(Schema.NullOr(Schema.String)),
+    notes: Schema.optional(Schema.String),
+  },
   RemovedLine: { key: Schema.Number },
   AddedLine: {},
   CancelledSplit: {},
@@ -175,9 +180,7 @@ export const TransactionEditor = Html.component({
           cleared: m.cleared,
           ...(splitsChanged
             ? {
-                splits: splitting
-                  ? m.lines.map((l, i) => ({ amount: parsed[i] ?? 0, categoryId: l.categoryId, notes: l.notes.trim() || null }))
-                  : null,
+                splits: splitting ? m.lines.map((l, i) => ({ amount: parsed[i] ?? 0, categoryId: l.categoryId, notes: l.notes.trim() || null })) : null,
               }
             : {}),
           ...(optimistic ? { show } : {}),
@@ -219,7 +222,11 @@ export const TransactionEditor = Html.component({
           }),
           Field(h, {
             label: "Date",
-            children: DateInput(h, { key: "date", props: { value: m.date }, onEmit: { Changed: ({ day }) => EditorMessage.PickedDate({ date: day }), Entered: () => undefined } }),
+            children: DateInput(h, {
+              key: "date",
+              props: { value: m.date },
+              onEmit: { Changed: ({ day }) => EditorMessage.PickedDate({ date: day }), Entered: () => undefined },
+            }),
           }),
           Field(h, {
             label: "Bénéficiaire",
@@ -272,12 +279,14 @@ export const TransactionEditor = Html.component({
         ),
         splitting
           ? h.div.class("border-t border-line px-5 py-4").children(
-              h.div.class("mb-2 flex items-center justify-between").children(
-                h.span.class("font-medium").children("Ventilation"),
-                h.span
-                  .class("num text-[12px]", remaining === 0 ? "text-muted" : "text-warning")
-                  .children(remaining === 0 ? "Équilibrée" : `Reste ${formatMoney(remaining)} à répartir`),
-              ),
+              h.div
+                .class("mb-2 flex items-center justify-between")
+                .children(
+                  h.span.class("font-medium").children("Ventilation"),
+                  h.span
+                    .class("num text-[12px]", remaining === 0 ? "text-muted" : "text-warning")
+                    .children(remaining === 0 ? "Équilibrée" : `Reste ${formatMoney(remaining)} à répartir`),
+                ),
               h.div.class("flex flex-col gap-2").children(
                 m.lines.map((line, i) =>
                   h.div
@@ -301,10 +310,12 @@ export const TransactionEditor = Html.component({
                     ),
                 ),
               ),
-              h.div.class("mt-2 flex gap-2").children(
-                Button(h, { size: "sm", variant: "ghost", icon: Plus }).on("click", EditorMessage.AddedLine()).children("Ajouter une ligne"),
-                Button(h, { size: "sm", variant: "ghost" }).on("click", EditorMessage.CancelledSplit()).children("Annuler la ventilation"),
-              ),
+              h.div
+                .class("mt-2 flex gap-2")
+                .children(
+                  Button(h, { size: "sm", variant: "ghost", icon: Plus }).on("click", EditorMessage.AddedLine()).children("Ajouter une ligne"),
+                  Button(h, { size: "sm", variant: "ghost" }).on("click", EditorMessage.CancelledSplit()).children("Annuler la ventilation"),
+                ),
             )
           : null,
       ],

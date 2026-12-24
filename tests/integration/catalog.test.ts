@@ -29,11 +29,17 @@ describe("Deleting and merging", () => {
     for (let i = 0; i < 20; i++) ids.push((await h.run(Categories.use((c) => c.create({ groupId: doomed.id, name: `Vieille ${i}` })))).id)
     for (const id of ids.slice(0, 3)) await h.run(Budget.use((b) => b.setAmount("2026-09", id, 1_000)))
     await h.run(
-      Transactions.use((t) => t.create({ accountId: account, date: "2026-09-02", amount: -500, payee: { kind: "name", name: "Kiosque" }, categoryId: ids[5]! })),
+      Transactions.use((t) =>
+        t.create({ accountId: account, date: "2026-09-02", amount: -500, payee: { kind: "name", name: "Kiosque" }, categoryId: ids[5]! }),
+      ),
     )
     const rule = await h.run(
       Rules.use((r) =>
-        r.create({ conditionsOp: "and", conditions: [{ field: "payee", op: "is", value: "Kiosque" }], actions: [{ type: "set_category", categoryId: ids[5]! }] }),
+        r.create({
+          conditionsOp: "and",
+          conditions: [{ field: "payee", op: "is", value: "Kiosque" }],
+          actions: [{ type: "set_category", categoryId: ids[5]! }],
+        }),
       ),
     )
 
@@ -54,7 +60,11 @@ describe("Deleting and merging", () => {
     const [target, ...sources] = [...names.values()] as [string, ...string[]]
     const rule = await h.run(
       Rules.use((r) =>
-        r.create({ conditionsOp: "and", conditions: [{ field: "imported_payee", op: "contains", value: "CRF" }], actions: [{ type: "set_payee", payeeId: sources[0]! }] }),
+        r.create({
+          conditionsOp: "and",
+          conditions: [{ field: "imported_payee", op: "contains", value: "CRF" }],
+          actions: [{ type: "set_payee", payeeId: sources[0]! }],
+        }),
       ),
     )
     await h.run(Payees.use((p) => p.merge(sources, target)))

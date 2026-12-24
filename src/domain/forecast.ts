@@ -88,8 +88,7 @@ export const computeForecast = (input: ForecastInput): Forecast => {
     .filter((u) => u.date >= from && u.date <= end)
     .sort((a, b) => compareIso(a.date, b.date))
     .map((u) => {
-      const tag: UpcomingTag =
-        u.source === "transaction" ? "booked" : u.amount > 0 ? "income" : "scheduled"
+      const tag: UpcomingTag = u.source === "transaction" ? "booked" : u.amount > 0 ? "income" : "scheduled"
       return { ...u, tag }
     })
 

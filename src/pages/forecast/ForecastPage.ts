@@ -8,7 +8,21 @@ import { MonthStepper } from "#components/dates"
 import { ChevronRight } from "#components/icons"
 import { dataOf } from "#components/pickers"
 import { PageHeader } from "#components/shell"
-import { buttonClass, Chip, EmptyState, ErrorState, HeroMoney, Icon, Money, NotYet, OverdraftPill, SectionTitle, SkeletonRows, Tabs, touchHitArea } from "#components/ui"
+import {
+  buttonClass,
+  Chip,
+  EmptyState,
+  ErrorState,
+  HeroMoney,
+  Icon,
+  Money,
+  NotYet,
+  OverdraftPill,
+  SectionTitle,
+  SkeletonRows,
+  Tabs,
+  touchHitArea,
+} from "#components/ui"
 import { RefreshData } from "#data/commands"
 import { defaultForecastAccount, forecastHref, forecastScope } from "#data/forecast"
 import { GetAccounts, GetForecast } from "#data/queries"
@@ -63,9 +77,7 @@ export const ForecastPage = Html.component({
       $.run(AppNavigation.Forecast.push({ search: { account, month: validMonth($.props.month, $.reads.app.today) } }).pipe(Command.asNoop)),
     ChangedMonth: ($, { month }) => {
       const { current } = monthBounds($.reads.app.today)
-      return $.run(
-        AppNavigation.Forecast.push({ search: { account: $.props.account, month: month === current ? undefined : month } }).pipe(Command.asNoop),
-      )
+      return $.run(AppNavigation.Forecast.push({ search: { account: $.props.account, month: month === current ? undefined : month } }).pipe(Command.asNoop))
     },
     Retried: ($) => $.run(RefreshData.make({ kinds: ["accounts"] })),
   },
@@ -109,23 +121,27 @@ export const ForecastPage = Html.component({
                 .class(buttonClass({ variant: "primary" }))
                 .children("Ajouter un compte"),
             })
-          : h.div.class("contents").children(
-              hero(h, f),
-              h.div.class("max-w-[960px]").children(
-                SectionTitle(
-                  h,
-                  f.isFuture ? "Échéances du mois" : "Échéances à venir",
-                  mobile ? null : h.a.attr("href", AppRoute.Schedules.href()).class("font-medium text-accent-fg").children("Tout gérer"),
-                ),
-                mobile ? upcomingList(h, f) : upcomingTable(h, f),
+          : h.div
+              .class("contents")
+              .children(
+                hero(h, f),
+                h.div
+                  .class("max-w-[960px]")
+                  .children(
+                    SectionTitle(
+                      h,
+                      f.isFuture ? "Échéances du mois" : "Échéances à venir",
+                      mobile ? null : h.a.attr("href", AppRoute.Schedules.href()).class("font-medium text-accent-fg").children("Tout gérer"),
+                    ),
+                    mobile ? upcomingList(h, f) : upcomingTable(h, f),
+                  ),
+                h.p
+                  .class("px-5 pb-8 pt-4 text-[12px] text-faint")
+                  .children(
+                    "Seules les échéances et les opérations déjà saisies sont comptées.",
+                    account === "all" && included.length ? ` Comptes inclus : ${included.join(", ")}.` : "",
+                  ),
               ),
-              h.p
-                .class("px-5 pb-8 pt-4 text-[12px] text-faint")
-                .children(
-                  "Seules les échéances et les opérations déjà saisies sont comptées.",
-                  account === "all" && included.length ? ` Comptes inclus : ${included.join(", ")}.` : "",
-                ),
-            ),
     )
   },
 })
@@ -148,7 +164,10 @@ const overdraftNotice = <M>(h: Html.H<M>, f: Forecast, overdraft: string) =>
     ? h.span.class("font-semibold").children(`À découvert dès le ${formatDayShort(overdraft)}`)
     : monthOf(overdraft) === f.month
       ? OverdraftPill(h, overdraft)
-      : h.a.attr("href", forecastHref(f.accountId ?? "all", f)).class("flex", touchHitArea).children(OverdraftPill(h, overdraft, Icon(h, ChevronRight, { size: 14, class: "-mr-1" })))
+      : h.a
+          .attr("href", forecastHref(f.accountId ?? "all", f))
+          .class("flex", touchHitArea)
+          .children(OverdraftPill(h, overdraft, Icon(h, ChevronRight, { size: 14, class: "-mr-1" })))
 
 /** The poster of the month: where the balance ends, where it stands and how it gets there. */
 const hero = <M>(h: Html.H<M>, f: Forecast) => {
@@ -170,27 +189,34 @@ const hero = <M>(h: Html.H<M>, f: Forecast) => {
             f.overdraft ? h.div.class("mt-1.5 flex text-[14px]").children(overdraftNotice(h, f, f.overdraft)) : null,
           ),
         // Today's balance, less what is to pay, plus what is to receive, makes the amount above.
-        h.div.class("flex flex-wrap justify-between gap-x-5 gap-y-2 max-md:w-full md:ml-auto md:gap-x-9").children(
-          figure(h, "forecast-today", f.isFuture ? `Au ${formatDayShort(firstDay(f.month))}` : "Aujourd'hui", f.balanceToday),
-          figure(h, "forecast-out", "À payer", sum(-1)),
-          figure(h, "forecast-in", "À recevoir", sum(1)),
-        ),
+        h.div
+          .class("flex flex-wrap justify-between gap-x-5 gap-y-2 max-md:w-full md:ml-auto md:gap-x-9")
+          .children(
+            figure(h, "forecast-today", f.isFuture ? `Au ${formatDayShort(firstDay(f.month))}` : "Aujourd'hui", f.balanceToday),
+            figure(h, "forecast-out", "À payer", sum(-1)),
+            figure(h, "forecast-in", "À recevoir", sum(1)),
+          ),
       ),
       h.div.class("mb-11 mt-7 flex items-center justify-between gap-4 text-[12px] max-md:mb-12 max-md:mt-0").children(
         h.h2.class("text-[13px] font-medium max-md:sr-only").children("Solde projeté jour par jour"),
-        h.span.attr("aria-hidden", "true").class("flex gap-4 max-md:hidden").children(
-          f.isFuture ? null : legend(h, h.span.class("h-[3px] w-4 rounded-full bg-cream"), "Réel"),
-          legend(
-            h,
-            h.span.class("flex gap-[4px]").children(
-              h.span.class("h-[3.5px] w-[3.5px] rounded-full bg-cream"),
-              h.span.class("h-[3.5px] w-[3.5px] rounded-full bg-cream"),
-              h.span.class("h-[3.5px] w-[3.5px] rounded-full bg-cream"),
+        h.span
+          .attr("aria-hidden", "true")
+          .class("flex gap-4 max-md:hidden")
+          .children(
+            f.isFuture ? null : legend(h, h.span.class("h-[3px] w-4 rounded-full bg-cream"), "Réel"),
+            legend(
+              h,
+              h.span
+                .class("flex gap-[4px]")
+                .children(
+                  h.span.class("h-[3.5px] w-[3.5px] rounded-full bg-cream"),
+                  h.span.class("h-[3.5px] w-[3.5px] rounded-full bg-cream"),
+                  h.span.class("h-[3.5px] w-[3.5px] rounded-full bg-cream"),
+                ),
+              "Prévu",
             ),
-            "Prévu",
+            legend(h, h.span.class("h-[10px] w-[10px] rounded-full border-2 border-cream"), "Échéance"),
           ),
-          legend(h, h.span.class("h-[10px] w-[10px] rounded-full border-2 border-cream"), "Échéance"),
-        ),
       ),
       BalanceChart(h, { key: `balance:${f.accountId ?? "all"}:${f.month}`, props: { forecast: f } }),
     )

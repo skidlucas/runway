@@ -37,9 +37,13 @@ describe("JSON columns that no longer fit their schema", () => {
       h.d1.prepare("UPDATE rules SET conditions = ? WHERE id = ?").bind(JSON.stringify([{ field: "colour", op: "is", value: "red" }]), rule.id),
       h.d1.prepare("UPDATE assets SET source = ? WHERE id = ?").bind(JSON.stringify({ kind: "gold", grams: 3 }), asset),
       h.d1.prepare("INSERT INTO saved_views (id, name, config, sort_order) VALUES ('old', 'Ancienne', ?, 1)").bind(JSON.stringify({ months: "all" })),
-      h.d1
-        .prepare("UPDATE dashboards SET widgets = ? WHERE id = ?")
-        .bind(JSON.stringify([{ id: "a", kind: "radar", size: 1 }, { id: "b", kind: "upcoming", size: 1, days: 7 }]), board.id),
+      h.d1.prepare("UPDATE dashboards SET widgets = ? WHERE id = ?").bind(
+        JSON.stringify([
+          { id: "a", kind: "radar", size: 1 },
+          { id: "b", kind: "upcoming", size: 1, days: 7 },
+        ]),
+        board.id,
+      ),
     ])
     expect(view.id).toBeTruthy()
   })

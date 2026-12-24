@@ -170,7 +170,10 @@ test("follows an account left out of the net worth apart", async ({ page }) => {
   await expect.poll(async () => cents(await netWorth.innerText())).toBe(before)
 
   await open(page, "/accounts")
-  await page.getByRole("link", { name: /AV Zoé/ }).first().click()
+  await page
+    .getByRole("link", { name: /AV Zoé/ })
+    .first()
+    .click()
   await page.getByRole("button", { name: "Actions du compte" }).click()
   await page.getByRole("menuitem", { name: "Supprimer le compte" }).click()
   await page.getByTestId("confirm-dialog-confirm").click()

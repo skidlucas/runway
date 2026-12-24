@@ -156,13 +156,17 @@ export const MobileBudgetDialog = Html.component({
               .on("click", MobileEditMessage.ClickedMove({ mode: "cover" }))
               .children(category.available < 0 ? "Couvrir…" : "Prendre ailleurs…"),
             category.available > 0
-              ? Button(h, { class: "flex-1" }).on("click", MobileEditMessage.ClickedMove({ mode: "transfer" })).children("Transférer…")
+              ? Button(h, { class: "flex-1" })
+                  .on("click", MobileEditMessage.ClickedMove({ mode: "transfer" }))
+                  .children("Transférer…")
               : null,
           ),
           h.button.attrs({ type: "submit", hidden: "" }),
         ),
       footer: [
-        Button(h, { variant: "ghost" }).on("click", MobileEditMessage.Typed({ text: amountInput(category.average3) })).children("Moyenne"),
+        Button(h, { variant: "ghost" })
+          .on("click", MobileEditMessage.Typed({ text: amountInput(category.average3) }))
+          .children("Moyenne"),
         category.planned && statusOf(category) !== "covered"
           ? Button(h, { variant: "ghost" })
               .on("click", MobileEditMessage.Typed({ text: amountInput(category.planned.target) }))
@@ -175,4 +179,3 @@ export const MobileBudgetDialog = Html.component({
     })
   },
 })
-

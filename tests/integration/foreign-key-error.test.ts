@@ -15,13 +15,7 @@ describe("A write pointing at a deleted row", () => {
 
   it("tells the user to reload instead of an unexpected error", async () => {
     const error = await h.fail(
-      Db.use((db) =>
-        db.use((_, d1) =>
-          d1
-            .prepare("INSERT INTO transactions (id, account_id, date, amount) VALUES ('t', 'gone', '2026-01-01', 100)")
-            .run(),
-        ),
-      ),
+      Db.use((db) => db.use((_, d1) => d1.prepare("INSERT INTO transactions (id, account_id, date, amount) VALUES ('t', 'gone', '2026-01-01', 100)").run())),
     )
     expect(userMessageOf(error)).toBe("Un élément lié a été supprimé entre-temps. Recharge la page et réessaie.")
   })

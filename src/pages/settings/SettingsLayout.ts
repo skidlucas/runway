@@ -18,9 +18,7 @@ export const SettingsLayout = <M, R>(h: Html.H<M>, current: SettingsRoute, page:
   h.div.class("grid min-h-0 flex-1 grid-cols-[180px_minmax(0,1fr)] max-md:grid-cols-1").children(
     h.nav
       .attr("aria-label", "Réglages")
-      .class(
-        "sticky top-0 flex h-dvh flex-col gap-px border-r border-line px-2.5 py-3 max-md:hidden",
-      )
+      .class("sticky top-0 flex h-dvh flex-col gap-px border-r border-line px-2.5 py-3 max-md:hidden")
       .children(
         h.span.class("px-2 pb-2 pt-1 text-[11px] font-medium text-faint").children("Réglages"),
         NAV.map((item) =>

@@ -75,7 +75,8 @@ export const RulesSettings = Html.component({
       const { conditionsOp, conditions, actions, origin } = rule
       return $.run(fire(UpdateRule.make({ id, rule: { conditionsOp, conditions, actions, origin, enabled } })))
     },
-    Applied: ($, { id }) => $.evolve({ overlay: null }).run(ApplyRule.make({ id }).pipe(act((updated) => Message.AppliedDone({ updated }), { awaitRefresh: false }))),
+    Applied: ($, { id }) =>
+      $.evolve({ overlay: null }).run(ApplyRule.make({ id }).pipe(act((updated) => Message.AppliedDone({ updated }), { awaitRefresh: false }))),
     AppliedDone: ($, { updated }) => $.run(toast(`${count(updated, "opération")} ${plural(updated, "mise")} à jour`)),
     AskedDelete: ($, { id }) => $.evolve({ deleting: id, overlay: null }),
     ConfirmedDelete: ($) => {
@@ -107,7 +108,9 @@ export const RulesSettings = Html.component({
         fromMore: true,
         title: "Réglages",
         crumb: "Règles",
-        right: Button(h, { icon: Plus }).on("click", Message.OpenedEditor({ editing: "new" })).children("Nouvelle règle"),
+        right: Button(h, { icon: Plus })
+          .on("click", Message.OpenedEditor({ editing: "new" }))
+          .children("Nouvelle règle"),
       }),
       h.p
         .class("max-w-[760px] px-5 pt-4 text-muted")
@@ -116,7 +119,12 @@ export const RulesSettings = Html.component({
         ),
       suggestions.length > 0
         ? [
-            SectionTitle(h, h.span.class("flex items-center gap-2").children(Icon(h, Sparkles, { size: 14, class: "text-accent-fg" }), "Suggestions tirées de ton historique")),
+            SectionTitle(
+              h,
+              h.span
+                .class("flex items-center gap-2")
+                .children(Icon(h, Sparkles, { size: 14, class: "text-accent-fg" }), "Suggestions tirées de ton historique"),
+            ),
             h.div.class("mb-2").children(suggestions.map((s) => suggestionRow(h, s, names, m.creating))),
           ]
         : null,
@@ -160,20 +168,22 @@ const suggestionRow = (h: H, s: RuleSuggestionItem, names: RuleNames, creating: 
     .key(`${s.payeeId}-${s.categoryId}`)
     .class("flex items-center gap-3 border-t border-line-subtle px-5 py-2")
     .children(
-      h.span.class("flex min-w-0 flex-1 items-center gap-2").children(
-        h.span
-          .class("flex min-w-0 max-md:flex-col")
-          .children(
-            h.span.class("truncate").children(`« ${s.payeeName} »`),
-            h.span.class("truncate text-fg md:pl-1").children(`→ ${names.category(s.categoryId) ?? "?"}`),
-          ),
-        h.span
-          .class("shrink-0 text-[12px] text-faint")
-          .children(
-            `${s.matching}/${s.total}`,
-            h.span.class("max-md:hidden").children(` opérations${s.uncategorized ? ` · ${s.uncategorized} à catégoriser` : ""}`),
-          ),
-      ),
+      h.span
+        .class("flex min-w-0 flex-1 items-center gap-2")
+        .children(
+          h.span
+            .class("flex min-w-0 max-md:flex-col")
+            .children(
+              h.span.class("truncate").children(`« ${s.payeeName} »`),
+              h.span.class("truncate text-fg md:pl-1").children(`→ ${names.category(s.categoryId) ?? "?"}`),
+            ),
+          h.span
+            .class("shrink-0 text-[12px] text-faint")
+            .children(
+              `${s.matching}/${s.total}`,
+              h.span.class("max-md:hidden").children(` opérations${s.uncategorized ? ` · ${s.uncategorized} à catégoriser` : ""}`),
+            ),
+        ),
       Button(h, { size: "sm", loading: creating === s.payeeName })
         .on("click", Message.CreatedSuggested({ payeeName: s.payeeName, categoryId: s.categoryId }))
         .children("Créer la règle"),
@@ -198,10 +208,7 @@ const ruleRow = (h: H, rule: RuleItem, i: number, total: number, names: RuleName
       .key(rule.id)
       .attrs({ "data-testid": "rule-row", tabindex: "-1" })
       .class(
-        cx(
-          "group flex items-center gap-3 border-t border-line-subtle px-5 py-2.5 hover:bg-hover data-[popup-open]:bg-hover",
-          !rule.enabled && "text-muted",
-        ),
+        cx("group flex items-center gap-3 border-t border-line-subtle px-5 py-2.5 hover:bg-hover data-[popup-open]:bg-hover", !rule.enabled && "text-muted"),
       ),
     rule.id,
   ).children(
@@ -210,12 +217,20 @@ const ruleRow = (h: H, rule: RuleItem, i: number, total: number, names: RuleName
       .attr("type", "button")
       .class("flex min-w-0 flex-1 flex-col text-left")
       .on("click", Message.OpenedEditor({ editing: rule }))
-      .children(h.span.class(cx("truncate", rule.enabled && "text-fg-2")).children(`${text.conditions},`), h.span.class("truncate").children(`${text.actions}.`)),
+      .children(
+        h.span.class(cx("truncate", rule.enabled && "text-fg-2")).children(`${text.conditions},`),
+        h.span.class("truncate").children(`${text.actions}.`),
+      ),
     rule.origin !== "manual" ? Chip(h).children(rule.origin === "imported" ? "importée" : "suggérée") : null,
-    h.span.class(cx("flex items-center gap-1 max-md:gap-[22px]", revealOnHover)).children(
-      IconButton(h, { label: "Monter", icon: ArrowUp, size: "sm", iconSize: 13, disabled: i === 0 }).on("click", Message.Moved({ id: rule.id, delta: -1 })),
-      IconButton(h, { label: "Descendre", icon: ArrowDown, size: "sm", iconSize: 13, disabled: i === total - 1 }).on("click", Message.Moved({ id: rule.id, delta: 1 })),
-    ),
+    h.span
+      .class(cx("flex items-center gap-1 max-md:gap-[22px]", revealOnHover))
+      .children(
+        IconButton(h, { label: "Monter", icon: ArrowUp, size: "sm", iconSize: 13, disabled: i === 0 }).on("click", Message.Moved({ id: rule.id, delta: -1 })),
+        IconButton(h, { label: "Descendre", icon: ArrowDown, size: "sm", iconSize: 13, disabled: i === total - 1 }).on(
+          "click",
+          Message.Moved({ id: rule.id, delta: 1 }),
+        ),
+      ),
     Menu(h, {
       id: `rule-${rule.id}`,
       overlay,

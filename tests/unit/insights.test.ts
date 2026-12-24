@@ -103,9 +103,13 @@ describe("computeView", () => {
   })
 })
 
-const category = (
-  partial: Partial<CategoryInsightInput> & { history: CategoryInsightInput["history"] },
-): CategoryInsightInput => ({ id: "c", name: "Restaurants", budgeted: 0, topPayee: null, ...partial })
+const category = (partial: Partial<CategoryInsightInput> & { history: CategoryInsightInput["history"] }): CategoryInsightInput => ({
+  id: "c",
+  name: "Restaurants",
+  budgeted: 0,
+  topPayee: null,
+  ...partial,
+})
 
 const hist = (rows: Array<[string, number, number, number?]>) =>
   rows.map(([month, total, toDate, budgeted]) => ({ month, total, toDate, count: 1, budgeted: budgeted ?? 0 }))
@@ -142,8 +146,7 @@ describe("computeFindings", () => {
   it("compares with the average without a budget, and says when the budget is already spent", () => {
     const sixMonths = (total: number, toDate: number) =>
       (["2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09"] as const).map((m): [string, number, number] => [m, total, toDate])
-    const findingOf = (c: CategoryInsightInput) =>
-      computeFindings({ today: "2026-10-10", categories: [c], topPayees: [], monthTotal: 0, newRecurring: [] })[0]
+    const findingOf = (c: CategoryInsightInput) => computeFindings({ today: "2026-10-10", categories: [c], topPayees: [], monthTotal: 0, newRecurring: [] })[0]
 
     const unbudgeted = findingOf(category({ history: hist([...sixMonths(10_000, 4000), ["2026-10", 9000, 9000]]) }))
     expect(plain(unbudgeted?.text)).toBe("Restaurants : au rythme actuel, 150 € fin octobre, 50 % au-dessus de ta moyenne 6 mois.")
@@ -222,11 +225,7 @@ describe("computeFindings", () => {
     })
     expect(findings.map((f) => [f.kind, plain(f.text), plain(f.context)])).toEqual([
       ["new_recurring", "Nouveau prélèvement récurrent : Canal+ 25,99 €, le 28 sept.", "Non catégorisé · à affecter"],
-      [
-        "top_payees",
-        "Top bénéficiaire du mois : Foncia (850 €), puis Monoprix (175,40 €).",
-        "1 opération · 50 % des dépenses du mois",
-      ],
+      ["top_payees", "Top bénéficiaire du mois : Foncia (850 €), puis Monoprix (175,40 €).", "1 opération · 50 % des dépenses du mois"],
     ])
   })
 })

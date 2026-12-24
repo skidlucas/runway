@@ -163,12 +163,24 @@ export const DashboardPage = Html.component({
     Changed: ($, { widget }) => {
       const current = currentOf(dataOf($.queries.dashboards) ?? [], $.props.id)
       return current
-        ? $.evolve({ overlay: null }).run(saveWidgets(current, current.widgets.map((w) => (w.id === widget.id ? widget : w))))
+        ? $.evolve({ overlay: null }).run(
+            saveWidgets(
+              current,
+              current.widgets.map((w) => (w.id === widget.id ? widget : w)),
+            ),
+          )
         : $.model
     },
     Removed: ($, { id }) => {
       const current = currentOf(dataOf($.queries.dashboards) ?? [], $.props.id)
-      return current ? $.evolve({ overlay: null }).run(saveWidgets(current, current.widgets.filter((w) => w.id !== id))) : $.model
+      return current
+        ? $.evolve({ overlay: null }).run(
+            saveWidgets(
+              current,
+              current.widgets.filter((w) => w.id !== id),
+            ),
+          )
+        : $.model
     },
     Moved: ($, { id, delta }) => {
       const current = currentOf(dataOf($.queries.dashboards) ?? [], $.props.id)
@@ -192,14 +204,16 @@ export const DashboardPage = Html.component({
     const views = dataOf(h.queries.views) ?? []
     const current = currentOf(list, h.props.id)
     if (!current)
-      return h.div.class("contents").children(
-        PageHeader(h, { title: "Tableau de bord", fromMore: true }),
-        h.queries.dashboards._tag === "Failure"
-          ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-4" })
-          : h.queries.dashboards._tag === "Success"
-            ? null
-            : SkeletonRows(h, { rows: 8, height: 46 }),
-      )
+      return h.div
+        .class("contents")
+        .children(
+          PageHeader(h, { title: "Tableau de bord", fromMore: true }),
+          h.queries.dashboards._tag === "Failure"
+            ? ErrorState(h, { onRetry: Message.Retried(), class: "px-5 py-4" })
+            : h.queries.dashboards._tag === "Success"
+              ? null
+              : SkeletonRows(h, { rows: 8, height: 46 }),
+        )
     const onOverlay = (overlay: Overlay) => Message.ChangedOverlay({ overlay })
     const addItems: Array<MenuEntry<Message>> = [
       ...(Object.keys(DEFAULTS) as Array<keyof typeof DEFAULTS>).map((kind) => ({ label: TITLES[kind], msg: Message.Added({ widget: { kind } }) })),
@@ -253,7 +267,10 @@ export const DashboardPage = Html.component({
                 widgetCard(h, { widget, editing: m.editing, overlay: m.overlay, views, first: index === 0, last: index === current.widgets.length - 1 }),
               ),
             ),
-      h.span.class("sr-only").attr("aria-live", "polite").children(m.moved?.message ?? ""),
+      h.span
+        .class("sr-only")
+        .attr("aria-live", "polite")
+        .children(m.moved?.message ?? ""),
       Confirm(h, {
         open: m.deleting,
         onClose: Message.ClosedConfirm(),
@@ -340,7 +357,12 @@ const widgetCard = (
     { label: "Retirer", icon: Trash2, danger: true, msg: Message.Removed({ id: widget.id }) },
   ]
   const arrow = (side: "before" | "after", disabled: boolean) =>
-    IconButton(h, { label: side === "before" ? "Déplacer avant" : "Déplacer après", icon: side === "before" ? ArrowLeft : ArrowRight, size: "sm", class: cx(disabled && "opacity-40") })
+    IconButton(h, {
+      label: side === "before" ? "Déplacer avant" : "Déplacer après",
+      icon: side === "before" ? ArrowLeft : ArrowRight,
+      size: "sm",
+      class: cx(disabled && "opacity-40"),
+    })
       .ref(MoveArrow.at(`${widget.id}:${side}`))
       .attr("aria-disabled", disabled ? "true" : "false")
       .on("click", disabled ? () => undefined : Message.Moved({ id: widget.id, delta: side === "before" ? -1 : 1 }))
@@ -349,27 +371,25 @@ const widgetCard = (
     .attrs({ "aria-label": title, "data-testid": "dashboard-widget" })
     .class("flex min-w-0 md:min-h-[220px] flex-col rounded-[10px] border border-line p-4", SPAN[widget.size], editing && "border-dashed")
     .children(
-      h.header
-        .class("flex items-center gap-2 pb-3")
-        .children(
-          h.h2.class("truncate font-medium").children(title),
-          h.span
-            .class("text-[12px] text-faint")
-            .children(widget.months !== undefined ? periodLabel(widget.months) : widget.days !== undefined ? `${widget.days} jours` : ""),
-          editing
-            ? h.span.class("ml-auto flex items-center gap-0.5").children(
-                arrow("before", first),
-                arrow("after", last),
-                Menu(h, {
-                  id: `settings-${widget.id}`,
-                  overlay: options.overlay,
-                  onOverlay: (overlay) => Message.ChangedOverlay({ overlay }),
-                  trigger: IconButton(h, { label: `Réglages de ${title}`, icon: MoreHorizontal, size: "sm", iconSize: 14 }),
-                  items: settings,
-                }),
-              )
-            : null,
-        ),
+      h.header.class("flex items-center gap-2 pb-3").children(
+        h.h2.class("truncate font-medium").children(title),
+        h.span
+          .class("text-[12px] text-faint")
+          .children(widget.months !== undefined ? periodLabel(widget.months) : widget.days !== undefined ? `${widget.days} jours` : ""),
+        editing
+          ? h.span.class("ml-auto flex items-center gap-0.5").children(
+              arrow("before", first),
+              arrow("after", last),
+              Menu(h, {
+                id: `settings-${widget.id}`,
+                overlay: options.overlay,
+                onOverlay: (overlay) => Message.ChangedOverlay({ overlay }),
+                trigger: IconButton(h, { label: `Réglages de ${title}`, icon: MoreHorizontal, size: "sm", iconSize: 14 }),
+                items: settings,
+              }),
+            )
+          : null,
+      ),
       h.div.class("flex min-h-0 flex-1 flex-col").children(WidgetBody(h, { key: `body-${widget.id}`, props: { widget } })),
     )
 }

@@ -11,7 +11,6 @@ import { CommandList, dataOf, matchesSearch, showActive } from "./pickers.ts"
 import type { CommandGroup } from "./pickers.ts"
 import { Kbd } from "./ui.ts"
 
-
 const Target = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("entry") }),
   Schema.Struct({ kind: Schema.Literal("go"), href: Schema.String }),
@@ -53,8 +52,7 @@ const THEMES: ReadonlyArray<readonly [ThemePref, string, string]> = [
   ["light", "Thème clair", "theme clair"],
 ]
 
-const itemClass =
-  "flex cursor-default items-center gap-2 rounded-[6px] px-2.5 py-2 text-fg-2 data-[selected=true]:bg-hover data-[selected=true]:text-fg"
+const itemClass = "flex cursor-default items-center gap-2 rounded-[6px] px-2.5 py-2 text-fg-2 data-[selected=true]:bg-hover data-[selected=true]:text-fg"
 
 /** Goes anywhere and starts the common actions from the keyboard (⌘K). Mounted while open. */
 export const CommandPalette = Html.component({

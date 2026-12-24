@@ -1,13 +1,7 @@
 {
   "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
-  "extends": [
-    "./node_modules/@effect/tsgo/oxlint-presets/recommended.json"
-  ],
-  "plugins": [
-    "typescript",
-    "import",
-    "effecttsgo"
-  ],
+  "extends": ["./node_modules/@effect/tsgo/oxlint-presets/recommended.json"],
+  "plugins": ["typescript", "import", "effecttsgo"],
   "options": {
     "typeAware": true
   },
@@ -54,26 +48,19 @@
   },
   "overrides": [
     {
-      "files": [
-        "src/lib/actual/parse.ts"
-      ],
+      "files": ["src/lib/actual/parse.ts"],
       "rules": {
         "typescript/no-base-to-string": "off"
       }
     },
     {
-      "files": [
-        "src/data/Api.ts"
-      ],
+      "files": ["src/data/Api.ts"],
       "rules": {
         "effecttsgo/any-unknown-in-error-context": "off"
       }
     },
     {
-      "files": [
-        "tests/**/*.ts",
-        "e2e/**/*.ts"
-      ],
+      "files": ["tests/**/*.ts", "e2e/**/*.ts"],
       "rules": {
         "typescript/no-explicit-any": "off",
         "typescript/no-unsafe-type-assertion": "off",

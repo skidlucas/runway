@@ -173,8 +173,7 @@ export class ListTransactions extends Query.InfiniteService<ListTransactions>()(
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const api = yield* QueryApi
-      return (filter, after) =>
-        UiRpc.wrap(api.ListTransactions({ ...filter, limit: TX_PAGE, ...(Option.isSome(after) ? { after: after.value } : {}) }))
+      return (filter, after) => UiRpc.wrap(api.ListTransactions({ ...filter, limit: TX_PAGE, ...(Option.isSome(after) ? { after: after.value } : {}) }))
     }),
   )
 }

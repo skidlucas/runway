@@ -29,10 +29,7 @@ const apply = (op: Op, value: number) => (op.kind === "set" ? op.amount : op.kin
 
 /** What the screen shows: the server value with every patch still live or held, in issue order. */
 const shown = () =>
-  ops.reduce(
-    (value, o) => (patched(o.op) && (o.state === "pending" || (o.state === "written" && !o.settled)) ? apply(o.op, value) : value),
-    server,
-  )
+  ops.reduce((value, o) => (patched(o.op) && (o.state === "pending" || (o.state === "written" && !o.settled)) ? apply(o.op, value) : value), server)
 
 const issue = (op: Op) => {
   if (ops.length >= MAX_OPS) return

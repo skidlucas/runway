@@ -38,7 +38,11 @@ beforeAll(async () => {
   const groceries = (await h.run(Categories.use((c) => c.tree))).flatMap((g) => g.categories).find((c) => c.name === "Courses")!
   await h.run(
     Rules.use((r) =>
-      r.create({ conditionsOp: "and", conditions: [{ field: "amount", op: "gt", value: 50_000 }], actions: [{ type: "set_category", categoryId: groceries.id }] }),
+      r.create({
+        conditionsOp: "and",
+        conditions: [{ field: "amount", op: "gt", value: 50_000 }],
+        actions: [{ type: "set_category", categoryId: groceries.id }],
+      }),
     ),
   )
 
@@ -98,12 +102,15 @@ describe("Actual export, read back by the official Actual API", () => {
     for (const a of accounts) {
       const list = (await actual.getTransactions(a.id, "2000-01-01", "2100-01-01")) as Array<{ amount: number }>
       const expected = transactions.filter((t) => t.accountId === a.id && !t.parentId).reduce((s, t) => s + t.amount, 0)
-      expect(list.reduce((s, t) => s + t.amount, 0), a.name).toBe(expected)
+      expect(
+        list.reduce((s, t) => s + t.amount, 0),
+        a.name,
+      ).toBe(expected)
     }
   })
 
   it("gives the same to budget and the same budgeted, spent and balance for every category, every month", async () => {
-    const months = (await actual.getBudgetMonths())
+    const months = await actual.getBudgetMonths()
     const first = [...transactions.map((t) => t.date.slice(0, 7)), ...meta.budgets.map((b) => b.month)].sort()[0]!
     expect(months[0]! <= first).toBe(true)
     expect(months.length).toBeGreaterThan(6)

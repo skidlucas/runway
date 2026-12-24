@@ -13,10 +13,7 @@ export const LoginPageMessage = UiSchema.TaggedEnum({
   FailedSubmitLogin: { reason: Schema.String },
 })
 
-const LoginAnswer = Schema.Union([
-  Schema.Struct({ ok: Schema.Literal(true) }),
-  Schema.Struct({ ok: Schema.Literal(false), error: Schema.String }),
-])
+const LoginAnswer = Schema.Union([Schema.Struct({ ok: Schema.Literal(true) }), Schema.Struct({ ok: Schema.Literal(false), error: Schema.String })])
 
 export class SubmitLogin extends Command.Service<SubmitLogin>()("login/SubmitLogin", {
   args: { password: Schema.String },
@@ -32,8 +29,7 @@ export class SubmitLogin extends Command.Service<SubmitLogin>()("login/SubmitLog
           Effect.flatMap(HttpClientResponse.filterStatusOk),
           Effect.flatMap(HttpClientResponse.schemaBodyJson(LoginAnswer)),
           Effect.match({
-            onSuccess: (answer) =>
-              answer.ok ? LoginPageMessage.SucceededSubmitLogin() : LoginPageMessage.FailedSubmitLogin({ reason: answer.error }),
+            onSuccess: (answer) => (answer.ok ? LoginPageMessage.SucceededSubmitLogin() : LoginPageMessage.FailedSubmitLogin({ reason: answer.error })),
             onFailure: () => LoginPageMessage.FailedSubmitLogin({ reason: "Connexion impossible. Vérifie ta connexion et réessaie." }),
           }),
         )

@@ -257,14 +257,8 @@ const plannedCell = (h: H, c: BudgetCategoryRow, { overlay, livePopover }: Table
       class: "w-[340px] p-3",
       trigger: h.button
         .attrs({ type: "button", "aria-label": `Prévu ${c.name} : ${formatMoney(planned.amount)}` })
-        .class(
-          "num -mr-2 flex h-7 items-center gap-1.5 rounded-[6px] px-2 text-[12px] hover:bg-active",
-          status === "short" ? "text-warning" : "text-accent-fg",
-        )
-        .children(
-          StatusIcon(h, status, 12) ?? h.span.attr("aria-hidden", "true").class("halftone h-[9px] w-[9px] rounded-[2px]"),
-          formatMoney(planned.amount),
-        ),
+        .class("num -mr-2 flex h-7 items-center gap-1.5 rounded-[6px] px-2 text-[12px] hover:bg-active", status === "short" ? "text-warning" : "text-accent-fg")
+        .children(StatusIcon(h, status, 12) ?? h.span.attr("aria-hidden", "true").class("halftone h-[9px] w-[9px] rounded-[2px]"), formatMoney(planned.amount)),
       children: [
         PlannedDetail(h, planned),
         PlannedStatusNote(h, c),

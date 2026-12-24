@@ -21,7 +21,8 @@ import { dto } from "#domain/rpc"
 const Dialog = Schema.NullOr(
   Schema.Union([
     // Carries the schedule: deleting it from the dialog refreshes the list without it before the dialog closes.
-    Schema.Struct({ kind: Schema.Literal("edit"), schedule: dto<ScheduleItem>() }), Schema.Struct({ kind: Schema.Literal("create"), initial: ScheduleInitial }),
+    Schema.Struct({ kind: Schema.Literal("edit"), schedule: dto<ScheduleItem>() }),
+    Schema.Struct({ kind: Schema.Literal("create"), initial: ScheduleInitial }),
   ]),
 )
 
@@ -89,9 +90,7 @@ export const SchedulesPage = Html.component({
       PageHeader(h, {
         title: "Échéances",
         // The floating button does it on a phone.
-        right: h.reads.app.mobile
-          ? null
-          : Button(h, { icon: Plus }).on("click", create({})).children("Nouvelle échéance"),
+        right: h.reads.app.mobile ? null : Button(h, { icon: Plus }).on("click", create({})).children("Nouvelle échéance"),
       }),
       AsyncResult.isSuccess(h.queries.schedules) || schedules.length > 0
         ? body(h, m, { schedules, suggestions, create, ...h.reads.app })
@@ -136,10 +135,22 @@ const body = (
   const section = (title: string, list: ReadonlyArray<ScheduleItem>, trigger: RowTrigger) =>
     list.length === 0
       ? null
-      : h.section.key(title).attr("aria-label", title).class("contents").children(
-          SectionTitle(h, title, Money(h, list.reduce((sum, s) => sum + s.amount, 0), { sign: "always", class: "text-[13px] text-muted" })),
-          list.map((s) => row(s, trigger)),
-        )
+      : h.section
+          .key(title)
+          .attr("aria-label", title)
+          .class("contents")
+          .children(
+            SectionTitle(
+              h,
+              title,
+              Money(
+                h,
+                list.reduce((sum, s) => sum + s.amount, 0),
+                { sign: "always", class: "text-[13px] text-muted" },
+              ),
+            ),
+            list.map((s) => row(s, trigger)),
+          )
   return ContextMenu(h, {
     id: "schedules",
     overlay: m.overlay,
@@ -151,10 +162,12 @@ const body = (
     rows: (trigger) =>
       h.div.class("max-w-[960px]").children(
         active.length > 0
-          ? h.div.class("flex flex-wrap gap-x-12 gap-y-3 px-5 pb-1 pt-5 max-md:pt-1").children(
-              Kpi(h, { id: "monthly", size: "lg", label: "Dépenses récurrentes par mois", value: formatMoney(Math.round(monthlyTotal)) }),
-              committed > 0 ? Kpi(h, { id: "committed", size: "lg", label: "Engagements restants", value: formatMoney(-committed) }) : null,
-            )
+          ? h.div
+              .class("flex flex-wrap gap-x-12 gap-y-3 px-5 pb-1 pt-5 max-md:pt-1")
+              .children(
+                Kpi(h, { id: "monthly", size: "lg", label: "Dépenses récurrentes par mois", value: formatMoney(Math.round(monthlyTotal)) }),
+                committed > 0 ? Kpi(h, { id: "committed", size: "lg", label: "Engagements restants", value: formatMoney(-committed) }) : null,
+              )
           : null,
         active.length === 0 && suggestions.length === 0
           ? EmptyState(h, {
@@ -167,7 +180,10 @@ const body = (
         section(overdue.length + thisMonth.length > 0 ? "Ensuite" : "À venir", later, trigger),
         suggestions.length > 0
           ? h.div.class("contents").children(
-              SectionTitle(h, h.span.class("flex items-center gap-2").children(Icon(h, Sparkles, { size: 14, class: "text-accent-fg" }), " Prélèvements récurrents détectés")),
+              SectionTitle(
+                h,
+                h.span.class("flex items-center gap-2").children(Icon(h, Sparkles, { size: 14, class: "text-accent-fg" }), " Prélèvements récurrents détectés"),
+              ),
               suggestions.map((c) =>
                 h.div
                   .key(`${c.payeeId}-${c.accountId}`)
@@ -175,13 +191,19 @@ const body = (
                     "grid grid-cols-[minmax(0,1fr)_160px_120px_110px] items-center gap-3 border-t border-line-subtle px-5 py-2.5 max-md:grid-cols-[minmax(0,1fr)_auto]",
                   )
                   .children(
-                    h.span.class("flex min-w-0 flex-col").children(
-                      h.span.class("truncate").attr("title", c.payeeName).children(c.payeeName),
-                      h.span.class("text-[13px] text-muted md:hidden").children(`${formatMoney(c.amount, { sign: "always" })} · ${describeRecurrence(c.recurrence)}`),
-                      h.span
-                        .class("text-[12px] text-faint")
-                        .children(`${c.occurrences} fois depuis ${formatDayNear(c.firstDate, today)} · ${c.accountName}${c.categoryName ? ` · ${c.categoryName}` : ""}`),
-                    ),
+                    h.span
+                      .class("flex min-w-0 flex-col")
+                      .children(
+                        h.span.class("truncate").attr("title", c.payeeName).children(c.payeeName),
+                        h.span
+                          .class("text-[13px] text-muted md:hidden")
+                          .children(`${formatMoney(c.amount, { sign: "always" })} · ${describeRecurrence(c.recurrence)}`),
+                        h.span
+                          .class("text-[12px] text-faint")
+                          .children(
+                            `${c.occurrences} fois depuis ${formatDayNear(c.firstDate, today)} · ${c.accountName}${c.categoryName ? ` · ${c.categoryName}` : ""}`,
+                          ),
+                      ),
                     h.span.class("text-muted max-md:hidden").children(describeRecurrence(c.recurrence)),
                     Money(h, c.amount, { class: "text-right text-[12px] max-md:hidden", colored: true }),
                     Button(h, { size: "sm" })
@@ -202,7 +224,12 @@ const body = (
               ),
             )
           : null,
-        ended.length > 0 ? h.div.class("contents").children(SectionTitle(h, "Terminées"), ended.map((s) => row(s, trigger))) : null,
+        ended.length > 0
+          ? h.div.class("contents").children(
+              SectionTitle(h, "Terminées"),
+              ended.map((s) => row(s, trigger)),
+            )
+          : null,
       ),
   })
 }
@@ -277,7 +304,9 @@ const scheduleRow = (
             })
           : h.span.class("flex justify-end gap-1.5").children(s.active ? dueActions(h, s, busy, "sm") : null),
         // Late ones wait for an answer: on a phone, their two actions show without opening the menu.
-        options.mobile && s.active && s.overdue ? h.span.class("col-span-full flex justify-end gap-2 pb-1.5 pr-3").children(dueActions(h, s, busy, "md")) : null,
+        options.mobile && s.active && s.overdue
+          ? h.span.class("col-span-full flex justify-end gap-2 pb-1.5 pr-3").children(dueActions(h, s, busy, "md"))
+          : null,
       ),
     s.id,
   )

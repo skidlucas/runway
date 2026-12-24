@@ -63,8 +63,7 @@ const MAX_OVERDUE = 12
 const RETRIED_ONE_BY_ONE = 10
 
 // A booking of a sync is written only while its schedule still waits on the occurrence it read.
-const stillDue = (id: string, from: string) =>
-  `EXISTS (SELECT 1 FROM schedules cur WHERE cur.id = ${id} AND cur.next_date = ${from} AND cur.active = 1)`
+const stillDue = (id: string, from: string) => `EXISTS (SELECT 1 FROM schedules cur WHERE cur.id = ${id} AND cur.next_date = ${from} AND cur.active = 1)`
 const LINK_SQL = `UPDATE transactions SET schedule_id = l.value ->> 's' FROM json_each(?) l
   WHERE transactions.id = l.value ->> 't' AND transactions.schedule_id IS NULL AND ${stillDue("l.value ->> 's'", "l.value ->> 'from'")}`
 const CLAIM_SQL = `UPDATE schedules SET next_date = c.value ->> 'next', active = c.value ->> 'active' FROM json_each(?) c
@@ -251,8 +250,7 @@ export class Schedules extends Context.Service<
         return Effect.void
       }
 
-      const resolvePayeeId = (payee: TxPayeeInput, accountId: string) =>
-        transactionsService.resolvePayee(payee, accountId).pipe(Effect.map((p) => p.payeeId))
+      const resolvePayeeId = (payee: TxPayeeInput, accountId: string) => transactionsService.resolvePayee(payee, accountId).pipe(Effect.map((p) => p.payeeId))
 
       const prepareCreate = Effect.fn("Schedules.prepareCreate")(function* (input: ScheduleInput) {
         yield* validate(input)
@@ -318,7 +316,7 @@ export class Schedules extends Context.Service<
         // Inactive with nothing left to book means it ran out, not that it was paused: a later end
         // date brings it back.
         const ranOut = !current.active && isRecurrence(current.recurrence) && nextOnOrAfter(current, current.nextDate) === null
-        const active = ended ? false : input.active ?? (ranOut ? true : undefined)
+        const active = ended ? false : (input.active ?? (ranOut ? true : undefined))
         yield* db.use((orm) =>
           orm
             .update(schedules)
@@ -419,9 +417,7 @@ export class Schedules extends Context.Service<
       const writeBookings = (bookings: ReadonlyArray<ReadyBooking>) =>
         db.use(async (_, d1) => {
           const guards = new Map(bookings.flatMap((b) => b.rows.map((r) => [r.id, { s: b.row.id, from: b.row.nextDate }] as const)))
-          const links = chunkRows(bookings.flatMap((b) => b.links.map((t) => ({ t, s: b.row.id, from: b.row.nextDate })))).map((c) =>
-            JSON.stringify(c),
-          )
+          const links = chunkRows(bookings.flatMap((b) => b.links.map((t) => ({ t, s: b.row.id, from: b.row.nextDate })))).map((c) => JSON.stringify(c))
           const claims = chunkRows(
             bookings.map((b) => ({ id: b.row.id, from: b.row.nextDate, next: b.next.nextDate, active: b.next.active ? 1 : 0, links: b.links })),
           ).map((c) => d1.prepare(CLAIM_SQL).bind(JSON.stringify(c)))
@@ -437,9 +433,7 @@ export class Schedules extends Context.Service<
             ...claims,
             ...links.map((json) => d1.prepare(UNLINK_SQL).bind(json)),
           ])
-          return new Set(
-            results.slice(firstClaim, firstClaim + claims.length).flatMap((r) => (r.results as Array<{ id: string }>).map((c) => c.id)),
-          )
+          return new Set(results.slice(firstClaim, firstClaim + claims.length).flatMap((r) => (r.results as Array<{ id: string }>).map((c) => c.id)))
         })
 
       /**
@@ -542,8 +536,7 @@ export class Schedules extends Context.Service<
       /** A monthly suggestion whose last payment is older than this has probably stopped. */
       const SUGGESTION_MONTHLY_SILENCE_DAYS = 45
 
-      const matchTolerance = (amount: number) =>
-        Math.max(Math.round(Math.abs(amount) * MATCH_AMOUNT_TOLERANCE.ratio), MATCH_AMOUNT_TOLERANCE.minCents)
+      const matchTolerance = (amount: number) => Math.max(Math.round(Math.abs(amount) * MATCH_AMOUNT_TOLERANCE.ratio), MATCH_AMOUNT_TOLERANCE.minCents)
 
       /**
        * Manual schedules paid by a transaction entered or imported by hand: same payee and account,
@@ -683,9 +676,7 @@ export class Schedules extends Context.Service<
           if (Result.isSuccess(prepared)) ready.push(prepared.success)
           else yield* Effect.logWarning("Échéance ignorée", { error: prepared.failure })
         }
-        const claimed = yield* commit(ready).pipe(
-          Effect.catch((error) => Effect.logWarning("Échéance ignorée", { error }).pipe(Effect.as(new Set<string>()))),
-        )
+        const claimed = yield* commit(ready).pipe(Effect.catch((error) => Effect.logWarning("Échéance ignorée", { error }).pipe(Effect.as(new Set<string>()))))
         const booked = ready.filter((b) => claimed.has(b.row.id))
         return {
           posted: booked.reduce((n, b) => n + b.posts.length, 0),
@@ -719,28 +710,31 @@ export class Schedules extends Context.Service<
             .all<HistoryTransaction>()
           return results
         })
-        const [existing, names] = yield* Effect.all([
-          db.use((orm) => 
-            orm
-              .select({
-                name: schedules.name,
-                payeeId: schedules.payeeId,
-                accountId: schedules.accountId,
-                categoryId: schedules.categoryId,
-                amount: schedules.amount,
-                recurrence: schedules.recurrence,
-              })
-              .from(schedules),
-          ),
-          db
-            .use((_, d1) => d1.batch([d1.prepare("SELECT id, name FROM accounts"), d1.prepare("SELECT id, name FROM categories")]))
-            .pipe(
-              Effect.map(([acc, cat]) => ({
-                accounts: new Map(((acc?.results ?? []) as Array<{ id: string; name: string }>).map((a) => [a.id, a.name])),
-                categories: new Map(((cat?.results ?? []) as Array<{ id: string; name: string }>).map((c) => [c.id, c.name])),
-              })),
+        const [existing, names] = yield* Effect.all(
+          [
+            db.use((orm) =>
+              orm
+                .select({
+                  name: schedules.name,
+                  payeeId: schedules.payeeId,
+                  accountId: schedules.accountId,
+                  categoryId: schedules.categoryId,
+                  amount: schedules.amount,
+                  recurrence: schedules.recurrence,
+                })
+                .from(schedules),
             ),
-        ], { concurrency: "unbounded" })
+            db
+              .use((_, d1) => d1.batch([d1.prepare("SELECT id, name FROM accounts"), d1.prepare("SELECT id, name FROM categories")]))
+              .pipe(
+                Effect.map(([acc, cat]) => ({
+                  accounts: new Map(((acc?.results ?? []) as Array<{ id: string; name: string }>).map((a) => [a.id, a.name])),
+                  categories: new Map(((cat?.results ?? []) as Array<{ id: string; name: string }>).map((c) => [c.id, c.name])),
+                })),
+              ),
+          ],
+          { concurrency: "unbounded" },
+        )
         return detectRecurring(history, today)
           .filter((c) => !existing.some((schedule) => isScheduled(c, schedule)))
           .filter((c) => diffDays(c.lastDate, today) <= SUGGESTION_MONTHLY_SILENCE_DAYS || c.recurrence.unit !== "month")

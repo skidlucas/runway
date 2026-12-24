@@ -65,37 +65,41 @@ describe("Volume", () => {
     expect(importMs).toBeLessThan(timeBudget(60_000))
   })
 
-  it("keeps the main screens fast on that history", async () => {
-    const timings: Record<string, number> = {}
-    const time = async <A>(name: string, run: () => Promise<A>) => {
-      const started = performance.now()
-      const result = await run()
-      timings[name] = Math.round(performance.now() - started)
-      return result
-    }
-    const budget = await time("budget", () => h.run(Budget.use((b) => b.month(month))))
-    expect(budget.spent).toBeGreaterThan(0)
-    await time("forecast", () => h.run(ForecastService.use((f) => f.month())))
-    await time("insights", () => h.run(Insights.use((i) => i.view({ measure: "expenses", target: { kind: "all" }, months: 12, rolling: 6 }))))
-    await time("findings", () => h.run(Insights.use((i) => i.findings)))
-    await time("wealth", () => h.run(Wealth.use((w) => w.overview)))
-    const register = await time("register", () => h.run(Transactions.use((t) => t.list({ accountId: account, limit: 200 }))))
-    const accounts = await h.run(Accounts.use((a) => a.list))
-    expect(register.rows[0]!.balance).toBe(accounts.find((a) => a.id === account)!.balance)
-    const last = register.rows.at(-1)!
-    expect(register.rows.at(-2)!.balance! - register.rows.at(-2)!.amount).toBe(last.balance)
-    await time("register next page", () => h.run(Transactions.use((t) => t.list({ accountId: account, limit: 200, after: register.next! }))))
-    const exported = await time("export", async () => {
-      let count = 0
-      for (let cursor: ExportCursor | null = null; ; ) {
-        const page: ExportTransaction[] = await h.run(ImportExport.use((s) => s.exportTransactions(cursor, 20_000)))
-        count += page.length
-        if (page.length < 20_000) return count
-        cursor = page.at(-1)!
+  it(
+    "keeps the main screens fast on that history",
+    async () => {
+      const timings: Record<string, number> = {}
+      const time = async <A>(name: string, run: () => Promise<A>) => {
+        const started = performance.now()
+        const result = await run()
+        timings[name] = Math.round(performance.now() - started)
+        return result
       }
-    })
-    expect(exported).toBe(ROWS)
-    console.info("timings (ms)", timings)
-    for (const [name, ms] of Object.entries(timings)) expect(ms, name).toBeLessThan(timeBudget(name === "export" ? 20_000 : 5_000))
-  }, timeBudget(60_000))
+      const budget = await time("budget", () => h.run(Budget.use((b) => b.month(month))))
+      expect(budget.spent).toBeGreaterThan(0)
+      await time("forecast", () => h.run(ForecastService.use((f) => f.month())))
+      await time("insights", () => h.run(Insights.use((i) => i.view({ measure: "expenses", target: { kind: "all" }, months: 12, rolling: 6 }))))
+      await time("findings", () => h.run(Insights.use((i) => i.findings)))
+      await time("wealth", () => h.run(Wealth.use((w) => w.overview)))
+      const register = await time("register", () => h.run(Transactions.use((t) => t.list({ accountId: account, limit: 200 }))))
+      const accounts = await h.run(Accounts.use((a) => a.list))
+      expect(register.rows[0]!.balance).toBe(accounts.find((a) => a.id === account)!.balance)
+      const last = register.rows.at(-1)!
+      expect(register.rows.at(-2)!.balance! - register.rows.at(-2)!.amount).toBe(last.balance)
+      await time("register next page", () => h.run(Transactions.use((t) => t.list({ accountId: account, limit: 200, after: register.next! }))))
+      const exported = await time("export", async () => {
+        let count = 0
+        for (let cursor: ExportCursor | null = null; ;) {
+          const page: ExportTransaction[] = await h.run(ImportExport.use((s) => s.exportTransactions(cursor, 20_000)))
+          count += page.length
+          if (page.length < 20_000) return count
+          cursor = page.at(-1)!
+        }
+      })
+      expect(exported).toBe(ROWS)
+      console.info("timings (ms)", timings)
+      for (const [name, ms] of Object.entries(timings)) expect(ms, name).toBeLessThan(timeBudget(name === "export" ? 20_000 : 5_000))
+    },
+    timeBudget(60_000),
+  )
 })

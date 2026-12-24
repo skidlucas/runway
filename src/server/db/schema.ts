@@ -16,9 +16,7 @@ const createdAt = () =>
 export const accounts = sqliteTable("accounts", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
-  kind: text("kind", { enum: ACCOUNT_KINDS })
-    .notNull()
-    .default("checking"),
+  kind: text("kind", { enum: ACCOUNT_KINDS }).notNull().default("checking"),
   offBudget: integer("off_budget", { mode: "boolean" }).notNull().default(false),
   closed: integer("closed", { mode: "boolean" }).notNull().default(false),
   // Whether the balance counts as "money available now" in the end-of-month projection.
@@ -105,10 +103,18 @@ export const transactions = sqliteTable(
     index("tx_payee_date_idx").on(t.payeeId, t.date),
     // Partial indexes: nearly every row has these columns null. A full index on parent_id made
     // SQLite pick it for `parent_id IS NULL`, which matches the whole table.
-    index("tx_parent_idx").on(t.parentId).where(sql`parent_id IS NOT NULL`),
-    index("tx_transfer_idx").on(t.transferId).where(sql`transfer_id IS NOT NULL`),
-    index("tx_schedule_idx").on(t.scheduleId).where(sql`schedule_id IS NOT NULL`),
-    index("tx_imported_idx").on(t.importedId).where(sql`imported_id IS NOT NULL`),
+    index("tx_parent_idx")
+      .on(t.parentId)
+      .where(sql`parent_id IS NOT NULL`),
+    index("tx_transfer_idx")
+      .on(t.transferId)
+      .where(sql`transfer_id IS NOT NULL`),
+    index("tx_schedule_idx")
+      .on(t.scheduleId)
+      .where(sql`schedule_id IS NOT NULL`),
+    index("tx_imported_idx")
+      .on(t.importedId)
+      .where(sql`imported_id IS NOT NULL`),
   ],
 )
 
@@ -135,15 +141,11 @@ export const budgetMonths = sqliteTable("budget_months", {
 
 export const rules = sqliteTable("rules", {
   id: text("id").primaryKey(),
-  conditionsOp: text("conditions_op", { enum: RULE_CONDITIONS_OPS })
-    .notNull()
-    .default("and"),
+  conditionsOp: text("conditions_op", { enum: RULE_CONDITIONS_OPS }).notNull().default("and"),
   conditions: text("conditions", { mode: "json" }).$type<RuleCondition[]>().notNull(),
   actions: text("actions", { mode: "json" }).$type<RuleAction[]>().notNull(),
   enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
-  origin: text("origin", { enum: RULE_ORIGINS })
-    .notNull()
-    .default("manual"),
+  origin: text("origin", { enum: RULE_ORIGINS }).notNull().default("manual"),
   sortOrder: real("sort_order").notNull().default(0),
   createdAt: createdAt(),
 })
@@ -184,9 +186,7 @@ export const assets = sqliteTable("assets", {
   purchaseDate: text("purchase_date"),
   declaredAmount: integer("declared_amount"),
   declaredDate: text("declared_date"),
-  retained: text("retained", { enum: RETAINED_KINDS })
-    .notNull()
-    .default("estimated"),
+  retained: text("retained", { enum: RETAINED_KINDS }).notNull().default("estimated"),
   /** Part owned, in basis points (5 000 = 50 %). Amounts are stored for the whole asset. */
   share: integer("share").notNull().default(10000),
   source: text("source", { mode: "json" }).$type<ValuationSource>().notNull(),

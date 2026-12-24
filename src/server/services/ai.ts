@@ -27,7 +27,7 @@ const lazyLayer = <A>(load: () => Promise<Layer.Layer<A>>): Layer.Layer<A> => La
 
 /** Builds providers from Worker variables and secrets. Missing keys disable the matching feature. */
 export const aiProvidersFromEnv = (env: Record<string, unknown>): AiProviders => {
-  const str = (key: string) => (typeof env[key] === "string" && env[key] ? (env[key]) : undefined)
+  const str = (key: string) => (typeof env[key] === "string" && env[key] ? env[key] : undefined)
   const provider = str("AI_PROVIDER") === "anthropic" ? "anthropic" : "openai"
   const model = str("AI_MODEL") ?? DEFAULT_MODELS[provider]
   const openAiKey = str("OPENAI_API_KEY")
@@ -174,16 +174,7 @@ export class Ai extends Context.Service<
         // files the key is unchanged, so entries cached before files existed still match.
         const fileHashes = yield* Effect.promise(() => Promise.all(files.map((f) => sha256(`${f.mediaType}:${f.data}`))))
         const key = yield* Effect.promise(() =>
-          sha256(
-            JSON.stringify([
-              providers.provider,
-              providers.model,
-              args.objectName,
-              args.system,
-              args.prompt,
-              ...(fileHashes.length ? [fileHashes] : []),
-            ]),
-          ),
+          sha256(JSON.stringify([providers.provider, providers.model, args.objectName, args.system, args.prompt, ...(fileHashes.length ? [fileHashes] : [])])),
         )
         // The cache only saves money: a D1 hiccup must neither block a generation nor fail one
         // that was already paid for.
@@ -205,28 +196,25 @@ export class Ai extends Context.Service<
           objectName: args.objectName,
         }).pipe(
           Effect.provide(layer),
-          Effect.mapError(
-            (error) => new ExternalError({ service: providers.provider, message: describeAiError(error), cause: error }),
-          ),
+          Effect.mapError((error) => new ExternalError({ service: providers.provider, message: describeAiError(error), cause: error })),
           giveUpAfter("60 seconds", providers.provider),
         )
         const value = response.value
         const encoded = yield* Schema.encodeUnknownEffect(args.schema)(value).pipe(Effect.orElseSucceed(() => value))
         const now = yield* Clock.currentTimeMillis
-        yield* db.use((_, d1) =>
-          d1.batch([
-            d1.prepare("INSERT OR REPLACE INTO ai_cache (key, value, created_at) VALUES (?, ?, ?)").bind(key, JSON.stringify(encoded), now),
-            // Entries are keyed by content, so old ones are never read again once the data moves on.
-            d1.prepare("DELETE FROM ai_cache WHERE created_at < ?").bind(now - 60 * 24 * 3600 * 1000),
-          ]),
-        ).pipe(Effect.ignore({ log: "Warn", message: "ai_cache" }))
+        yield* db
+          .use((_, d1) =>
+            d1.batch([
+              d1.prepare("INSERT OR REPLACE INTO ai_cache (key, value, created_at) VALUES (?, ?, ?)").bind(key, JSON.stringify(encoded), now),
+              // Entries are keyed by content, so old ones are never read again once the data moves on.
+              d1.prepare("DELETE FROM ai_cache WHERE created_at < ?").bind(now - 60 * 24 * 3600 * 1000),
+            ]),
+          )
+          .pipe(Effect.ignore({ log: "Warn", message: "ai_cache" }))
         return value
       })
 
-      const classifyWithDecisions = <L extends string>(
-        layer: Context.Context<DecisionModel.DecisionModel>,
-        args: ClassifyArgs<L>,
-      ) => {
+      const classifyWithDecisions = <L extends string>(layer: Context.Context<DecisionModel.DecisionModel>, args: ClassifyArgs<L>) => {
         const Input = Schema.Record(Schema.String, Schema.NullOr(Schema.Union([Schema.String, Schema.Number])))
         const definition = Decision.make({
           input: Input,
@@ -256,10 +244,7 @@ export class Ai extends Context.Service<
         )
       }
 
-      const classifyWithLanguageModel = <L extends string>(
-        layer: Context.Context<LanguageModel.LanguageModel>,
-        args: ClassifyArgs<L>,
-      ) =>
+      const classifyWithLanguageModel = <L extends string>(layer: Context.Context<LanguageModel.LanguageModel>, args: ClassifyArgs<L>) =>
         LanguageModel.generateObject({
           prompt: [
             {
@@ -283,9 +268,7 @@ export class Ai extends Context.Service<
             }
             return result
           }),
-          Effect.mapError(
-            (error) => new ExternalError({ service: providers.provider, message: describeAiError(error), cause: error }),
-          ),
+          Effect.mapError((error) => new ExternalError({ service: providers.provider, message: describeAiError(error), cause: error })),
           giveUpAfter("60 seconds", providers.provider),
         )
 
@@ -296,9 +279,7 @@ export class Ai extends Context.Service<
         if (args.items.length === 0 || Object.keys(args.criteria).length < 2) return Effect.succeed(new Map())
         if (decisionModel) return Effect.flatMap(decisionModel, (layer) => classifyWithDecisions(layer, args))
         if (languageModel) return Effect.flatMap(languageModel, (layer) => classifyWithLanguageModel(layer, args))
-        return Effect.fail(
-          new ExternalError({ service: "ai", message: "Aucun modèle configuré (TYPESAFE_API_KEY, OPENAI_API_KEY ou ANTHROPIC_API_KEY)" }),
-        )
+        return Effect.fail(new ExternalError({ service: "ai", message: "Aucun modèle configuré (TYPESAFE_API_KEY, OPENAI_API_KEY ou ANTHROPIC_API_KEY)" }))
       }
 
       return Ai.of({ status, generate, classify })

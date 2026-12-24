@@ -17,7 +17,17 @@ describe("input bounds", () => {
     expect(accepts(Days, 100_000)).toBe(false)
     expect(accepts(MonthCount, 0)).toBe(false)
     expect(accepts(MonthCount, 24)).toBe(true)
-    expect(accepts(Ids, Array.from({ length: 10_000 }, (_, i) => `id-${i}`))).toBe(true)
-    expect(accepts(Ids, Array.from({ length: 100_001 }, () => "id"))).toBe(false)
+    expect(
+      accepts(
+        Ids,
+        Array.from({ length: 10_000 }, (_, i) => `id-${i}`),
+      ),
+    ).toBe(true)
+    expect(
+      accepts(
+        Ids,
+        Array.from({ length: 100_001 }, () => "id"),
+      ),
+    ).toBe(false)
   })
 })

@@ -51,7 +51,10 @@ const CellMounted = Mount.make("register/CellMounted", {}, () => Effect.succeed(
  * stops asking, so a row the list draws again after scrolling away comes back closed.
  */
 const liveCell = <R>(h: H, field: View.Input<RegisterMessage, R>) =>
-  h.div.class("contents").onMount(Mount.map(CellMounted({}), () => RegisterMessage.OpenedCell())).children(field)
+  h.div
+    .class("contents")
+    .onMount(Mount.map(CellMounted({}), () => RegisterMessage.OpenedCell()))
+    .children(field)
 const opening = (ctx: RowContext) => ctx.cell?.opening ?? false
 
 /** The scheduled line's category, or what it is instead. */
@@ -68,10 +71,7 @@ export const suggestionChip = (h: H, tx: TxRow, ctx: RowContext, compact = false
   const percent = Math.round(suggestion.confidence * 100)
   return h.span
     .attr("data-testid", "category-suggestion")
-    .class(
-      "flex shrink-0 items-center overflow-hidden rounded-[5px] border border-dashed border-accent-line text-[12px]",
-      compact && "max-w-[60%]",
-    )
+    .class("flex shrink-0 items-center overflow-hidden rounded-[5px] border border-dashed border-accent-line text-[12px]", compact && "max-w-[60%]")
     .children(
       h.button
         .attrs({ type: "button", title: `Accepter « ${name} » (confiance ${percent} %)` })
@@ -154,7 +154,9 @@ export const transactionTable = (
               Button(h, { size: "sm", variant: "ghost" })
                 .on("click", RegisterMessage.OpenedDialog({ dialog: { kind: "skip", scheduleId: row.scheduleId, name: row.name } }))
                 .children("Passer"),
-              Button(h, { size: "sm" }).on("click", RegisterMessage.PostedSchedule({ scheduleId: row.scheduleId })).children("Enregistrer"),
+              Button(h, { size: "sm" })
+                .on("click", RegisterMessage.PostedSchedule({ scheduleId: row.scheduleId }))
+                .children("Enregistrer"),
             )
           : null,
       ),
@@ -170,7 +172,10 @@ export const transactionTable = (
   const splitLine = (tx: TxRow) => [
     h.span,
     h.span,
-    h.span.class("truncate pl-4").attr("title", tx.notes ?? "").children(tx.notes ?? ""),
+    h.span
+      .class("truncate pl-4")
+      .attr("title", tx.notes ?? "")
+      .children(tx.notes ?? ""),
     inlineCategory(h, tx, ctx),
     showAccount ? h.span : null,
     Money(h, tx.amount, { class: "text-right", colored: true }),
@@ -288,9 +293,7 @@ export const transactionTable = (
         .children(ClearedMark(h, tx)),
       isActive(ctx, tx.id, "menu") || ctx.overlay?.id === menuId
         ? Menu(h, { id: menuId, overlay: ctx.overlay, onOverlay, trigger: actionsButton, items: rowActions(tx), triggerId: actionsId })
-        : h.div
-            .class("contents")
-            .children(actionsButton.attrs({ "aria-haspopup": "menu", "aria-expanded": "false" }).on("click", activate(tx.id, "menu"))),
+        : h.div.class("contents").children(actionsButton.attrs({ "aria-haspopup": "menu", "aria-expanded": "false" }).on("click", activate(tx.id, "menu"))),
     ]
   }
 

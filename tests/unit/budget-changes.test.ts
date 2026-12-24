@@ -65,14 +65,26 @@ describe("withBudgetChanges", () => {
   })
 
   it("moves money between groups without changing what is left to budget", () => {
-    const next = withBudgetChanges(month, new Map([["outings", -12000], ["transport", 12000]]))
+    const next = withBudgetChanges(
+      month,
+      new Map([
+        ["outings", -12000],
+        ["transport", 12000],
+      ]),
+    )
     expect(next.groups[0]).toMatchObject({ budgeted: 52000, available: 7000 })
     expect(next.groups[1]).toMatchObject({ budgeted: 8000, available: -2000 })
     expect(next).toMatchObject({ budgeted: 60000, toBudget: 50000, overspentCount: 2 })
   })
 
   it("keeps a group's totals when money moves inside it", () => {
-    const next = withBudgetChanges(month, new Map([["transport", -2000], ["food", 2000]]))
+    const next = withBudgetChanges(
+      month,
+      new Map([
+        ["transport", -2000],
+        ["food", 2000],
+      ]),
+    )
     expect(next.groups[0]!.categories.map((c) => c.available)).toEqual([-6000, 1000])
     expect(next.groups[0]).toMatchObject({ budgeted: 40000, available: -5000 })
   })

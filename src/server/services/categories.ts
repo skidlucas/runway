@@ -40,7 +40,10 @@ export class Categories extends Context.Service<
     updateGroup(id: string, patch: { name?: string | undefined; hidden?: boolean | undefined }): Effect.Effect<void, DbError | Invalid>
     deleteGroup(id: string, reassignTo: string | null): Effect.Effect<void, DbError | Invalid | NotFound>
     create(input: { groupId: string; name: string }): Effect.Effect<CategoryDto, DbError | Invalid | NotFound>
-    update(id: string, patch: { name?: string | undefined; hidden?: boolean | undefined; groupId?: string | undefined }): Effect.Effect<void, DbError | Invalid | NotFound>
+    update(
+      id: string,
+      patch: { name?: string | undefined; hidden?: boolean | undefined; groupId?: string | undefined },
+    ): Effect.Effect<void, DbError | Invalid | NotFound>
     /** Deletes a category, moving its transactions and budgets to `reassignTo` (or leaving them uncategorized). */
     remove(id: string, reassignTo: string | null): Effect.Effect<void, DbError | Invalid | NotFound>
     /** Persists a full ordering: groups in order, each with its categories in order. */
@@ -73,9 +76,7 @@ export class Categories extends Context.Service<
               byGroup.set(c.groupId, list)
             }
             // Income groups always come last, like in Actual.
-            return groups
-              .map((g) => ({ ...g, categories: byGroup.get(g.id) ?? [] }))
-              .sort((a, b) => Number(a.isIncome) - Number(b.isIncome))
+            return groups.map((g) => ({ ...g, categories: byGroup.get(g.id) ?? [] })).sort((a, b) => Number(a.isIncome) - Number(b.isIncome))
           }),
         )
 
@@ -100,10 +101,7 @@ export class Categories extends Context.Service<
         return { ...row, categories: [] }
       })
 
-      const updateGroup = Effect.fn("Categories.updateGroup")(function* (
-        id: string,
-        patch: { name?: string | undefined; hidden?: boolean | undefined },
-      ) {
+      const updateGroup = Effect.fn("Categories.updateGroup")(function* (id: string, patch: { name?: string | undefined; hidden?: boolean | undefined }) {
         const values: Partial<typeof categoryGroups.$inferInsert> = {}
         if (patch.name !== undefined) values.name = yield* requireName(patch.name)
         if (patch.hidden !== undefined) values.hidden = patch.hidden
@@ -118,9 +116,7 @@ export class Categories extends Context.Service<
 
       const create = Effect.fn("Categories.create")(function* (input: { groupId: string; name: string }) {
         const name = yield* requireName(input.name)
-        const group = yield* db.use((orm) =>
-          orm.select().from(categoryGroups).where(eq(categoryGroups.id, input.groupId)).get(),
-        )
+        const group = yield* db.use((orm) => orm.select().from(categoryGroups).where(eq(categoryGroups.id, input.groupId)).get())
         if (!group) return yield* new NotFound({ entity: "Groupe", id: input.groupId })
         const max = yield* db.use((orm) =>
           orm
@@ -150,9 +146,7 @@ export class Categories extends Context.Service<
         if (patch.name !== undefined) values.name = yield* requireName(patch.name)
         if (patch.hidden !== undefined) values.hidden = patch.hidden
         if (patch.groupId !== undefined) {
-          const group = yield* db.use((orm) =>
-            orm.select().from(categoryGroups).where(eq(categoryGroups.id, patch.groupId!)).get(),
-          )
+          const group = yield* db.use((orm) => orm.select().from(categoryGroups).where(eq(categoryGroups.id, patch.groupId!)).get())
           if (!group) return yield* new NotFound({ entity: "Groupe", id: patch.groupId })
           values.groupId = group.id
           values.isIncome = group.isIncome
@@ -222,9 +216,7 @@ export class Categories extends Context.Service<
       const deleteGroup = Effect.fn("Categories.deleteGroup")(function* (id: string, reassignTo: string | null) {
         const group = yield* db.use((orm) => orm.select().from(categoryGroups).where(eq(categoryGroups.id, id)).get())
         if (!group) return yield* new NotFound({ entity: "Groupe", id })
-        const cats = yield* db.use((orm) =>
-          orm.select({ id: categories.id }).from(categories).where(eq(categories.groupId, id)),
-        )
+        const cats = yield* db.use((orm) => orm.select({ id: categories.id }).from(categories).where(eq(categories.groupId, id)))
         if (reassignTo && cats.some((c) => c.id === reassignTo)) {
           return yield* new Invalid({ message: "La catégorie de remplacement appartient au groupe supprimé" })
         }
@@ -234,15 +226,18 @@ export class Categories extends Context.Service<
           reassignTo,
           [
             retargetViews(db.d1, "group", [id], views),
-            retargetViews(db.d1, "category", cats.map((c) => c.id), views),
+            retargetViews(
+              db.d1,
+              "category",
+              cats.map((c) => c.id),
+              views,
+            ),
             db.d1.prepare("DELETE FROM category_groups WHERE id = ?").bind(id),
           ],
         )
       })
 
-      const reorder = Effect.fn("Categories.reorder")(function* (
-        order: ReadonlyArray<{ groupId: string; categoryIds: ReadonlyArray<string> }>,
-      ) {
+      const reorder = Effect.fn("Categories.reorder")(function* (order: ReadonlyArray<{ groupId: string; categoryIds: ReadonlyArray<string> }>) {
         yield* db.use(async (_, d1) => {
           const statements: D1PreparedStatement[] = []
           order.forEach((group, gi) => {
@@ -250,9 +245,7 @@ export class Categories extends Context.Service<
             group.categoryIds.forEach((cid, ci) => {
               statements.push(
                 d1
-                  .prepare(
-                    "UPDATE categories SET sort_order = ?, group_id = ?, is_income = (SELECT is_income FROM category_groups WHERE id = ?) WHERE id = ?",
-                  )
+                  .prepare("UPDATE categories SET sort_order = ?, group_id = ?, is_income = (SELECT is_income FROM category_groups WHERE id = ?) WHERE id = ?")
                   .bind(ci + 1, group.groupId, group.groupId, cid),
               )
             })
@@ -267,37 +260,22 @@ export class Categories extends Context.Service<
           const found = yield* db.use((orm) => orm.select().from(categories).where(eq(categories.id, existing)).get())
           if (found) return found.id
         }
-        let incomeGroup = yield* db.use((orm) =>
-          orm.select().from(categoryGroups).where(eq(categoryGroups.isIncome, true)).get(),
-        )
+        let incomeGroup = yield* db.use((orm) => orm.select().from(categoryGroups).where(eq(categoryGroups.isIncome, true)).get())
         if (!incomeGroup) {
           incomeGroup = { id: newId(), name: "Revenus", isIncome: true, hidden: false, sortOrder: 1000 }
           yield* db.use((orm) => orm.insert(categoryGroups).values(incomeGroup!))
-          yield* db.use((orm) =>
-            orm
-              .insert(categories)
-              .values({ id: newId(), groupId: incomeGroup!.id, name: "Revenus", isIncome: true, sortOrder: 1 }),
-          )
+          yield* db.use((orm) => orm.insert(categories).values({ id: newId(), groupId: incomeGroup!.id, name: "Revenus", isIncome: true, sortOrder: 1 }))
         }
         const named = yield* db.use((orm) =>
           orm
             .select()
             .from(categories)
-            .where(
-              and(
-                eq(categories.isIncome, true),
-                inArray(categories.name, ["Soldes initiaux", "Starting Balances", "Solde initial"]),
-              ),
-            )
+            .where(and(eq(categories.isIncome, true), inArray(categories.name, ["Soldes initiaux", "Starting Balances", "Solde initial"])))
             .get(),
         )
         const id = named?.id ?? newId()
         if (!named) {
-          yield* db.use((orm) =>
-            orm
-              .insert(categories)
-              .values({ id, groupId: incomeGroup.id, name: "Soldes initiaux", isIncome: true, sortOrder: 99 }),
-          )
+          yield* db.use((orm) => orm.insert(categories).values({ id, groupId: incomeGroup.id, name: "Soldes initiaux", isIncome: true, sortOrder: 99 }))
         }
         yield* settings.set("startingBalanceCategoryId", id)
         return id

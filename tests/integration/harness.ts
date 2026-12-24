@@ -183,7 +183,13 @@ export const createHarness = async (
         reads = null
       })
       let rowsRead = 0
-      for (const { query, args } of queries) rowsRead += (await d1.prepare(query).bind(...args).all()).meta.rows_read
+      for (const { query, args } of queries)
+        rowsRead += (
+          await d1
+            .prepare(query)
+            .bind(...args)
+            .all()
+        ).meta.rows_read
       return { value, rowsRead }
     },
     /** The typed failure of an effect expected to fail, to assert on its `_tag`. */
@@ -205,13 +211,14 @@ export const createHarness = async (
   }
 }
 
-
 // What a server function receives: its input sent as JSON, then decoded by its validator, which
 // drops any field it does not declare.
 const overTheWire = (input: unknown): unknown => JSON.parse(JSON.stringify(input))
 
 /** The import calls the browser makes, through the same validators as the server functions. */
-export const importApi = (h: Harness): ImportApi & { importExtras: (input: { extras: BundleExtras; maps: IdMaps }) => Promise<{ assets: number; views: number }> } => ({
+export const importApi = (
+  h: Harness,
+): ImportApi & { importExtras: (input: { extras: BundleExtras; maps: IdMaps }) => Promise<{ assets: number; views: number }> } => ({
   importStructure: (input) => {
     const data = Schema.decodeUnknownSync(ImportStructureInput)(overTheWire(input))
     return h.run(ImportExport.use((s) => s.importStructure(data.structure, data.include)))

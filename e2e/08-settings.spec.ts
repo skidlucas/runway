@@ -3,8 +3,7 @@ import { E2E_PASSWORD, hydrated, open, openAccount, pickInCommand, waitForToast 
 
 test.describe.configure({ mode: "serial" })
 
-const categoryRow = (page: Page, name: string) =>
-  page.getByTestId("category-settings-row").filter({ has: page.getByRole("button", { name, exact: true }) })
+const categoryRow = (page: Page, name: string) => page.getByTestId("category-settings-row").filter({ has: page.getByRole("button", { name, exact: true }) })
 
 const deleteCategory = async (page: Page, name: string, moveTo?: string) => {
   const row = categoryRow(page, name)

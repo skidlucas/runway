@@ -24,8 +24,11 @@ describe("Rules", () => {
   const create = (input: RuleInput) => h.run(Rules.use((r) => r.create(input)))
   const match = async (payeeName: string) =>
     (await h.run(Rules.use((r) => r.matcher)))({ payeeName, importedPayee: null, notes: null, amount: -1_000, accountId: checking }).categoryId
-  const add = (accountId: string, payee: TxPayeeInput, extra: { categoryId?: string | null; splits?: Array<{ amount: number; categoryId: string | null }> } = {}) =>
-    h.run(Transactions.use((t) => t.create({ accountId, date: "2026-09-10", amount: -1_000, payee, categoryId: null, ...extra })))
+  const add = (
+    accountId: string,
+    payee: TxPayeeInput,
+    extra: { categoryId?: string | null; splits?: Array<{ amount: number; categoryId: string | null }> } = {},
+  ) => h.run(Transactions.use((t) => t.create({ accountId, date: "2026-09-10", amount: -1_000, payee, categoryId: null, ...extra })))
   const categoryOf = async (id: string) =>
     (await h.d1.prepare("SELECT category_id AS c FROM transactions WHERE id = ?").bind(id).first<{ c: string | null }>())!.c
   const freshPayee = () => `Magasin ${++payees}`
@@ -84,12 +87,16 @@ describe("Rules", () => {
     const filed = await add(checking, { kind: "name", name: payee }, { categoryId: leisure })
     const internal = await add(checking, { kind: "transfer", accountId: savings })
     const leaving = await add(checking, { kind: "transfer", accountId: broker })
-    const split = await add(checking, { kind: "name", name: payee }, {
-      splits: [
-        { amount: -600, categoryId: leisure },
-        { amount: -400, categoryId: null },
-      ],
-    })
+    const split = await add(
+      checking,
+      { kind: "name", name: payee },
+      {
+        splits: [
+          { amount: -600, categoryId: leisure },
+          { amount: -400, categoryId: null },
+        ],
+      },
+    )
     const lines = (await h.d1.prepare("SELECT id, category_id AS c FROM transactions WHERE parent_id = ? ORDER BY amount").bind(split).all<{ id: string }>())
       .results
     const rule = await create({

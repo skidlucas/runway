@@ -13,7 +13,14 @@ type Target = { kind: "category"; id: Cat } | { kind: "toBudget" }
 
 const MONTH = "2026-01"
 const TREE = [
-  { id: "exp", isIncome: false, categories: [{ id: "food", isIncome: false }, { id: "rent", isIncome: false }] },
+  {
+    id: "exp",
+    isIncome: false,
+    categories: [
+      { id: "food", isIncome: false },
+      { id: "rent", isIncome: false },
+    ],
+  },
   { id: "inc", isIncome: true, categories: [{ id: "salary", isIncome: true }] },
 ] as const
 // Signed activity: food was overspent by 1, salary brought 3.
@@ -65,13 +72,31 @@ const serverMonth = (c: Record<Cat, number>): Dto => {
 
 const asFullDto = (d: Dto) =>
   ({
-    month: MONTH, income: 0, spent: 0, fromLastMonth: 0, lastMonthOverspent: 0, buffered: 0,
+    month: MONTH,
+    income: 0,
+    spent: 0,
+    fromLastMonth: 0,
+    lastMonthOverspent: 0,
+    buffered: 0,
     uncategorized: { count: 0, amount: 0 },
     ...d,
     groups: d.groups.map((g) => ({
-      ...g, name: g.id, isIncome: g.id === "inc", hidden: false, spent: 0, plannedTotal: 0,
+      ...g,
+      name: g.id,
+      isIncome: g.id === "inc",
+      hidden: false,
+      spent: 0,
+      plannedTotal: 0,
       categories: g.categories.map((x) => ({
-        ...x, name: x.id, hidden: false, spent: 0, carryIn: 0, carryover: false, average3: 0, lastMonthBudgeted: 0, planned: null,
+        ...x,
+        name: x.id,
+        hidden: false,
+        spent: 0,
+        carryIn: 0,
+        carryover: false,
+        average3: 0,
+        lastMonthBudgeted: 0,
+        planned: null,
       })),
     })),
   }) as Parameters<typeof withBudgetChanges>[0]
@@ -82,7 +107,9 @@ const pick = (d: Dto): Dto => ({
   available: d.available,
   overspentCount: d.overspentCount,
   groups: d.groups.map((g) => ({
-    id: g.id, budgeted: g.budgeted, available: g.available,
+    id: g.id,
+    budgeted: g.budgeted,
+    available: g.available,
     categories: g.categories.map((x) => ({ id: x.id, isIncome: x.isIncome, budgeted: x.budgeted, available: x.available })),
   })),
 })
@@ -92,7 +119,9 @@ const patch = (changes: Map<string, number>) => {
 }
 
 const cellAvailable = (id: Cat) =>
-  serverMonth(cells).groups.flatMap((g) => g.categories).find((x) => x.id === id)?.available ?? 0
+  serverMonth(cells)
+    .groups.flatMap((g) => g.categories)
+    .find((x) => x.id === id)?.available ?? 0
 
 const isIncome = (id: Cat) => id === "salary"
 
@@ -128,7 +157,10 @@ export const setAmount = (category: Expense, amount: 0 | 1 | 2) => {
   if (edits >= 2) return
   if (amount === cells[category]) return // BudgetedCell skips an unchanged amount
   // patchBudgetAmount
-  const current = serverMonth(cells).groups.flatMap((g) => g.categories).find((x) => x.id === category)?.budgeted ?? 0
+  const current =
+    serverMonth(cells)
+      .groups.flatMap((g) => g.categories)
+      .find((x) => x.id === category)?.budgeted ?? 0
   patch(new Map([[category, amount - current]]))
   cells = { ...cells, [category]: amount }
   edits++
@@ -139,7 +171,11 @@ export const moveBudget = (from: Cat | "toBudget", to: Cat | "toBudget", amount:
   if (edits >= 2) return
   if (from === to) return
   if ((from !== "toBudget" && isIncome(from)) || (to !== "toBudget" && isIncome(to))) return
-  move(from === "toBudget" ? { kind: "toBudget" } : { kind: "category", id: from }, to === "toBudget" ? { kind: "toBudget" } : { kind: "category", id: to }, amount)
+  move(
+    from === "toBudget" ? { kind: "toBudget" } : { kind: "category", id: from },
+    to === "toBudget" ? { kind: "toBudget" } : { kind: "category", id: to },
+    amount,
+  )
   patched = null
   edits++
 }

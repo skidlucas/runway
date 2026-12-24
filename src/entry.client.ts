@@ -47,7 +47,11 @@ const Main = Layer.effectDiscard(
     setTimeout(preloadPages, 1000)
   }),
 ).pipe(
-  Layer.provide([BrowserRouter.layer({ routes: AppRoute }), SignedInHttpClient, RpcConnect.http.pipe(Layer.provide([SignedInHttpClient, RpcSerialization.layerJson]))]),
+  Layer.provide([
+    BrowserRouter.layer({ routes: AppRoute }),
+    SignedInHttpClient,
+    RpcConnect.http.pipe(Layer.provide([SignedInHttpClient, RpcSerialization.layerJson])),
+  ]),
 )
 
 Layer.launch(Main).pipe(Effect.runFork)

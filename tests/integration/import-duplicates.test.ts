@@ -16,10 +16,10 @@ describe("Import duplicates", () => {
     )
     await h.run(
       ImportExport.use((s) =>
-        s.importTransactions(
-          [{ accountId: account, date: "2026-09-12", amount: -4_250, payeeName: "Carrefour", importedPayee: "CB CARREFOUR 12/09" }],
-          { dedupe: true, applyRules: false },
-        ),
+        s.importTransactions([{ accountId: account, date: "2026-09-12", amount: -4_250, payeeName: "Carrefour", importedPayee: "CB CARREFOUR 12/09" }], {
+          dedupe: true,
+          applyRules: false,
+        }),
       ),
     )
   }, 60_000)
@@ -47,7 +47,13 @@ describe("Import dedupe", () => {
     const id = await h.run(Accounts.use((a) => a.create({ name, kind: "checking", offBudget: false, startingBalance: 0, startingDate: "2026-01-01" })))
     return { id, name }
   }
-  const coffee = (accountId: string, extra: Partial<ImportRow> = {}): ImportRow => ({ accountId, date: "2026-09-12", amount: -250, payeeName: "Café", ...extra })
+  const coffee = (accountId: string, extra: Partial<ImportRow> = {}): ImportRow => ({
+    accountId,
+    date: "2026-09-12",
+    amount: -250,
+    payeeName: "Café",
+    ...extra,
+  })
   const importRows = (rows: ImportRow[], dedupe = true) => h.run(ImportExport.use((s) => s.importTransactions(rows, { dedupe, applyRules: false })))
   const countIn = async (accountId: string) =>
     (await h.d1.prepare("SELECT COUNT(*) AS n FROM transactions WHERE account_id = ? AND parent_id IS NULL").bind(accountId).first<{ n: number }>())!.n

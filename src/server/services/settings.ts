@@ -61,9 +61,7 @@ export class Settings extends Context.Service<
       let timeZone: { value: string; readAt: number } | undefined
       const set = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) =>
         db
-          .use((orm) =>
-            orm.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } }),
-          )
+          .use((orm) => orm.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } }))
           .pipe(
             Effect.tap(() => Effect.sync(() => (key === "timeZone" ? (timeZone = undefined) : undefined))),
             Effect.asVoid,

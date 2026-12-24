@@ -184,20 +184,18 @@ export const DormantPicker = <M>(
   },
 ) =>
   h.div.class(options.class).children(
-    h.div
-      .class("contents")
-      .children(
-        trigger(
-          h,
-          "inline",
-          options.triggerClass,
-          options.label,
-          options.placeholder,
-          options.transfer ? Icon(h, ArrowLeftRight, { size: 13, class: "shrink-0 text-muted" }) : undefined,
-        )
-          .attrs({ "aria-haspopup": "dialog", "aria-expanded": "false" })
-          .on("click", options.onPress),
-      ),
+    h.div.class("contents").children(
+      trigger(
+        h,
+        "inline",
+        options.triggerClass,
+        options.label,
+        options.placeholder,
+        options.transfer ? Icon(h, ArrowLeftRight, { size: 13, class: "shrink-0 text-muted" }) : undefined,
+      )
+        .attrs({ "aria-haspopup": "dialog", "aria-expanded": "false" })
+        .on("click", options.onPress),
+    ),
   )
 
 /* oxlint-disable typescript/no-explicit-any -- shared by pickers whose updaters have different types. */
@@ -288,10 +286,12 @@ export const CategoryPicker = Html.component({
         onClose: onPickerClose,
         class: "w-[300px]",
         ...(props.triggerId === undefined ? {} : { triggerId: props.triggerId }),
-        trigger: trigger(h, variant, props.triggerClass, selected?.name ?? "", props.placeholder ?? "Catégorie").ref(PickerTrigger).attrs({
-          ...(props.ariaLabel ? { "aria-label": props.ariaLabel } : {}),
-          ...(props.triggerId === undefined ? {} : { id: props.triggerId }),
-        }),
+        trigger: trigger(h, variant, props.triggerClass, selected?.name ?? "", props.placeholder ?? "Catégorie")
+          .ref(PickerTrigger)
+          .attrs({
+            ...(props.ariaLabel ? { "aria-label": props.ariaLabel } : {}),
+            ...(props.triggerId === undefined ? {} : { id: props.triggerId }),
+          }),
         children: model.open
           ? CommandList(h, {
               id: "picker",
@@ -408,8 +408,7 @@ export const PayeePicker = Html.component({
         props.transfers === false
           ? []
           : (dataOf(h.queries.accounts) ?? []).filter(
-              (a: AccountItem) =>
-                !a.closed && a.id !== props.currentAccountId && parts.every((part) => normalizeText(`virement ${a.name}`).includes(part)),
+              (a: AccountItem) => !a.closed && a.id !== props.currentAccountId && parts.every((part) => normalizeText(`virement ${a.name}`).includes(part)),
             )
       if (transfers.length > 0)
         groups.push({
@@ -453,8 +452,7 @@ export const PayeePicker = Html.component({
               placeholder: "Nom du bénéficiaire",
               empty: payees ? "Aucun bénéficiaire" : "Chargement…",
               groups,
-              footer:
-                hidden > 0 ? h.p.class("px-2 py-1.5 text-[12px] text-faint").children(`Affine la recherche pour voir les ${hidden} autres`) : null,
+              footer: hidden > 0 ? h.p.class("px-2 py-1.5 text-[12px] text-faint").children(`Affine la recherche pour voir les ${hidden} autres`) : null,
             })
           : null,
       }),

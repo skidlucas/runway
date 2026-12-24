@@ -153,7 +153,11 @@ describe("Runway backup settings", () => {
       const rule = (value: string) =>
         source.run(
           Rules.use((r) =>
-            r.create({ conditionsOp: "and", conditions: [{ field: "imported_payee", op: "contains", value }], actions: [{ type: "set_payee", payeeId: store! }] }),
+            r.create({
+              conditionsOp: "and",
+              conditions: [{ field: "imported_payee", op: "contains", value }],
+              actions: [{ type: "set_payee", payeeId: store! }],
+            }),
           ),
         )
       const broad = await rule("amazon")
@@ -228,7 +232,7 @@ describe("Runway backup round trip", () => {
   /** The exported data with every generated id replaced by the natural key of what it points at. */
   const normalize = ({ meta, transactions }: Awaited<ReturnType<typeof snapshot>>) => {
     const named = (map: Map<string, string>, id: string | null | undefined) => (id == null ? null : (map.get(id) ?? `inconnu:${id}`))
-    const sorted = <T,>(rows: T[]) => rows.map((r) => JSON.stringify(r)).sort()
+    const sorted = <T>(rows: T[]) => rows.map((r) => JSON.stringify(r)).sort()
     const byOrder = <T extends { sortOrder: number }>(rows: T[]) => [...rows].sort((a, b) => a.sortOrder - b.sortOrder)
     const account = new Map(meta.accounts.map((a) => [a.id, a.name]))
     const group = new Map(meta.groups.map((g) => [g.id, g.name]))
@@ -335,7 +339,14 @@ describe("Runway backup round trip", () => {
     await source.run(Accounts.use((a) => a.setClosed(closed, true)))
     await source.run(
       Transactions.use((t) =>
-        t.create({ accountId: checking, date: "2026-09-20", amount: -15_000, payee: { kind: "transfer", accountId: joint }, notes: "Courses du mois", cleared: true }),
+        t.create({
+          accountId: checking,
+          date: "2026-09-20",
+          amount: -15_000,
+          payee: { kind: "transfer", accountId: joint },
+          notes: "Courses du mois",
+          cleared: true,
+        }),
       ),
     )
     // A split with notes on its lines, and a bank line with its raw label and bank id.
@@ -357,7 +368,17 @@ describe("Runway backup round trip", () => {
     await source.run(
       ImportExport.use((s) =>
         s.importTransactions(
-          [{ accountId: checking, date: "2026-09-22", amount: -4_200, payeeName: "Picard", importedPayee: "CB PICARD 22/09", importedId: "FITID-1", cleared: true }],
+          [
+            {
+              accountId: checking,
+              date: "2026-09-22",
+              amount: -4_200,
+              payeeName: "Picard",
+              importedPayee: "CB PICARD 22/09",
+              importedId: "FITID-1",
+              cleared: true,
+            },
+          ],
           { dedupe: true, applyRules: false },
         ),
       ),
@@ -419,7 +440,14 @@ describe("Runway backup round trip", () => {
       endDate: "2027-09-02",
     })
     await source.run(Schedules.use((s) => s.post(booked, "2026-09-02")))
-    const ended = await schedule({ name: "Crédit auto", payee: { kind: "name", name: "Banque" }, amount: -20_000, startDate: "2026-07-05", endDate: "2026-08-05", autoPost: true })
+    const ended = await schedule({
+      name: "Crédit auto",
+      payee: { kind: "name", name: "Banque" },
+      amount: -20_000,
+      startDate: "2026-07-05",
+      endDate: "2026-08-05",
+      autoPost: true,
+    })
     await source.run(Schedules.use((s) => s.sync))
     expect((await source.run(Schedules.use((s) => s.list))).find((s) => s.id === ended)?.active).toBe(false)
 

@@ -90,35 +90,37 @@ describe("Import at the scale of a real budget", () => {
     expect(await h.run(Rules.use((r) => r.list))).toHaveLength(rules.length)
   }, 60_000)
 
-  it("categorizes a large bank file from each payee's usual category without a query per row", async () => {
-    const tree = await h.run(Categories.use((c) => c.tree))
-    const categoryIds = tree.filter((g) => !g.isIncome).flatMap((g) => g.categories.map((c) => c.id))
-    const accountId = (await h.run(ImportExport.use((s) => s.exportMeta))).accounts.find((a) => a.name === "Courant")!.id
-    const history: ImportRow[] = Array.from({ length: 2_000 }, (_, i) => ({
-      accountId,
-      date: "2026-08-15",
-      amount: -100 - i,
-      payeeName: `Habitué ${i % 500}`,
-      categoryId: categoryIds[i % 500 % categoryIds.length]!,
-    }))
-    await h.run(ImportExport.use((s) => s.importTransactions(history, { dedupe: false, applyRules: false })))
+  it(
+    "categorizes a large bank file from each payee's usual category without a query per row",
+    async () => {
+      const tree = await h.run(Categories.use((c) => c.tree))
+      const categoryIds = tree.filter((g) => !g.isIncome).flatMap((g) => g.categories.map((c) => c.id))
+      const accountId = (await h.run(ImportExport.use((s) => s.exportMeta))).accounts.find((a) => a.name === "Courant")!.id
+      const history: ImportRow[] = Array.from({ length: 2_000 }, (_, i) => ({
+        accountId,
+        date: "2026-08-15",
+        amount: -100 - i,
+        payeeName: `Habitué ${i % 500}`,
+        categoryId: categoryIds[(i % 500) % categoryIds.length]!,
+      }))
+      await h.run(ImportExport.use((s) => s.importTransactions(history, { dedupe: false, applyRules: false })))
 
-    const bankFile: ImportRow[] = Array.from({ length: 4_000 }, (_, i) => ({
-      accountId,
-      date: "2026-09-20",
-      amount: -5_000 - i,
-      payeeName: `Habitué ${i % 500}`,
-    }))
-    const started = performance.now()
-    const result = await h.run(ImportExport.use((s) => s.importTransactions(bankFile, { dedupe: true, applyRules: true })))
-    const elapsed = performance.now() - started
-    expect(result.inserted).toBe(4_000)
+      const bankFile: ImportRow[] = Array.from({ length: 4_000 }, (_, i) => ({
+        accountId,
+        date: "2026-09-20",
+        amount: -5_000 - i,
+        payeeName: `Habitué ${i % 500}`,
+      }))
+      const started = performance.now()
+      const result = await h.run(ImportExport.use((s) => s.importTransactions(bankFile, { dedupe: true, applyRules: true })))
+      const elapsed = performance.now() - started
+      expect(result.inserted).toBe(4_000)
 
-    const { results } = await h.d1
-      .prepare("SELECT COUNT(*) AS n FROM transactions WHERE date = '2026-09-20' AND category_id IS NULL")
-      .all<{ n: number }>()
-    expect(results[0]!.n).toBe(0)
-    // Row by row this took ~20 s locally and blew the per-request query limit in production.
-    expect(elapsed).toBeLessThan(timeBudget(5_000))
-  }, timeBudget(60_000))
+      const { results } = await h.d1.prepare("SELECT COUNT(*) AS n FROM transactions WHERE date = '2026-09-20' AND category_id IS NULL").all<{ n: number }>()
+      expect(results[0]!.n).toBe(0)
+      // Row by row this took ~20 s locally and blew the per-request query limit in production.
+      expect(elapsed).toBeLessThan(timeBudget(5_000))
+    },
+    timeBudget(60_000),
+  )
 })

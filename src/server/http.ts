@@ -48,8 +48,7 @@ const withCookies = (response: HttpServerResponse.HttpServerResponse, writes: Re
   writes.reduce((res, { name, value, options }) => HttpServerResponse.setCookieUnsafe(res, name, value, options), response)
 
 /** Whether the request carries a session cookie that is still signed in. */
-export const signedIn = (request: HttpServerRequest.HttpServerRequest) =>
-  Effect.promise(async () => isAuthed((await appSession(request.headers.cookie)).data))
+export const signedIn = (request: HttpServerRequest.HttpServerRequest) => Effect.promise(async () => isAuthed((await appSession(request.headers.cookie)).data))
 
 /**
  * The RPC endpoint, with a server per request: workerd refuses I/O started by one request
@@ -62,9 +61,7 @@ const RpcRoute = HttpRouter.use(
     const serve = Effect.scoped(Effect.flatten(RpcServer.toHttpEffect(AppRpcs))).pipe(Effect.provide(services))
     yield* router.add("POST", "/rpc", (request) => {
       if (!isSameOrigin(request)) return Effect.succeed(forbidden)
-      return signedIn(request).pipe(
-        Effect.flatMap((authed) => (authed ? serve : Effect.succeed(HttpServerResponse.text("Unauthorized", { status: 401 })))),
-      )
+      return signedIn(request).pipe(Effect.flatMap((authed) => (authed ? serve : Effect.succeed(HttpServerResponse.text("Unauthorized", { status: 401 })))))
     })
   }),
 ).pipe(Layer.provide([AppHandlers, RpcSerialization.layerJson]))

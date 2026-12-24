@@ -136,4 +136,3 @@ const computeMonth = (inputs: BudgetInputs, month: Month, previous: BudgetMonth 
     toBudget,
   }
 }
-

@@ -32,11 +32,9 @@ export const readInsightConfig = (value: unknown): Option.Option<InsightViewConf
 const decodeSparkline = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.Finite)))
 
 /** A coin's stored hourly prices (a JSON string); empty when missing or unreadable. */
-export const readSparkline = (value: string | null): ReadonlyArray<number> =>
-  value === null ? [] : Option.getOrElse(decodeSparkline(value), () => [])
+export const readSparkline = (value: string | null): ReadonlyArray<number> => (value === null ? [] : Option.getOrElse(decodeSparkline(value), () => []))
 
 const decodeWidget = Schema.decodeUnknownOption(DashboardWidget)
 
 /** Unreadable widgets are left out; the others keep their order. */
-export const readWidgets = (value: unknown): Widget[] =>
-  Array.isArray(value) ? value.flatMap((w) => Option.toArray(decodeWidget(w))) : []
+export const readWidgets = (value: unknown): Widget[] => (Array.isArray(value) ? value.flatMap((w) => Option.toArray(decodeWidget(w))) : [])

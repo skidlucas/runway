@@ -41,25 +41,21 @@ export const fire = <A, E, R>(command: Command.Unmatched<A, E, R, "Effect">) =>
 const patchTransactionRows = (ids: ReadonlyArray<string>, patch: Partial<TxRow>) => {
   const wanted = new Set(ids)
   const apply = (rows: ReadonlyArray<TxRow>) => rows.map((row) => (wanted.has(row.id) ? { ...row, ...patch } : row))
-  return ListTransactions.patchAll(
-    (page): TxPage => ({
-      ...page,
-      rows: apply(page.rows),
-      children: Object.fromEntries(Object.entries(page.children).map(([parent, rows]) => [parent, apply(rows)])),
-    }),
-  )
+  return ListTransactions.patchAll((page): TxPage => ({
+    ...page,
+    rows: apply(page.rows),
+    children: Object.fromEntries(Object.entries(page.children).map(([parent, rows]) => [parent, apply(rows)])),
+  }))
 }
 
 /** Takes deleted operations off the registers at once, with their split lines. */
 const removeTransactionRows = (ids: ReadonlyArray<string>) => {
   const gone = new Set(ids)
-  return ListTransactions.patchAll(
-    (page): TxPage => ({
-      ...page,
-      rows: page.rows.filter((row) => !gone.has(row.id)),
-      children: Object.fromEntries(Object.entries(page.children).filter(([parent]) => !gone.has(parent))),
-    }),
-  )
+  return ListTransactions.patchAll((page): TxPage => ({
+    ...page,
+    rows: page.rows.filter((row) => !gone.has(row.id)),
+    children: Object.fromEntries(Object.entries(page.children).filter(([parent]) => !gone.has(parent))),
+  }))
 }
 
 /**
@@ -92,10 +88,7 @@ const patchCategoryOrder = (order: ReadonlyArray<{ readonly groupId: string; rea
     categories.toSorted((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
   const sortedGroups = <G extends { readonly id: string; readonly categories: ReadonlyArray<{ readonly id: string }> }>(groups: ReadonlyArray<G>) =>
     groups.toSorted((a, b) => (groupRank.get(a.id) ?? 0) - (groupRank.get(b.id) ?? 0)).map((g) => ({ ...g, categories: sorted(g.categories) }))
-  return [
-    GetCategories.patch({}, (tree) => sortedGroups(tree)),
-    GetBudgetMonth.patchAll((budget) => ({ ...budget, groups: sortedGroups(budget.groups) })),
-  ]
+  return [GetCategories.patch({}, (tree) => sortedGroups(tree)), GetBudgetMonth.patchAll((budget) => ({ ...budget, groups: sortedGroups(budget.groups) }))]
 }
 
 const RowPatch = dto<Partial<TxRow>>()
@@ -378,7 +371,9 @@ export class SaveRule extends Command.Service<SaveRule>()("data/SaveRule", {
       return ({ id, enabled, draft, applyNow }) =>
         Effect.gen(function* () {
           const actions = yield* Effect.forEach(draft.actions, (a) =>
-            a.type === "new_payee" ? api.ResolvePayee({ name: a.name }).pipe(Effect.map((payeeId): RuleAction => ({ type: "set_payee", payeeId }))) : Effect.succeed(a),
+            a.type === "new_payee"
+              ? api.ResolvePayee({ name: a.name }).pipe(Effect.map((payeeId): RuleAction => ({ type: "set_payee", payeeId })))
+              : Effect.succeed(a),
           )
           const rule = { conditionsOp: draft.conditionsOp, conditions: draft.conditions, actions }
           if (id !== null) {
@@ -490,13 +485,19 @@ export class RemoteSearch extends Command.Service<RemoteSearch>()("data/RemoteSe
       const search = (kind: RemoteKind, query: string) => {
         switch (kind) {
           case "commune":
-            return api.SearchCommunes({ query }).pipe(Effect.map((hits) => hits.map((c) => ({ id: c.code, title: c.name, hint: c.postcode ?? c.code, label: c.name }))))
+            return api
+              .SearchCommunes({ query })
+              .pipe(Effect.map((hits) => hits.map((c) => ({ id: c.code, title: c.name, hint: c.postcode ?? c.code, label: c.name }))))
           case "coin":
-            return api.SearchCoins({ query }).pipe(Effect.map((hits) => hits.map((c) => ({ id: c.id, title: c.name, hint: c.symbol, label: `${c.name} (${c.symbol})` }))))
+            return api
+              .SearchCoins({ query })
+              .pipe(Effect.map((hits) => hits.map((c) => ({ id: c.id, title: c.name, hint: c.symbol, label: `${c.name} (${c.symbol})` }))))
           case "symbol":
             return api
               .SearchSymbols({ query })
-              .pipe(Effect.map((hits) => hits.map((s) => ({ id: s.symbol, title: s.name, hint: `${s.symbol} · ${s.exchange}`, label: `${s.name} (${s.symbol})` }))))
+              .pipe(
+                Effect.map((hits) => hits.map((s) => ({ id: s.symbol, title: s.name, hint: `${s.symbol} · ${s.exchange}`, label: `${s.name} (${s.symbol})` }))),
+              )
         }
       }
       return ({ kind, query }) => {
@@ -516,7 +517,11 @@ export class RemoteSearch extends Command.Service<RemoteSearch>()("data/RemoteSe
 // --- Data --------------------------------------------------------------------------
 
 export class SeedDemo extends UiRpc.CommandService<SeedDemo>()("data/SeedDemo", { ...rpc, tag: "SeedDemo", invalidates: () => writes("everything") }) {}
-export class WipeAllData extends UiRpc.CommandService<WipeAllData>()("data/WipeAllData", { ...rpc, tag: "WipeAllData", invalidates: () => writes("everything") }) {}
+export class WipeAllData extends UiRpc.CommandService<WipeAllData>()("data/WipeAllData", {
+  ...rpc,
+  tag: "WipeAllData",
+  invalidates: () => writes("everything"),
+}) {}
 
 /** Every server write, over one client. */
 /** Refetches what shows these kinds of data, after a change the app learnt of some other way. */

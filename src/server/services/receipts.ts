@@ -45,8 +45,7 @@ const cleanText = (value: string | null) => {
   return trimmed === "" ? null : trimmed.slice(0, MAX_TEXT)
 }
 
-const formatForeign = (cents: number, currency: string) =>
-  new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(cents / 100)
+const formatForeign = (cents: number, currency: string) => new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(cents / 100)
 
 export class Receipts extends Context.Service<
   Receipts,
