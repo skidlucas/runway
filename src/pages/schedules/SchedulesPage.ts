@@ -240,7 +240,7 @@ const scheduleRow = (
       .key(s.id)
       .attrs({ "data-testid": "schedule-row", tabindex: "-1" })
       .class(
-        "grid grid-cols-[104px_minmax(0,1fr)_170px_120px_190px] items-center gap-3 border-b border-line-subtle px-5 py-2 hover:bg-hover data-[popup-open]:bg-hover max-md:min-h-16 max-md:grid-cols-[60px_minmax(0,1fr)_auto_auto] max-md:gap-2 max-md:pr-2",
+        "grid grid-cols-[104px_minmax(0,1fr)_170px_120px_190px] items-center gap-3 border-b border-line-subtle px-5 py-2 hover:bg-hover data-[popup-open]:bg-hover max-md:min-h-16 max-md:grid-cols-[68px_minmax(0,1fr)_auto_auto] max-md:gap-2 max-md:pr-2",
         !s.active && "text-muted",
       )
       .children(
