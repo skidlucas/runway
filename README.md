@@ -41,11 +41,11 @@ Without any AI key, everything works except the written analysis, typed question
 
 ```sh
 bun run typecheck
-bun run lint
+bun run check       # lint and formatting
 bun run test        # unit + integration with Vitest (not `bun test`, which runs bun's own runner)
-bun run test:e2e    # Playwright, desktop then mobile
-bun run test:models # model checking of the files in tla/ (below)
-bun run check       # all of the above
+bun run e2e         # Playwright, desktop then mobile
+bun run models      # model checking of the files in tla/ (below)
+bun run verify      # all of the above
 ```
 
 - Integration tests use fake AI models and fake market prices: they never go to the network.
@@ -64,7 +64,7 @@ The files in `tla/` are [TLA-ts](https://tla-ts.com) models: TypeScript that the
 | `budget-edits.tla.ts` | Amounts typed in a cell, moves and "Tout remettre à zéro", with refreshes of the month from other actions, server answers in any order the code allows, and any write refused: the database ends with what the user did, in order, and the screen shows it. Setting `LANE` to `false` shows why the writes share one lane. | transcribes the budget Commands (`src/data/commands.ts`), their lane in `src/data/Api.ts` and effect/ui's patch rules |
 | `login-guard.tla.ts`, `login-guard-global.tla.ts` | A client never gets more than its ceiling of password checks within a window, and cannot set off the global lock alone. | transcribes the SQL of `login-guard.ts` (`login-guard-sql.ts`) |
 
-- `bun run test:models` runs them all in parallel (about a minute); `bun run test:models budget-edits` runs the ones whose name matches. A failure prints the shortest sequence of actions that breaks the property.
+- `bun run models` runs them all in parallel (about a minute); `bun run models budget-edits` runs the ones whose name matches. A failure prints the shortest sequence of actions that breaks the property.
 - The models are typechecked and linted with the rest, so a model importing code that changed shape fails `typecheck`. A transcribed model does not follow the code it copies on its own: change it in the same commit as that code (the header of each model names the code it copies).
 - `-noTE` keeps the checker from writing trace files next to the models.
 
@@ -83,7 +83,7 @@ bun run logs                                 # live Worker logs
 - Alchemy's state is stored on the Cloudflare account, in an `alchemy-state-store` Worker. Any machine with access can deploy, but not two deploys at the same time.
 - Every deploy replaces all bindings: a secret missing from `.env.prod` is removed from the Worker, and so is the custom domain when `RUNWAY_DOMAIN` is missing. Deploys (and `bun run dev`) fail if `APP_PASSWORD` or `SESSION_SECRET` is missing or too short.
 - The production database is kept even by `alchemy destroy`.
-- GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, lint, Vitest and the model checks on every push, then deploys `master` of this repository, with the values of its `production` environment. To deploy a fork on push, change the repository name in the `deploy` job, or let Cloudflare Workers Builds run `bun run deploy:ci` with the variables set on the build.
+- GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, lint, the formatting check, Vitest and the model checks on every push, then deploys `master` of this repository, with the values of its `production` environment. To deploy a fork on push, change the repository name in the `deploy` job, or let Cloudflare Workers Builds run `bun run deploy:ci` with the variables set on the build.
 - The free Workers plan allows 10 ms of CPU per request. Errors 1102 in `bun run logs` mean it is time to move to the paid plan.
 
 ## Import / export
