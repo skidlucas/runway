@@ -5,6 +5,12 @@
   "options": {
     "typeAware": true
   },
+  "jsPlugins": [
+    {
+      "name": "anti-slop",
+      "specifier": "./tools/oxlint/anti-slop/index.ts"
+    }
+  ],
   "categories": {
     "correctness": "error",
     "suspicious": "warn"
@@ -31,6 +37,11 @@
     "typescript/no-extraneous-class": "off",
     "typescript/consistent-return": "off",
     "import/no-unassigned-import": "off",
+    "anti-slop/no-module-mocking": "error",
+    "anti-slop/no-object-parameters": "error",
+    "anti-slop/no-reflect-apply": "error",
+    "anti-slop/no-unknown-type-aliases": "error",
+    "anti-slop/no-widen-then-assert": "error",
     "effecttsgo/async-function": "off",
     "effecttsgo/global-date": "off",
     "effecttsgo/global-date-in-effect": "off",
@@ -46,7 +57,14 @@
     "effecttsgo/unstable-api-usage": "off",
     "effecttsgo/experimental-api-usage": "off"
   },
+  "ignorePatterns": ["tools/oxlint/anti-slop/**"],
   "overrides": [
+    {
+      "files": ["tests/unit/http.test.ts", "tests/unit/session.test.ts"],
+      "rules": {
+        "anti-slop/no-module-mocking": "off"
+      }
+    },
     {
       "files": ["src/lib/actual/parse.ts"],
       "rules": {
