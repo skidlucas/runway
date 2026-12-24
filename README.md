@@ -83,7 +83,7 @@ bun run logs                                 # live Worker logs
 - Alchemy's state is stored on the Cloudflare account, in an `alchemy-state-store` Worker. Any machine with access can deploy, but not two deploys at the same time.
 - Every deploy replaces all bindings: a secret missing from `.env.prod` is removed from the Worker, and so is the custom domain when `RUNWAY_DOMAIN` is missing. Deploys (and `bun run dev`) fail if `APP_PASSWORD` or `SESSION_SECRET` is missing or too short.
 - The production database is kept even by `alchemy destroy`.
-- GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, lint and Vitest on every push. Deploying on push can be left to Cloudflare Workers Builds with `bun run deploy:ci` as the deploy command and the variables set on the build.
+- GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, lint, Vitest and the model checks on every push, then deploys `master` of this repository, with the values of its `production` environment. To deploy a fork on push, change the repository name in the `deploy` job, or let Cloudflare Workers Builds run `bun run deploy:ci` with the variables set on the build.
 - The free Workers plan allows 10 ms of CPU per request. Errors 1102 in `bun run logs` mean it is time to move to the paid plan.
 
 ## Import / export
