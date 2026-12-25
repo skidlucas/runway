@@ -64,7 +64,10 @@ export const NewGroupDialog = Html.component({
   init: () => ({ name: "" }),
   update: {
     Typed: ($, { name }) => $.evolve({ name }),
-    Submitted: ($) => ($.model.name.trim() === "" ? $.model : $.run(CreateCategoryGroup.make({ name: $.model.name }).pipe(act(() => NameMessage.Saved())))),
+    Submitted: ($) =>
+      $.model.name.trim() === ""
+        ? $.model
+        : $.run(CreateCategoryGroup.make({ name: $.model.name }).pipe(act(() => NameMessage.Saved(), { awaitRefresh: false }))),
     Saved: ($) => $.run(toastThen("Groupe créé", NameMessage.Announced())),
     Announced: ($) => $.emit(Closed.Closed()),
     Cancelled: ($) => $.emit(Closed.Closed()),
@@ -83,7 +86,9 @@ export const RenameGroupDialog = Html.component({
   update: {
     Typed: ($, { name }) => $.evolve({ name }),
     Submitted: ($) =>
-      $.model.name.trim() === "" ? $.model : $.run(UpdateCategoryGroup.make({ id: $.props.id, name: $.model.name }).pipe(act(() => NameMessage.Saved()))),
+      $.model.name.trim() === ""
+        ? $.model
+        : $.run(UpdateCategoryGroup.make({ id: $.props.id, name: $.model.name }).pipe(act(() => NameMessage.Saved(), { awaitRefresh: false }))),
     Saved: ($) => $.emit(Closed.Closed()),
     Announced: ($) => $.emit(Closed.Closed()),
     Cancelled: ($) => $.emit(Closed.Closed()),
@@ -102,7 +107,9 @@ export const NewCategoryDialog = Html.component({
   update: {
     Typed: ($, { name }) => $.evolve({ name }),
     Submitted: ($) =>
-      $.model.name.trim() === "" ? $.model : $.run(CreateCategory.make({ groupId: $.props.groupId, name: $.model.name }).pipe(act(() => NameMessage.Saved()))),
+      $.model.name.trim() === ""
+        ? $.model
+        : $.run(CreateCategory.make({ groupId: $.props.groupId, name: $.model.name }).pipe(act(() => NameMessage.Saved(), { awaitRefresh: false }))),
     Saved: ($) => $.run(toastThen("Catégorie créée", NameMessage.Announced())),
     Announced: ($) => $.emit(Closed.Closed()),
     Cancelled: ($) => $.emit(Closed.Closed()),
@@ -143,7 +150,7 @@ export const EditCategoryDialog = Html.component({
           id: $.props.id,
           ...(name !== $.props.name ? { name } : {}),
           ...(groupId !== $.props.groupId ? { groupId } : {}),
-        }).pipe(act(() => EditMessage.Saved())),
+        }).pipe(act(() => EditMessage.Saved(), { awaitRefresh: false })),
       )
     },
     Saved: ($) => $.emit(Closed.Closed()),
@@ -220,7 +227,7 @@ export const DeleteCategoriesDialog = Html.component({
     PickedTarget: ($, { target }) => $.evolve({ target }),
     Confirmed: ($) => {
       const args = { id: $.props.id, reassignTo: $.model.target }
-      const done = act(() => DeleteMessage.Deleted())
+      const done = act(() => DeleteMessage.Deleted(), { awaitRefresh: false })
       return $.run($.props.kind === "group" ? DeleteCategoryGroup.make(args).pipe(done) : DeleteCategory.make(args).pipe(done))
     },
     Deleted: ($) => $.run(toastThen("Supprimé", DeleteMessage.Announced())),

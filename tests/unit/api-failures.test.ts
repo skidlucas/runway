@@ -2,6 +2,7 @@ import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { RpcSerialization } from "effect/rpc"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { AppUi } from "#components/app-ui"
 import { failureMessage, Toasts } from "#components/toast"
 import { Api, QueryApi, RpcConnect } from "#data/Api"
 import { UNEXPECTED_ERROR } from "#server/errors"
@@ -25,7 +26,7 @@ const messages = async (fetch: () => Promise<Response>) => {
       yield* Effect.exit(queries.GetAccounts({}))
       // Kept quiet by `Api`: the end of an import reports it itself.
       yield* Effect.exit(api.SyncSchedules({ timeZone: "Europe/Paris" }).pipe(Effect.tapError(tell)))
-    }).pipe(Effect.provide(Layer.mergeAll(Api.layer, QueryApi.layer).pipe(Layer.provide([connect, toasts])))),
+    }).pipe(Effect.provide(Layer.mergeAll(Api.layer, QueryApi.layer).pipe(Layer.provide([connect, toasts, AppUi.layer])))),
   )
   return told
 }

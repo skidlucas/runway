@@ -43,8 +43,11 @@ export const SchedulesPage = Html.component({
   model: Schema.Struct({
     dialog: Dialog,
     overlay: Overlay,
-    /** The schedule whose next occurrence is being booked or skipped. */
-    busy: Schema.NullOr(Schema.Struct({ id: Schema.String, action: Schema.Literals(["post", "skip"]) })),
+    /**
+     * An occurrence is being booked or skipped. The list has already moved on: the second tap of a
+     * double tap would land on the next occurrence, or on another schedule.
+     */
+    busy: Schema.Boolean,
   }),
   message: Message,
   reads: { app: AppContext },
@@ -53,7 +56,7 @@ export const SchedulesPage = Html.component({
     suggestions: { query: GetScheduleSuggestions, args: () => ({}) },
   },
 }).make({
-  init: () => ({ dialog: null, overlay: null, busy: null }),
+  init: () => ({ dialog: null, overlay: null, busy: false }),
   update: {
     OpenedDialog: ($, { dialog }) => $.evolve({ dialog, overlay: null }),
     ClosedDialog: ($) => $.evolve({ dialog: null }),
@@ -61,21 +64,21 @@ export const SchedulesPage = Html.component({
     Posted: ($, { id }) =>
       $.model.busy
         ? $.model
-        : $.evolve({ busy: { id, action: "post" }, overlay: null }).run(
-            PostSchedule.make({ id }).pipe(
+        : $.evolve({ busy: true, overlay: null }).run(
+            PostSchedule.make({ id, today: $.reads.app.today }).pipe(
               Command.match({ onSuccess: () => Message.Done({ message: "Opération enregistrée" }), onFailure: () => Message.Done({ message: null }) }),
             ),
           ),
     Skipped: ($, { id }) =>
       $.model.busy
         ? $.model
-        : $.evolve({ busy: { id, action: "skip" }, overlay: null }).run(
-            SkipSchedule.make({ id }).pipe(
+        : $.evolve({ busy: true, overlay: null }).run(
+            SkipSchedule.make({ id, today: $.reads.app.today }).pipe(
               Command.match({ onSuccess: () => Message.Done({ message: "Échéance passée" }), onFailure: () => Message.Done({ message: null }) }),
             ),
           ),
     Done: ($, { message }) => {
-      const next = $.evolve({ busy: null })
+      const next = $.evolve({ busy: false })
       return message === null ? next : next.run(toast(message))
     },
     Retried: ($) => $.run(RefreshData.make({ kinds: ["schedules"] })),
@@ -111,7 +114,7 @@ type H = Html.H<Message>
 
 const body = (
   h: H,
-  m: { readonly overlay: Overlay; readonly busy: Busy },
+  m: { readonly overlay: Overlay; readonly busy: boolean },
   options: {
     readonly schedules: ReadonlyArray<ScheduleItem>
     readonly suggestions: ReadonlyArray<ScheduleSuggestion>
@@ -157,7 +160,7 @@ const body = (
     onOverlay: (overlay) => Message.ChangedOverlay({ overlay }),
     itemsFor: (id) => {
       const s = byId.get(id)
-      return s ? scheduleActions(s, m.busy !== null) : []
+      return s ? scheduleActions(s, m.busy) : []
     },
     rows: (trigger) =>
       h.div.class("max-w-[960px]").children(
@@ -244,13 +247,11 @@ const scheduleActions = (s: ScheduleItem, busy: boolean): ReadonlyArray<MenuEntr
     : []),
 ]
 
-type Busy = { readonly id: string; readonly action: "post" | "skip" } | null
-
-const dueActions = (h: H, s: ScheduleItem, busy: Busy, size: "sm" | "md") => [
-  Button(h, { size, variant: "ghost", loading: busy?.id === s.id && busy.action === "skip", disabled: busy !== null })
+const dueActions = (h: H, s: ScheduleItem, busy: boolean, size: "sm" | "md") => [
+  Button(h, { size, variant: "ghost", disabled: busy })
     .on("click", Message.Skipped({ id: s.id }))
     .children("Passer"),
-  Button(h, { size, loading: busy?.id === s.id && busy.action === "post", disabled: busy !== null })
+  Button(h, { size, disabled: busy })
     .on("click", Message.Posted({ id: s.id }))
     .children("Enregistrer"),
 ]
@@ -258,7 +259,7 @@ const dueActions = (h: H, s: ScheduleItem, busy: Busy, size: "sm" | "md") => [
 const scheduleRow = (
   h: H,
   s: ScheduleItem,
-  options: { readonly overlay: Overlay; readonly busy: Busy; readonly mobile: boolean; readonly today: string; readonly trigger: RowTrigger },
+  options: { readonly overlay: Overlay; readonly busy: boolean; readonly mobile: boolean; readonly today: string; readonly trigger: RowTrigger },
 ) => {
   const { busy } = options
   const name = s.name ?? s.payeeName ?? "Échéance"
@@ -300,7 +301,7 @@ const scheduleRow = (
               overlay: options.overlay,
               onOverlay: (overlay) => Message.ChangedOverlay({ overlay }),
               trigger: IconButton(h, { label: `Actions de ${name}`, icon: MoreHorizontal }),
-              items: scheduleActions(s, busy !== null),
+              items: scheduleActions(s, busy),
             })
           : h.span.class("flex justify-end gap-1.5").children(s.active ? dueActions(h, s, busy, "sm") : null),
         // Late ones wait for an answer: on a phone, their two actions show without opening the menu.

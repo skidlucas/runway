@@ -3,9 +3,7 @@ import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { Dialog } from "#components/overlays"
 import { CategoryPicker, dataOf } from "#components/pickers"
-import { toastThen } from "#components/toast"
 import { Button, cx, Field, Input, Money } from "#components/ui"
-import { act, MoveBudget } from "#data/commands"
 import { GetBudgetMonth } from "#data/queries"
 import { amountInput, parseAmount } from "#domain/money"
 import { MoveTarget } from "#domain/rpcs/BudgetRpcs"
@@ -15,8 +13,6 @@ const MoveMessage = UiSchema.TaggedEnum({
   Typed: { amount: Schema.String },
   Picked: { other: Schema.NullOr(MoveTarget) },
   Submitted: {},
-  Moved: {},
-  Closing: {},
   Cancelled: {},
 })
 
@@ -26,7 +22,7 @@ export const MoveMoneyDialog = Html.component({
   props: Schema.Struct({ mode: MoveMode, month: Schema.String, categoryId: Schema.String, name: Schema.String, available: Schema.Number }),
   model: Schema.Struct({ other: Schema.NullOr(MoveTarget), amount: Schema.String }),
   message: MoveMessage,
-  events: UiSchema.TaggedEnum({ Closed: {} }),
+  events: UiSchema.TaggedEnum({ Closed: {}, Submitted: { from: MoveTarget, to: MoveTarget, amount: Schema.Number } }),
   queries: { budget: { query: GetBudgetMonth, args: ({ props }) => ({ month: props.month }) } },
 }).make({
   init: ($) => {
@@ -42,14 +38,8 @@ export const MoveMoneyDialog = Html.component({
       if (cents === null || cents <= 0 || other === null) return $.model
       const self = { kind: "category", id: $.props.categoryId } as const
       const cover = $.props.mode === "cover"
-      return $.run(
-        MoveBudget.make({ month: $.props.month, from: cover ? other : self, to: cover ? self : other, amount: cents }).pipe(
-          act(() => MoveMessage.Moved(), { awaitRefresh: false }),
-        ),
-      )
+      return $.emit({ _tag: "Submitted", from: cover ? other : self, to: cover ? self : other, amount: cents })
     },
-    Moved: ($) => $.run(toastThen("Budget mis à jour", MoveMessage.Closing())),
-    Closing: ($) => $.emit({ _tag: "Closed" }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),
   },
   view: (h, m) => {
@@ -112,7 +102,7 @@ export const MoveMoneyDialog = Html.component({
         h.span,
         h.div.class("flex gap-2").children(
           Button(h).on("click", MoveMessage.Cancelled()).children("Annuler"),
-          Button(h, { variant: "primary", disabled: m.other === null || cents === null || cents <= 0, loading: h.isRunning(MoveBudget) })
+          Button(h, { variant: "primary", disabled: m.other === null || cents === null || cents <= 0 })
             .on("click", MoveMessage.Submitted())
             .children("Valider"),
         ),

@@ -76,9 +76,35 @@ test("moves money from a category that is not overspent", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Transférer depuis Courses" })
   await dialog.getByLabel("Montant").fill("10")
   await pickInCommand(page, dialog.getByRole("button", { name: "Une catégorie" }), "Restaurants", /^Restaurants/)
+  const release = await holdCommands(page, ["MoveBudget"])
   await dialog.getByRole("button", { name: "Valider" }).click()
-  await waitForToast(page, "Budget mis à jour")
+  await expect(dialog).toHaveCount(0)
   await expect(restaurants).not.toHaveText(before ?? "")
+  const moved = await restaurants.textContent()
+  await release(1)
+  await waitForToast(page, "Budget mis à jour")
+  await page.reload()
+  await expect(restaurants).toHaveText(moved ?? "")
+})
+
+test("a budget amount shows at once, and is kept when the page is left before the server answers", async ({ page }) => {
+  await open(page, "/budget")
+  const restaurants = page.getByRole("main").getByRole("button", { name: /^Restaurants/ })
+  await restaurants.click()
+  const dialog = page.getByRole("dialog", { name: "Restaurants" })
+  await dialog.getByLabel("Budget du mois").fill("123")
+  const release = await holdCommands(page, ["SetBudgetAmount"])
+  await dialog.getByRole("button", { name: "Enregistrer" }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(restaurants).toContainText("123")
+  const nav = page.getByRole("navigation", { name: "Navigation" })
+  await nav.getByRole("link", { name: "Échéances" }).click()
+  await expect(page.getByRole("main").getByRole("heading", { name: "Échéances", exact: true })).toBeVisible()
+  await release(1)
+  await nav.getByRole("link", { name: "Budget" }).click()
+  await expect(restaurants).toContainText("123")
+  await page.reload()
+  await expect(restaurants).toContainText("123")
 })
 
 test("wealth opens an asset in a sheet", async ({ page }) => {
@@ -402,4 +428,100 @@ test("an operation the server did not save comes back in its form", async ({ pag
   await waitForToast(page, "Opération ajoutée")
   await page.reload()
   await expect(row).toHaveCount(1)
+})
+
+test("an edit the server did not save comes back in its editor", async ({ page }) => {
+  const payee = `Édité ${Date.now()}`
+  await open(page, "/accounts")
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Compte courant/ })
+    .click()
+  const sheet = page.getByRole("dialog", { name: "Nouvelle opération" })
+  await page.getByRole("button", { name: "Nouvelle opération" }).click()
+  await sheet.getByRole("button", { name: "8", exact: true }).click()
+  await pickInCommand(page, sheet.getByRole("button", { name: "Choisir" }).first(), payee, `Créer « ${payee} »`)
+  await sheet.getByRole("button", { name: "Ajouter", exact: true }).click()
+  await waitForToast(page, "Opération ajoutée")
+
+  const row = page.getByRole("main").getByRole("button", { name: new RegExp(`^${payee}`) })
+  const line = page.getByRole("main").getByRole("listitem").filter({ hasText: payee })
+  const editor = page.getByRole("dialog", { name: "Modifier l'opération" })
+  let fail = () => {}
+  const held = new Promise<void>((resolve) => (fail = resolve))
+  await page.route(/\/rpc\/?$/, async (route) => {
+    if (!(route.request().postData() ?? "").includes('"UpdateTransaction"')) return route.continue()
+    await held
+    await route.abort()
+  })
+  await row.click()
+  await editor.getByLabel("Montant").fill("-9,10")
+  await editor.getByLabel("Note").fill("À garder")
+  await editor.getByRole("button", { name: "Enregistrer" }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(line).toContainText("−9,10 €")
+
+  // The same operation is open again when the failure comes: that editor stays, the failed edit follows it.
+  await row.click()
+  await editor.getByLabel("Montant").fill("-1")
+  fail()
+  await waitForToast(page, "Connexion au serveur impossible")
+  await expect(editor.getByLabel("Montant")).toHaveValue("-1")
+  await editor.getByRole("button", { name: "Annuler" }).click()
+
+  await expect(editor.getByLabel("Montant")).toHaveValue("-9,10")
+  await expect(editor.getByLabel("Note")).toHaveValue("À garder")
+  await page.unroute(/\/rpc\/?$/)
+  await editor.getByRole("button", { name: "Enregistrer" }).click()
+  await waitForToast(page, "Opération modifiée")
+  await expect(editor).toHaveCount(0)
+  await page.reload()
+  await expect(line).toContainText("−9,10 €")
+})
+
+test("a double tap books one late schedule, and moves it on at once", async ({ page }) => {
+  await open(page, "/schedules")
+  const names = [`Loyer A ${Date.now()}`, `Loyer B ${Date.now()}`]
+  for (const name of names) {
+    await page.getByRole("button", { name: "Ajouter une échéance" }).click()
+    const dialog = page.getByRole("dialog", { name: "Nouvelle échéance" })
+    await dialog.getByLabel("Nom").fill(name)
+    await dialog.getByLabel("Montant").fill("50")
+    await dialog.getByLabel("Première date", { exact: true }).fill(inDays(-1))
+    await dialog.getByRole("button", { name: "Enregistrer" }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByTestId("schedule-row").filter({ hasText: name })).toBeVisible()
+  }
+  let posts = 0
+  page.on("request", (request) => {
+    if ((request.postData() ?? "").includes('"PostSchedule"')) posts++
+  })
+  const late = page
+    .getByRole("region", { name: "En retard" })
+    .getByTestId("schedule-row")
+    .filter({ hasText: /Loyer [AB]/ })
+  await expect(late).toHaveCount(2)
+  const release = await holdCommands(page, ["PostSchedule"])
+  await late.first().getByRole("button", { name: "Enregistrer" }).dblclick()
+  await expect(late).toHaveCount(1)
+  await release(1)
+  await waitForToast(page, "Opération enregistrée")
+  await page.reload()
+  await expect(late).toHaveCount(1)
+  expect(posts).toBe(1)
+})
+
+test("a schedule's dialog closes without waiting for the page to reload its data", async ({ page }) => {
+  await open(page, "/schedules")
+  const name = `Assurance ${Date.now()}`
+  await page.getByRole("button", { name: "Ajouter une échéance" }).click()
+  const dialog = page.getByRole("dialog", { name: "Nouvelle échéance" })
+  await dialog.getByLabel("Nom").fill(name)
+  await dialog.getByLabel("Montant").fill("50")
+  const release = await holdCommands(page, ["GetSchedules"])
+  await dialog.getByRole("button", { name: "Enregistrer" }).click()
+  // Well under the 5 seconds a dialog may wait for that data.
+  await expect(dialog).toHaveCount(0, { timeout: 2_000 })
+  await release(1)
+  await expect(page.getByTestId("schedule-row").filter({ hasText: name })).toBeVisible()
 })

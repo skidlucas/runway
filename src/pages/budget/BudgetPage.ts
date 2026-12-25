@@ -87,6 +87,14 @@ export const BudgetPage = Html.component({
     // The move dialog opens from an item of the available popover, which is gone by the time it closes.
     ClosedDialog: ($) =>
       $.model.dialog?.kind === "move" ? $.evolve({ dialog: null }).run(focusRef(AvailableTrigger.at($.model.dialog.categoryId))) : $.evolve({ dialog: null }),
+    Moved: ($, { categoryId, from, to, amount }) =>
+      $.evolve({ dialog: null })
+        .run(focusRef(AvailableTrigger.at(categoryId)))
+        .run(
+          MoveBudget.make({ month: monthIn($), from, to, amount }).pipe(
+            act(() => BudgetMessage.Toasted({ message: "Budget mis à jour" }), { awaitRefresh: false }),
+          ),
+        ),
     StartedEdit: ($, { target }) =>
       target === null
         ? $.evolve({ editing: null })
@@ -111,7 +119,8 @@ export const BudgetPage = Html.component({
       return save === null ? closed : closed.run(save)
     },
     CancelledEdit: ($, { categoryId }) => $.evolve({ editing: null, editInvalid: false }).run(focusRef(BudgetTrigger.at(categoryId))),
-    SetBudget: ($, { categoryId, amount }) => $.evolve({ overlay: null }).run(fire(SetBudgetAmount.make({ month: monthIn($), categoryId, amount }))),
+    SetBudget: ($, { categoryId, amount }) =>
+      $.evolve({ overlay: null, dialog: null }).run(fire(SetBudgetAmount.make({ month: monthIn($), categoryId, amount }))),
     Filled: ($, { mode, categoryIds }) =>
       $.run(
         FillBudget.make({ month: monthIn($), mode, ...(categoryIds === undefined ? {} : { categoryIds }) }).pipe(
@@ -121,7 +130,6 @@ export const BudgetPage = Html.component({
     SetCarryover: ($, { categoryId, carryover }) => $.run(fire(SetBudgetCarryover.make({ month: monthIn($), categoryId, carryover }))),
     SetHidden: ($, { id, hidden }) => $.run(fire(UpdateCategory.make({ id, hidden }))),
     Reordered: ($, { order }) => $.run(fire(ReorderCategories.make({ order }))),
-    Moved: ($, { from, to, amount }) => $.run(fire(MoveBudget.make({ month: monthIn($), from, to, amount }))),
     AddedTransaction: ($, { categoryId }) => $.run(openEntry({ categoryId })),
     ViewedTransactions: ($, { categoryId }) =>
       $.run(AppNavigation.Register.push({ params: { accountId: "all" }, search: { categoryId, month: monthIn($) } }).pipe(Command.asNoop)),
@@ -305,7 +313,10 @@ const dialogView = (h: H, budget: BudgetMonthDto, month: string, dialog: BudgetD
       return MoveMoneyDialog(h, {
         key: `move:${category.id}:${dialog.mode}`,
         props: { mode: dialog.mode, month, categoryId: category.id, name: category.name, available: category.available },
-        onEmit: closed,
+        onEmit: (event) =>
+          event._tag === "Submitted"
+            ? BudgetMessage.Moved({ categoryId: category.id, from: event.from, to: event.to, amount: event.amount })
+            : BudgetMessage.ClosedDialog(),
       })
     case "edit":
       return EditCategoryDialog(h, {
@@ -320,7 +331,9 @@ const dialogView = (h: H, budget: BudgetMonthDto, month: string, dialog: BudgetD
         onEmit: (event) =>
           event._tag === "Moving"
             ? BudgetMessage.OpenedDialog({ dialog: { kind: "move", categoryId: category.id, mode: event.mode } })
-            : BudgetMessage.ClosedDialog(),
+            : event._tag === "Submitted"
+              ? BudgetMessage.SetBudget({ categoryId: category.id, amount: event.amount })
+              : BudgetMessage.ClosedDialog(),
       })
   }
 }

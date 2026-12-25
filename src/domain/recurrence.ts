@@ -87,6 +87,15 @@ export const nextOnOrAfter = (timing: ScheduleTiming, from: Day): Day | null => 
   return null
 }
 
+/** Where a schedule stands once its occurrence due on `nextDate` is booked or skipped. */
+export const advance = (timing: ScheduleTiming, nextDate: Day): { readonly nextDate: Day; readonly active: boolean } => {
+  const after = addDays(nextDate, 1)
+  const next = nextOnOrAfter(timing, after)
+  // An ended schedule keeps the first day it has not covered: pushing its end date later
+  // resumes from there without booking the last occurrence again.
+  return { nextDate: next ?? after, active: next !== null }
+}
+
 /** Occurrences in [from, to], inclusive. */
 export const occurrencesBetween = (timing: ScheduleTiming, from: Day, to: Day, limit = 400): Day[] => {
   const out: Day[] = []

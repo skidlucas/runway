@@ -1,8 +1,9 @@
-import { Cause, Context, Effect, Layer, Scope, Semaphore } from "effect"
+import { Cause, Context, Effect, Fiber, Layer, Scope, Semaphore } from "effect"
 import { HttpClient } from "effect/http"
 import { RpcClient, type RpcClientError, type RpcSerialization } from "effect/rpc"
 import { UiRpc } from "effect/ui"
 import { AppRpcs } from "#domain/rpcs/AppRpcs"
+import { AppUi } from "#components/app-ui"
 import { Toasts } from "#components/toast"
 
 export type Client = RpcClient.FromGroup<typeof AppRpcs, RpcClientError.RpcClientError>
@@ -57,6 +58,9 @@ const reporting = (api: Client, report: (error: unknown) => Effect.Effect<void>,
 // do it, as it only orders the runs of one Command in one component: an amount typed just before
 // "Tout remettre à zéro" would then be written after it.
 // A new operation shows before it is written: an edit made meanwhile must reach the server after it.
+//
+// They also look done before they are: leaving the page meanwhile interrupts its Commands, which must not
+// undo the write. It goes on by itself, then has the next page's data reloaded.
 const IN_ORDER = new Set<string | symbol>([
   "SetBudgetAmount",
   "MoveBudget",
@@ -66,15 +70,25 @@ const IN_ORDER = new Set<string | symbol>([
   "SetTransactionsCleared",
   "SetTransactionsCategory",
   "DeleteTransactions",
+  "SkipSchedule",
+  "PostSchedule",
 ])
 
-const inOrder = (api: Client, lane: Semaphore.Semaphore) =>
+const inOrder = (api: Client, lane: Semaphore.Semaphore, reload: Effect.Effect<void>) =>
   new Proxy(api, {
     get: (target, tag) => {
       const call = Reflect.get(target, tag)
       return typeof call !== "function" || !IN_ORDER.has(tag)
         ? call
-        : (...args: ReadonlyArray<unknown>) => lane.withPermit((call as (...args: ReadonlyArray<unknown>) => Effect.Effect<unknown, unknown>)(...args))
+        : (...args: ReadonlyArray<unknown>) =>
+            Effect.uninterruptibleMask((restore) =>
+              Effect.gen(function* () {
+                const write = yield* Effect.forkDetach(
+                  Effect.interruptible(lane.withPermit((call as (...args: ReadonlyArray<unknown>) => Effect.Effect<unknown, unknown>)(...args))),
+                )
+                return yield* restore(Fiber.join(write)).pipe(Effect.onInterrupt(() => Effect.forkDetach(Fiber.await(write).pipe(Effect.andThen(reload)))))
+              }),
+            )
     },
   })
 
@@ -84,8 +98,9 @@ export class Api extends Context.Service<Api, Client>()("data/Api") {
     Api,
     Effect.gen(function* () {
       const toasts = yield* Toasts
+      const ui = yield* AppUi
       const lane = yield* Semaphore.make(1)
-      return inOrder(reporting(yield* Connection, toasts.failed, REPORTED_INLINE), lane)
+      return inOrder(reporting(yield* Connection, toasts.failed, REPORTED_INLINE), lane, ui.request({ _tag: "ReloadData" }))
     }),
   ).pipe(Layer.provide(Connection.layer))
 }

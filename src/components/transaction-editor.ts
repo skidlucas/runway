@@ -56,33 +56,48 @@ const sumOf = (lines: ReadonlyArray<SplitLine>) => {
   return { parsed, sum: parsed.reduce<number>((a, b) => a + (b ?? 0), 0) }
 }
 
-/** The full editor of an operation, with its split lines. `splits` is null when they are not loaded. */
+/** What the editor holds, as typed. */
+export const EditorDraft = Schema.Struct({
+  date: Schema.String,
+  amount: Schema.String,
+  payee: PayeeValue,
+  categoryId: Schema.NullOr(Schema.String),
+  accountId: Schema.String,
+  notes: Schema.String,
+  cleared: Schema.Boolean,
+  lines: Schema.Array(SplitLine),
+  nextKey: Schema.Number,
+  overlay: Overlay,
+})
+
+/** The save of an operation, as `UpdateTransaction` takes it. */
+export const TransactionChange = dto<Parameters<typeof UpdateTransaction.make>[0]>()
+
+/** The toast of a saved operation. */
+export const editedMessage = (recorded: Parameters<typeof recordedMessage>[0]) =>
+  recordedMessage(recorded, "Opération modifiée", "Opération transformée en échéance du")
+
+/**
+ * The full editor of an operation, with its split lines. `splits` is null when they are not loaded. `draft` is what was
+ * typed before a save that failed.
+ */
 export const TransactionEditor = Html.component({
   name: "TransactionEditor",
-  props: Schema.Struct({ tx: Row, splits: Schema.NullOr(Schema.Array(Row)), today: Schema.String }),
-  model: Schema.Struct({
-    date: Schema.String,
-    amount: Schema.String,
-    payee: PayeeValue,
-    categoryId: Schema.NullOr(Schema.String),
-    accountId: Schema.String,
-    notes: Schema.String,
-    cleared: Schema.Boolean,
-    lines: Schema.Array(SplitLine),
-    nextKey: Schema.Number,
-    overlay: Overlay,
-  }),
+  props: Schema.Struct({ tx: Row, splits: Schema.NullOr(Schema.Array(Row)), today: Schema.String, draft: Schema.optional(EditorDraft) }),
+  model: EditorDraft,
   message: EditorMessage,
   // `Deleting` asks the page to delete: the deleted row leaves the list, which unmounts the editor
-  // before its own command could show the undo toast.
-  events: UiSchema.TaggedEnum({ Closed: {}, Deleting: {} }),
+  // before its own command could show the undo toast. `Submitted` asks it to save, and to close without
+  // waiting for the server: only when the row can show the change at once, else the editor saves and waits.
+  events: UiSchema.TaggedEnum({ Closed: {}, Deleting: {}, Submitted: { change: TransactionChange, draft: EditorDraft } }),
   queries: {
     accounts: { query: GetAccounts, args: () => ({}) },
     categories: { query: GetCategories, args: () => ({}) },
   },
 }).make({
   init: ($) => {
-    const { tx, splits } = $.props
+    const { tx, splits, draft } = $.props
+    if (draft) return draft
     const lines = tx.isParent && splits ? splits.map((s, i) => ({ key: i, amount: amountInput(s.amount), categoryId: s.categoryId, notes: s.notes ?? "" })) : []
     return {
       date: tx.date,
@@ -165,28 +180,23 @@ export const TransactionEditor = Html.component({
         ...(payeeChanged && m.payee.kind === "id" && !tx.transferAccountId ? { payeeId: m.payee.id, payeeName: m.payee.name } : {}),
         ...(categoryId !== undefined ? { categoryId, categoryName: categoryNameOf(dataOf($.queries.categories) ?? [], categoryId) } : {}),
       }
-      return $.run(
-        UpdateTransaction.make({
-          id: tx.id,
-          date: m.date,
-          amount: total,
-          ...(payeeChanged ? { payee } : {}),
-          ...(accountChanged ? { accountId: m.accountId } : {}),
-          ...(categoryId !== undefined ? { categoryId } : {}),
-          notes,
-          cleared: m.cleared,
-          ...(splitsChanged
-            ? {
-                splits: splitting ? m.lines.map((l, i) => ({ amount: parsed[i] ?? 0, categoryId: l.categoryId, notes: l.notes.trim() || null })) : null,
-              }
-            : {}),
-          ...(optimistic ? { show } : {}),
-        }).pipe(
-          act((recorded) => EditorMessage.Saved({ message: recordedMessage(recorded, "Opération modifiée", "Opération transformée en échéance du") }), {
-            awaitRefresh: false,
-          }),
-        ),
-      )
+      const change = {
+        id: tx.id,
+        date: m.date,
+        amount: total,
+        ...(payeeChanged ? { payee } : {}),
+        ...(accountChanged ? { accountId: m.accountId } : {}),
+        ...(categoryId !== undefined ? { categoryId } : {}),
+        notes,
+        cleared: m.cleared,
+        ...(splitsChanged
+          ? {
+              splits: splitting ? m.lines.map((l, i) => ({ amount: parsed[i] ?? 0, categoryId: l.categoryId, notes: l.notes.trim() || null })) : null,
+            }
+          : {}),
+      }
+      if (optimistic) return $.emit({ _tag: "Submitted", change: { ...change, show }, draft: { ...m, overlay: null } })
+      return $.run(UpdateTransaction.make(change).pipe(act((recorded) => EditorMessage.Saved({ message: editedMessage(recorded) }), { awaitRefresh: false })))
     },
     Saved: ($, { message }) => $.run(toastThen(message, EditorMessage.Closing())),
     Closing: ($) => $.emit({ _tag: "Closed" }),

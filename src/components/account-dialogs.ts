@@ -273,7 +273,7 @@ export const EditAccountDialog = Html.component({
           inForecast: m.inForecast,
           offBudget: m.offBudget,
           inNetWorth: m.inNetWorth,
-        }).pipe(act(() => EditMessage.Saved())),
+        }).pipe(act(() => EditMessage.Saved(), { awaitRefresh: false })),
       )
     },
     Saved: ($) => $.run(toastThen("Compte modifié", EditMessage.Closing())),
@@ -424,7 +424,7 @@ const DeleteAccountDialog = Html.component({
 }).make({
   init: () => null,
   update: {
-    Confirmed: ($) => $.run(DeleteAccount.make({ id: $.props.account.id }).pipe(act(() => DeleteMessage.Removed()))),
+    Confirmed: ($) => $.run(DeleteAccount.make({ id: $.props.account.id }).pipe(act(() => DeleteMessage.Removed(), { awaitRefresh: false }))),
     Removed: ($) => $.run(toastThen("Compte supprimé", DeleteMessage.Announced())),
     Announced: ($) => $.emit({ _tag: "Removed" }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),

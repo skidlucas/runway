@@ -168,14 +168,16 @@ export const ScheduleDialog = Html.component({
         notes: m.notes.trim() || null,
       }
       return schedule
-        ? $.run(UpdateSchedule.make({ id: schedule.id, input }).pipe(act(() => Message.Done({ message: "Échéance modifiée" }))))
-        : $.run(CreateSchedule.make(input).pipe(act(() => Message.Done({ message: "Échéance créée" }))))
+        ? $.run(UpdateSchedule.make({ id: schedule.id, input }).pipe(act(() => Message.Done({ message: "Échéance modifiée" }), { awaitRefresh: false })))
+        : $.run(CreateSchedule.make(input).pipe(act(() => Message.Done({ message: "Échéance créée" }), { awaitRefresh: false })))
     },
     AskedDelete: ($, { asking }) => $.evolve({ asking }),
     ConfirmedDelete: ($) => {
       const { schedule } = $.props
       if (!schedule) return $.model
-      return $.evolve({ asking: false }).run(DeleteSchedule.make({ id: schedule.id }).pipe(act(() => Message.Done({ message: "Échéance supprimée" }))))
+      return $.evolve({ asking: false }).run(
+        DeleteSchedule.make({ id: schedule.id }).pipe(act(() => Message.Done({ message: "Échéance supprimée" }), { awaitRefresh: false })),
+      )
     },
     Done: ($, { message }) => $.run(toastThen(message, Message.Closing())),
     Closing: ($) => $.emit({ _tag: "Closed" }),

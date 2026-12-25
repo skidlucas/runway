@@ -3,6 +3,7 @@ import { Command, Component, UiRpc } from "effect/ui"
 import { dto } from "#domain/rpc"
 import { AppRpcs } from "#domain/rpcs/AppRpcs"
 import { writes } from "#domain/written"
+import { withAdvancedSchedule } from "#lib/advanced-schedule"
 import { withBudgetChanges } from "#lib/budget-changes"
 import { withNewRow } from "#lib/new-transaction-row"
 import type { BudgetMonthDto, MoveTarget } from "#server/services/budget"
@@ -12,7 +13,7 @@ import type { Written } from "#domain/written"
 import { Api } from "./Api.ts"
 import { DataCommands } from "./data-commands.ts"
 import type { RuleAction, RuleCondition, RuleConditionsOp } from "#domain/rules"
-import { GetAccounts, GetBudgetMonth, GetCategories, GetDashboards, GetRules, GetScheduledRows, ListTransactions } from "./queries.ts"
+import { GetAccounts, GetBudgetMonth, GetCategories, GetDashboards, GetRules, GetScheduledRows, GetSchedules, ListTransactions } from "./queries.ts"
 
 const rpc = { group: AppRpcs, client: Api } as const
 
@@ -70,6 +71,12 @@ const removeScheduledRow = (scheduleId: string) =>
     const following = rows.findLastIndex((row) => row.scheduleId === scheduleId)
     return { ...data, rows: rows.map((row, i) => (i === following ? { ...row, next: true } : row)) }
   })
+
+/** Moves a schedule on to its next occurrence, on the registers and the schedules page. */
+const advanceSchedule = (id: string, today: string) => [
+  removeScheduledRow(id),
+  GetSchedules.patch({}, (schedules) => withAdvancedSchedule(schedules, id, today)),
+]
 
 const patchBudget = (month: string, changesOf: (budget: BudgetMonthDto) => ReadonlyMap<string, number>) =>
   GetBudgetMonth.patch({ month }, (budget) => withBudgetChanges(budget, changesOf(budget)))
@@ -314,17 +321,25 @@ export class DeleteSchedule extends UiRpc.CommandService<DeleteSchedule>()("data
   tag: "DeleteSchedule",
   invalidates: () => writes("schedules"),
 }) {}
+const SkipScheduleFields = UiRpc.schemas({ group: AppRpcs, tag: "SkipSchedule" }).args.fields
+const PostScheduleFields = UiRpc.schemas({ group: AppRpcs, tag: "PostSchedule" }).args.fields
+
+/** `today` tells whether the schedule is still late once moved on, until the server answers. */
 export class SkipSchedule extends UiRpc.CommandService<SkipSchedule>()("data/SkipSchedule", {
   ...rpc,
   tag: "SkipSchedule",
+  args: { ...SkipScheduleFields, today: Schema.String },
+  request: ({ today: _today, ...payload }) => ({ payload }),
   invalidates: () => writes("schedules"),
-  optimistic: ({ id }) => [removeScheduledRow(id)],
+  optimistic: ({ id, today }) => advanceSchedule(id, today),
 }) {}
 export class PostSchedule extends UiRpc.CommandService<PostSchedule>()("data/PostSchedule", {
   ...rpc,
   tag: "PostSchedule",
+  args: { ...PostScheduleFields, today: Schema.String },
+  request: ({ today: _today, ...payload }) => ({ payload }),
   invalidates: () => writes("transactions", "schedules"),
-  optimistic: ({ id }) => [removeScheduledRow(id)],
+  optimistic: ({ id, today }) => advanceSchedule(id, today),
 }) {}
 /** Books the schedules that fell due; only what it booked needs a refetch, which the caller decides. */
 export class SyncSchedules extends UiRpc.CommandService<SyncSchedules>()("data/SyncSchedules", { ...rpc, tag: "SyncSchedules" }) {}

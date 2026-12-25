@@ -6,7 +6,6 @@ import { formatSpent } from "#components/budget/spent"
 import { ContextMenu, Dialog, Overlay } from "#components/overlays"
 import { dataOf } from "#components/pickers"
 import { AmountPill, Button, Field, Input } from "#components/ui"
-import { act, SetBudgetAmount } from "#data/commands"
 import { GetBudgetMonth } from "#data/queries"
 import type { CategoryGroup } from "#data/types"
 import { amountInput, formatMoney, parseAmountChange } from "#domain/money"
@@ -96,7 +95,6 @@ export const mobileBudget = (
 const MobileEditMessage = UiSchema.TaggedEnum({
   Typed: { text: Schema.String },
   Submitted: {},
-  Saved: {},
   Cancelled: {},
   ClickedMove: { mode: MoveMode },
 })
@@ -107,7 +105,7 @@ export const MobileBudgetDialog = Html.component({
   props: Schema.Struct({ month: Schema.String, categoryId: Schema.String, text: Schema.String }),
   model: Schema.Struct({ text: Schema.String }),
   message: MobileEditMessage,
-  events: UiSchema.TaggedEnum({ Closed: {}, Moving: { mode: MoveMode } }),
+  events: UiSchema.TaggedEnum({ Closed: {}, Submitted: { amount: Schema.Number }, Moving: { mode: MoveMode } }),
   queries: { budget: { query: GetBudgetMonth, args: ({ props }) => ({ month: props.month }) } },
 }).make({
   init: ($) => ({ text: $.props.text }),
@@ -119,12 +117,8 @@ export const MobileBudgetDialog = Html.component({
         .find((c) => c.id === $.props.categoryId)
       if (!category) return $.model
       const amount = $.model.text.trim() === "" ? 0 : parseAmountChange($.model.text, category.budgeted)
-      if (amount === null) return $.model
-      return $.run(
-        SetBudgetAmount.make({ month: $.props.month, categoryId: category.id, amount }).pipe(act(() => MobileEditMessage.Saved(), { awaitRefresh: false })),
-      )
+      return amount === null ? $.model : $.emit({ _tag: "Submitted", amount })
     },
-    Saved: ($) => $.emit({ _tag: "Closed" }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),
     ClickedMove: ($, { mode }) => $.emit({ _tag: "Moving", mode }),
   },
@@ -172,7 +166,7 @@ export const MobileBudgetDialog = Html.component({
               .on("click", MobileEditMessage.Typed({ text: amountInput(category.planned.target) }))
               .children("Échéances")
           : null,
-        Button(h, { variant: "primary", disabled: value === null, loading: h.isRunning(SetBudgetAmount) })
+        Button(h, { variant: "primary", disabled: value === null })
           .on("click", MobileEditMessage.Submitted())
           .children("Enregistrer"),
       ],

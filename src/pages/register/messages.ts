@@ -4,11 +4,14 @@ import { Html } from "effect/ui/html"
 import { AccountDialogState } from "#components/account-dialogs"
 import { Overlay } from "#components/overlays"
 import { PayeeValue } from "#components/pickers"
+import { EditorDraft, TransactionChange } from "#components/transaction-editor"
 
 /** The dialog the register shows over its list, if any. Operations are named by id. */
 export const RegisterDialog = Schema.NullOr(
   Schema.Union([
     Schema.Struct({ kind: Schema.Literals(["edit", "schedule"]), id: Schema.String }),
+    // An edit the server did not save, shown again with what was typed. `key` tells two of the same operation apart.
+    Schema.Struct({ kind: Schema.Literal("retry"), id: Schema.String, key: Schema.String, draft: EditorDraft }),
     Schema.Struct({
       kind: Schema.Literal("ruleDraft"),
       payeeName: Schema.NullOr(Schema.String),
@@ -72,6 +75,8 @@ export const RegisterMessage = UiSchema.TaggedEnum({
   Duplicated: { id: Schema.String },
   Deleted: { ids: Schema.Array(Schema.String) },
   DeletedFromEditor: { id: Schema.String },
+  SubmittedEditor: { change: TransactionChange, draft: EditorDraft },
+  FailedEditor: { id: Schema.String, draft: EditorDraft },
   DeletedDone: { undoId: Schema.String, count: Schema.Number },
   // Selection
   BulkCategory: { categoryId: Schema.NullOr(Schema.String) },

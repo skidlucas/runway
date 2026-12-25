@@ -56,7 +56,8 @@ export const BudgetMessage = UiSchema.TaggedEnum({
   SetCarryover: { categoryId: Schema.String, carryover: Schema.Boolean },
   SetHidden: { id: Schema.String, hidden: Schema.Boolean },
   Reordered: { order: Schema.Array(Schema.Struct({ groupId: Schema.String, categoryIds: Schema.Array(Schema.String) })) },
-  Moved: { from: MoveTarget, to: MoveTarget, amount: Schema.Number },
+  /** Money moved between `categoryId`, whose dialog asked for it, and somewhere else. */
+  Moved: { categoryId: Schema.String, from: MoveTarget, to: MoveTarget, amount: Schema.Number },
   AddedTransaction: { categoryId: Schema.String },
   ViewedTransactions: { categoryId: Schema.String },
   CreatedStarter: {},

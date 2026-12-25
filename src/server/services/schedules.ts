@@ -1,7 +1,7 @@
 import { and, asc, eq, lte } from "drizzle-orm"
 import { Context, Effect, Layer, Option, Result, Schema } from "effect"
 import { addDays, addMonths, compareIso, type Day, diffDays, firstDay, isDay, monthOf } from "#domain/dates"
-import { describeRecurrence, nextOnOrAfter, occurrencesBetween, type Recurrence, sameRecurrence } from "#domain/recurrence"
+import { advance, describeRecurrence, nextOnOrAfter, occurrencesBetween, type Recurrence, sameRecurrence } from "#domain/recurrence"
 import { type Remaining, remainingOccurrences } from "#domain/planned"
 import { detectRecurring, type HistoryTransaction, isScheduled, MIN_OCCURRENCES, type RecurringCandidate } from "#domain/recurring-detection"
 import { chunkRows, Db, type DbError, newId } from "../db/client"
@@ -347,15 +347,6 @@ export class Schedules extends Context.Service<
             ])
           })
           .pipe(Effect.asVoid, Effect.withSpan("Schedules.remove"))
-
-      /** Where a schedule stands once its occurrence due on `nextDate` is booked or skipped. */
-      const advance = (row: Row, nextDate: Day) => {
-        const after = addDays(nextDate, 1)
-        const next = nextOnOrAfter(row, after)
-        // An ended schedule keeps the first day it has not covered: pushing its end date later
-        // resumes from there without booking the last occurrence again.
-        return { nextDate: next ?? after, active: next !== null }
-      }
 
       const skip = Effect.fn("Schedules.skip")(function* (id: string) {
         const row = yield* find(id).pipe(Effect.flatMap(requireReadableRecurrence))

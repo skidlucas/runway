@@ -12,7 +12,7 @@ import { CategoryPicker, dataOf } from "#components/pickers"
 import { ScheduleDialog } from "#components/schedule-dialog"
 import { openEntry, PageHeader } from "#components/shell"
 import { toast, undoToast } from "#components/toast"
-import { deletedMessage, RuleFromTransactionDialog, TransactionEditor } from "#components/transaction-editor"
+import { deletedMessage, editedMessage, RuleFromTransactionDialog, TransactionEditor } from "#components/transaction-editor"
 import { categoryNameOf, deletedRowIds, needsCategory, payeeInputOf, payeeValueOf, recordedMessage } from "#components/transactions"
 import { Button, EmptyState, ErrorState, IconButton, RemovableChip, SearchInput, SkeletonRows } from "#components/ui"
 import {
@@ -58,6 +58,8 @@ const RegisterModel = Schema.Struct({
   overlay: Overlay,
   cell: ActiveCell,
   dialog: RegisterDialog,
+  /** Edits the server did not save, each shown once no other dialog is open. */
+  failed: Schema.Array(RegisterDialog),
   suggestions: Schema.Array(Suggestion),
   /** How many groups of accepted suggestions still wait for the server. */
   accepting: Schema.Number,
@@ -104,6 +106,9 @@ const visibleSelection = (result: TxResult, selected: ReadonlyArray<string>) => 
 const sameFilters = (a: RegisterProps, b: RegisterProps) =>
   a.categoryId === b.categoryId && a.month === b.month && a.uncategorized === b.uncategorized && a.accountId === b.accountId
 
+/** Closes the dialog on the next edit to show again, if any. */
+const nextDialog = ({ failed }: Pick<typeof RegisterModel.Type, "failed">) => ({ dialog: failed[0] ?? null, failed: failed.slice(1) })
+
 /** Rows from the end of what is loaded where the next page starts loading. */
 const LOAD_AHEAD = 40
 
@@ -133,6 +138,7 @@ export const RegisterPage = Html.component({
     overlay: null,
     cell: null,
     dialog: null,
+    failed: [],
     suggestions: [],
     accepting: 0,
     accepted: [],
@@ -166,7 +172,7 @@ export const RegisterPage = Html.component({
     ActivatedCell: ($, { cell }) => $.evolve(cell?.field === "menu" ? { cell, overlay: { id: `menu:${cell.id}`, sub: null } } : { cell }),
     OpenedCell: ($) => ($.model.cell?.opening ? $.evolve({ cell: { ...$.model.cell, opening: false } }) : $.model),
     OpenedDialog: ($, { dialog }) => $.evolve({ dialog, overlay: null, swipe: null }),
-    ClosedDialog: ($) => $.evolve({ dialog: null }),
+    ClosedDialog: ($) => $.evolve(nextDialog($.model)),
     Scrolled: ($, { last, atEnd }) => {
       const data = dataOf($.queries.txs)
       if (!data || data.more._tag !== "Available") return $.model
@@ -222,7 +228,20 @@ export const RegisterPage = Html.component({
       )
     },
     Deleted: ($, { ids }) => $.evolve({ swipe: null }).run(deleteRows(ids, rowsOf($.queries.txs))),
-    DeletedFromEditor: ($, { id }) => $.evolve({ dialog: null }).run(deleteRows([id], rowsOf($.queries.txs))),
+    DeletedFromEditor: ($, { id }) => $.evolve(nextDialog($.model)).run(deleteRows([id], rowsOf($.queries.txs))),
+    SubmittedEditor: ($, { change, draft }) =>
+      $.evolve(nextDialog($.model)).run(
+        UpdateTransaction.make(change).pipe(
+          Command.match({
+            onSuccess: (recorded) => RegisterMessage.Toasted({ message: editedMessage(recorded) }),
+            onFailure: () => RegisterMessage.FailedEditor({ id: change.id, draft }),
+          }),
+        ),
+      ),
+    FailedEditor: ($, { id, draft }) => {
+      const failed = [...$.model.failed, { kind: "retry", id, key: crypto.randomUUID(), draft } as const]
+      return $.evolve($.model.dialog === null ? nextDialog({ failed }) : { failed })
+    },
     DeletedDone: ($, { undoId, count: n }) => $.evolve({ selected: [] }).run(undoToast(deletedMessage(n), undoId)),
 
     BulkCategory: ($, { categoryId }) => {
@@ -246,11 +265,15 @@ export const RegisterPage = Html.component({
     // An overdue occurrence is booked on its due day, one not due yet on today.
     PostedSchedule: ($, { scheduleId }) =>
       $.evolve({ overlay: null }).run(
-        PostSchedule.make({ id: scheduleId }).pipe(act(() => RegisterMessage.Toasted({ message: "Opération enregistrée" }), { awaitRefresh: false })),
+        PostSchedule.make({ id: scheduleId, today: $.reads.app.today }).pipe(
+          act(() => RegisterMessage.Toasted({ message: "Opération enregistrée" }), { awaitRefresh: false }),
+        ),
       ),
     ConfirmedSkip: ($, { scheduleId }) =>
       $.evolve({ dialog: null }).run(
-        SkipSchedule.make({ id: scheduleId }).pipe(act(() => RegisterMessage.Toasted({ message: "Échéance passée" }), { awaitRefresh: false })),
+        SkipSchedule.make({ id: scheduleId, today: $.reads.app.today }).pipe(
+          act(() => RegisterMessage.Toasted({ message: "Échéance passée" }), { awaitRefresh: false }),
+        ),
       ),
 
     AskedSuggestions: ($) => {
@@ -573,10 +596,21 @@ const dialogView = (
   if (!tx) return null
   switch (dialog.kind) {
     case "edit":
+    case "retry":
       return TransactionEditor(h, {
-        key: `edit:${tx.id}`,
-        props: { tx, splits: childrenOf(data.result)[tx.id] ?? null, today: data.today },
-        onEmit: (event) => (event._tag === "Deleting" ? RegisterMessage.DeletedFromEditor({ id: tx.id }) : closed()),
+        key: dialog.kind === "retry" ? `retry:${dialog.key}` : `edit:${tx.id}`,
+        props: {
+          tx,
+          splits: childrenOf(data.result)[tx.id] ?? null,
+          today: data.today,
+          ...(dialog.kind === "retry" ? { draft: dialog.draft } : {}),
+        },
+        onEmit: (event) =>
+          event._tag === "Deleting"
+            ? RegisterMessage.DeletedFromEditor({ id: tx.id })
+            : event._tag === "Submitted"
+              ? RegisterMessage.SubmittedEditor({ change: event.change, draft: event.draft })
+              : closed(),
       })
     case "schedule":
       return ScheduleDialog(h, {
