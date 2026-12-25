@@ -53,6 +53,14 @@ describe("Entries", () => {
     expect(await transaction(recorded.id)).not.toBeNull()
   })
 
+  it("keeps the id its caller chose, and refuses one already taken", async () => {
+    const id = crypto.randomUUID()
+    const record = () => h.run(Entries.use((e) => e.record({ id, accountId: checking, date: "2026-10-04", amount: -1_000, payee: { kind: "none" } })))
+    expect(await record()).toEqual({ kind: "transaction", id })
+    expect(await transaction(id)).not.toBeNull()
+    await expect(record()).rejects.toThrow()
+  })
+
   it("records a future operation as a manual one-off schedule, categorized like a transaction", async () => {
     await h.run(
       Rules.use((r) =>

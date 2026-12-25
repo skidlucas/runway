@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { act, CreateRule, UpdateTransaction } from "#data/commands"
 import { GetAccounts, GetCategories } from "#data/queries"
-import type { CategoryGroup, TxRow } from "#data/types"
+import type { TxRow } from "#data/types"
 import { amountInput, formatMoney, parseAmount } from "#domain/money"
 import { dto } from "#domain/rpc"
 import { count, plural } from "#domain/text"
@@ -12,13 +12,10 @@ import { Plus, Trash2 } from "./icons.ts"
 import { Dialog, Overlay, Select } from "./overlays.ts"
 import { AccountSelect, CategoryPicker, dataOf, PayeePicker, PayeeValue } from "./pickers.ts"
 import { toastThen } from "./toast.ts"
-import { payeeInputOf, payeeValueOf, recordedMessage } from "./transactions.ts"
+import { categoryNameOf, payeeInputOf, payeeValueOf, recordedMessage } from "./transactions.ts"
 import { Button, Checkbox, Field, IconButton, Input, Switch } from "./ui.ts"
 
 const Row = dto<TxRow>()
-
-const categoryNameOf = (groups: ReadonlyArray<CategoryGroup>, id: string | null) =>
-  id === null ? null : (groups.flatMap((g) => g.categories).find((c) => c.id === id)?.name ?? null)
 
 /** The toast of a deletion, with its undo offer. */
 export const deletedMessage = (n: number) => `${count(n, "opération")} ${plural(n, "supprimée")}`

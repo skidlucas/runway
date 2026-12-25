@@ -4,6 +4,7 @@ import { dto } from "#domain/rpc"
 import { AppRpcs } from "#domain/rpcs/AppRpcs"
 import { writes } from "#domain/written"
 import { withBudgetChanges } from "#lib/budget-changes"
+import { withNewRow } from "#lib/new-transaction-row"
 import type { BudgetMonthDto, MoveTarget } from "#server/services/budget"
 import type { TxPage, TxRow } from "#server/services/transactions"
 import { failureMessage, Toasts, UndoToast } from "#components/toast"
@@ -91,6 +92,7 @@ const patchCategoryOrder = (order: ReadonlyArray<{ readonly groupId: string; rea
   return [GetCategories.patch({}, (tree) => sortedGroups(tree)), GetBudgetMonth.patchAll((budget) => ({ ...budget, groups: sortedGroups(budget.groups) }))]
 }
 
+const Row = dto<TxRow>()
 const RowPatch = dto<Partial<TxRow>>()
 
 // --- Accounts ----------------------------------------------------------------------
@@ -211,10 +213,19 @@ export class MoveBudget extends UiRpc.CommandService<MoveBudget>()("data/MoveBud
 
 // --- Transactions -------------------------------------------------------------------
 
+const CreateTransactionFields = UiRpc.schemas({ group: AppRpcs, tag: "CreateTransaction" }).args.fields
+
+/**
+ * A new operation. `show` is its row in the registers until the server answers: it needs the `id` sent
+ * with it, so that the row can be edited or deleted meanwhile.
+ */
 export class CreateTransaction extends UiRpc.CommandService<CreateTransaction>()("data/CreateTransaction", {
   ...rpc,
   tag: "CreateTransaction",
+  args: { ...CreateTransactionFields, show: Schema.optional(Row) },
+  request: ({ show: _show, ...payload }) => ({ payload }),
   invalidates: () => writes("transactions", "schedules"),
+  optimistic: ({ show }) => (show ? [ListTransactions.patchAll((page, filter, index) => (index === 0 ? withNewRow(page, filter, show) : page))] : []),
 }) {}
 
 const UpdateTransactionFields = UiRpc.schemas({ group: AppRpcs, tag: "UpdateTransaction" }).args.fields

@@ -37,11 +37,16 @@ test("enters an expense and updates the balance", async ({ page }) => {
   await pickInCommand(page, dialog.getByRole("button", { name: "Catégorie" }), "Courses", /^Courses/)
   // The e2e server has no AI key: reading a document is not offered.
   await expect(dialog.getByRole("button", { name: /Déposer une facture/ })).toHaveCount(0)
+  const release = await holdCommands(page, ["CreateTransaction"])
   await dialog.getByRole("button", { name: "Ajouter" }).click()
 
+  // Shown before the server answers, with the balance that follows.
   const row = page.getByTestId("tx-row").filter({ hasText: "Boulangerie" })
+  await expect(dialog).toHaveCount(0)
   await expect(row).toContainText("Courses")
   await expect(row).toContainText("−42,50 €")
+  await expect(row).toContainText("1 457,50 €")
+  await release(1)
   await expect(page.getByRole("main").getByRole("group", { name: "Aujourd'hui" })).toContainText("1 457,50 €")
 })
 

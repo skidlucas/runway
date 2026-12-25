@@ -25,7 +25,9 @@ export const AppMessage = UiSchema.TaggedEnum({
   ToggledPalette: {},
   ClosedPalette: {},
   RequestedEntry: { defaults: EntryDefaults },
-  ClosedEntry: {},
+  SentEntry: { id: Schema.Number },
+  FailedEntry: { id: Schema.Number },
+  ClosedEntry: { id: Schema.Number },
   SyncedSchedules: { changed: Schema.Number },
   ChangedSystemTheme: {},
   ReloadedData: {},
@@ -80,6 +82,12 @@ const syncSchedules = () =>
     }),
   )
 
+/** A new operation being typed, or `sent` and waiting for the server behind the page. */
+const Entry = Schema.Struct({ id: Schema.Number, defaults: EntryDefaults, sent: Schema.Boolean })
+
+/** The form on screen: the latest one still being typed, which one that failed to save waits for. */
+const openEntryOf = (entries: ReadonlyArray<typeof Entry.Type>) => entries.findLast((entry) => !entry.sent)
+
 const AppNoDeps = Html.component({
   name: "App",
   props: AppProps,
@@ -88,12 +96,13 @@ const AppNoDeps = Html.component({
     mobile: Schema.Boolean,
     today: Schema.String,
     palette: Schema.Boolean,
-    entry: Schema.NullOr(EntryDefaults),
+    entries: Schema.Array(Entry),
+    nextEntry: Schema.Number,
     syncedOn: Schema.NullOr(Schema.String),
   }),
   message: AppMessage,
 }).make({
-  init: ($) => ({ ...$.props, palette: false, entry: null, syncedOn: null }),
+  init: ($) => ({ ...$.props, palette: false, entries: [], nextEntry: 0, syncedOn: null }),
   update: {
     ChangedRoute: ($, { route }) => {
       if (route._tag === "Index") return $.run(Router.replace(AppRoute, AppRoute.Budget({ search: {} })).pipe(Command.asNoop))
@@ -121,8 +130,17 @@ const AppNoDeps = Html.component({
           : $.model,
     ToggledPalette: ($) => $.evolve({ palette: !$.model.palette }),
     ClosedPalette: ($) => $.evolve({ palette: false }),
-    RequestedEntry: ($, { defaults }) => $.evolve({ entry: defaults, palette: false }),
-    ClosedEntry: ($) => $.evolve({ entry: null }),
+    RequestedEntry: ($, { defaults }) =>
+      openEntryOf($.model.entries)
+        ? $.evolve({ palette: false })
+        : $.evolve({
+            entries: [...$.model.entries, { id: $.model.nextEntry, defaults, sent: false }],
+            nextEntry: $.model.nextEntry + 1,
+            palette: false,
+          }),
+    SentEntry: ($, { id }) => $.evolve({ entries: $.model.entries.map((entry) => (entry.id === id ? { ...entry, sent: true } : entry)) }),
+    FailedEntry: ($, { id }) => $.evolve({ entries: $.model.entries.map((entry) => (entry.id === id ? { ...entry, sent: false } : entry)) }),
+    ClosedEntry: ($, { id }) => $.evolve({ entries: $.model.entries.filter((entry) => entry.id !== id) }),
     ChangedSystemTheme: ($) => $.run(followSystemTheme()),
     ReloadedData: ($) => $.run(RefreshData.make({ kinds: ["everything"] }).pipe(Command.asNoop)),
   },
@@ -192,7 +210,17 @@ const AppNoDeps = Html.component({
                       })
                     : null,
                   model.palette ? CommandPalette(h, { key: "palette", onEmit: () => AppMessage.ClosedPalette() }) : null,
-                  model.entry ? TransactionEntry(h, { key: "entry", props: model.entry, onEmit: () => AppMessage.ClosedEntry() }) : null,
+                  ...model.entries.map(({ id, defaults }) =>
+                    TransactionEntry(h, {
+                      key: `entry:${id}`,
+                      props: { ...defaults, open: openEntryOf(model.entries)?.id === id },
+                      onEmit: {
+                        Sent: () => AppMessage.SentEntry({ id }),
+                        Failed: () => AppMessage.FailedEntry({ id }),
+                        Closed: () => AppMessage.ClosedEntry({ id }),
+                      },
+                    }),
+                  ),
                 ],
             Toaster(h, { key: "toaster" }),
           ),

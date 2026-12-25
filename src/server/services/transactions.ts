@@ -102,6 +102,8 @@ export type PreparedTx = { readonly id: string; readonly rows: ReadonlyArray<New
 type SplitInput = { readonly amount: number; readonly categoryId: string | null; readonly notes?: string | null | undefined }
 
 export type TxInput = {
+  /** Chosen by a caller that shows the transaction before it is written; generated otherwise. */
+  readonly id?: string | undefined
   readonly accountId: string
   readonly date: string
   readonly amount: number
@@ -563,7 +565,7 @@ export class Transactions extends Context.Service<
         const otherAccount = payee.transferAccountId ? yield* lookup.account(payee.transferAccountId) : null
         const { categoryId, payeeId, notes } = yield* categorize(input, account, payee, otherAccount)
 
-        const id = keep?.id ?? newId()
+        const id = keep?.id ?? input.id ?? newId()
         const isParent = (input.splits?.length ?? 0) > 0
         const createdAt = keep?.createdAt ?? new Date(yield* Clock.currentTimeMillis).toISOString()
         const base = {

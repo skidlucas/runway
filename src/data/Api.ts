@@ -56,10 +56,12 @@ const reporting = (api: Client, report: (error: unknown) => Effect.Effect<void>,
 // a double click on the cleared mark could leave the operation cleared. A Command's `queue` mode can't
 // do it, as it only orders the runs of one Command in one component: an amount typed just before
 // "Tout remettre à zéro" would then be written after it.
+// A new operation shows before it is written: an edit made meanwhile must reach the server after it.
 const IN_ORDER = new Set<string | symbol>([
   "SetBudgetAmount",
   "MoveBudget",
   "FillBudget",
+  "CreateTransaction",
   "UpdateTransaction",
   "SetTransactionsCleared",
   "SetTransactionsCategory",

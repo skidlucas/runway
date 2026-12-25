@@ -2,7 +2,8 @@ import { Effect, Schema } from "effect"
 import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { CreateTransaction, ReadReceipt } from "#data/commands"
-import { GetAccounts, GetAiStatus, GetBudgetMonth, GetPayeeNames } from "#data/queries"
+import { GetAccounts, GetAiStatus, GetBudgetMonth, GetCategories, GetPayeeNames } from "#data/queries"
+import type { AccountItem, TxRow } from "#data/types"
 import { formatDayRelative, monthOf } from "#domain/dates"
 import { ReceiptFile } from "#domain/inputs"
 import { amountInput, formatMoney, parseAmount } from "#domain/money"
@@ -11,12 +12,13 @@ import { dto } from "#domain/rpc"
 import { prepareReceiptFile, RECEIPT_ACCEPT } from "#lib/receipt-file"
 import type { ReceiptDraft } from "#server/services/receipts"
 import { AppContext } from "./app-context.ts"
+import { EntryDefaults } from "./app-ui.ts"
 import { DateInput } from "./dates.ts"
 import { Camera, Delete } from "./icons.ts"
 import { Dialog, Overlay, Sheet } from "./overlays.ts"
 import { AccountSelect, CategoryPicker, dataOf, PayeePicker, PayeeValue } from "./pickers.ts"
 import { toast, toastThen } from "./toast.ts"
-import { payeeInputOf, recordedMessage } from "./transactions.ts"
+import { categoryNameOf, payeeInputOf, recordedMessage } from "./transactions.ts"
 import { Button, DropZone, Field, Icon, Input, Segmented, Spinner, Switch, touchHitArea } from "./ui.ts"
 
 const Kind = Schema.Literals(["expense", "income"])
@@ -86,10 +88,41 @@ const withPayee = <T extends { readonly categoryId: string | null; readonly cate
   return known ? { payee, categoryId: known } : { payee }
 }
 
-/** The form that adds an operation, from the + button, the N shortcut or a page. */
+/** The register row of an operation being saved. The server drops the category of a transfer that stays inside or outside the budget. */
+const newRow = (
+  tx: Pick<TxRow, "id" | "date" | "amount" | "categoryId" | "categoryName" | "notes" | "cleared">,
+  account: AccountItem,
+  payee: PayeeValue,
+  accounts: ReadonlyArray<AccountItem>,
+): TxRow => {
+  const other = payee.kind === "transfer" ? accounts.find((a) => a.id === payee.accountId) : undefined
+  return {
+    ...tx,
+    ...(other?.offBudget === account.offBudget ? { categoryId: null, categoryName: null } : {}),
+    accountId: account.id,
+    accountName: account.name,
+    offBudget: account.offBudget,
+    payeeId: payee.kind === "id" ? payee.id : null,
+    payeeName: payee.kind === "none" ? null : payee.name,
+    transferAccountId: payee.kind === "transfer" ? payee.accountId : null,
+    reconciled: false,
+    transferId: null,
+    isParent: false,
+    parentId: null,
+    importedPayee: null,
+    scheduleId: null,
+    balance: null,
+  }
+}
+
+/**
+ * The form that adds an operation, from the + button, the N shortcut or a page. `Sent` asks to close it
+ * without waiting for the server. It must then stay mounted with `open: false` until `Closed`: it still
+ * runs the save, and `Failed` asks to show it again with what was typed.
+ */
 export const TransactionEntry = Html.component({
   name: "TransactionEntry",
-  props: Schema.Struct({ accountId: Schema.optional(Schema.String), categoryId: Schema.optional(Schema.String) }),
+  props: Schema.Struct({ ...EntryDefaults.fields, open: Schema.Boolean }),
   model: Schema.Struct({
     kind: Kind,
     /** As typed, such as "42,18". */
@@ -114,11 +147,12 @@ export const TransactionEntry = Html.component({
     categoryOpens: Schema.Number,
   }),
   message: Message,
-  events: UiSchema.TaggedEnum({ Closed: {} }),
+  events: UiSchema.TaggedEnum({ Sent: {}, Failed: {}, Closed: {} }),
   reads: { app: AppContext },
   queries: {
     accounts: { query: GetAccounts, args: () => ({}) },
     payees: { query: GetPayeeNames, args: () => ({}) },
+    categories: { query: GetCategories, args: () => ({}) },
     budget: { query: GetBudgetMonth, args: ($) => ({ month: monthOf($.model.date ?? $.reads.app.today) }) },
     ai: { query: GetAiStatus, args: () => ({}) },
   },
@@ -189,33 +223,37 @@ export const TransactionEntry = Html.component({
     },
     Submitted: ($) => {
       const m = $.model
-      const accountId = m.accountId || defaultAccount(dataOf($.queries.accounts) ?? [])
+      const accounts = dataOf($.queries.accounts) ?? []
+      const accountId = m.accountId || defaultAccount(accounts)
       const signed = signedOf(m.kind, m.amount)
       const date = m.date ?? $.reads.app.today
       if (signed === null || signed === 0 || accountId === "" || date === "" || m.saving) return $.model
-      return $.evolve({ saving: true }).run(
-        CreateTransaction.make({
-          accountId,
-          date,
-          amount: signed,
-          payee: payeeInputOf(m.payee),
-          categoryId: m.categoryId,
-          notes: m.notes.trim() || null,
-          cleared: m.cleared,
-        }).pipe(
+      const id = crypto.randomUUID()
+      const entered = { id, date, amount: signed, categoryId: m.categoryId, notes: m.notes.trim() || null, cleared: m.cleared }
+      const account = accounts.find((a) => a.id === accountId)
+      // Dated in the future it becomes a schedule, which no register shows at once: the form waits for the server.
+      const show =
+        account && date <= $.reads.app.today
+          ? newRow({ ...entered, categoryName: categoryNameOf(dataOf($.queries.categories) ?? [], m.categoryId) }, account, m.payee, accounts)
+          : undefined
+      const saving = $.evolve({ saving: true }).run(
+        CreateTransaction.make({ ...entered, accountId, payee: payeeInputOf(m.payee), ...(show ? { show } : {}) }).pipe(
           Command.match({
             onSuccess: (recorded) => Message.Created({ message: recordedMessage(recorded, "Opération ajoutée") }),
             onFailure: () => Message.FailedSaving(),
           }),
         ),
       )
+      return show ? saving.emit({ _tag: "Sent" }) : saving
     },
-    FailedSaving: ($) => $.evolve({ saving: false }),
+    // The counts go back to zero: shown again, the form would otherwise open its last picker by itself.
+    FailedSaving: ($) => $.evolve({ saving: false, payeeOpens: 0, categoryOpens: 0 }).emit({ _tag: "Failed" }),
     Created: ($, { message }) => $.run(toastThen(message, Message.Closing())),
     Closing: ($) => $.emit({ _tag: "Closed" }),
     Cancelled: ($) => $.emit({ _tag: "Closed" }),
   },
   view: (h, m) => {
+    if (!h.props.open) return h.div.class("hidden")
     const { today, mobile } = h.reads.app
     const accounts = dataOf(h.queries.accounts) ?? []
     const accountId = m.accountId || defaultAccount(accounts)

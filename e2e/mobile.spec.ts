@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test"
 import { formatMoney } from "../src/domain/money"
-import { amountIn, cents, inDays, open, pickInCommand, visible, waitForToast } from "./helpers"
+import { amountIn, cents, holdCommands, inDays, open, pickInCommand, visible, waitForToast } from "./helpers"
 
 const tabs = [
   { name: "Accueil", url: /\/forecast/ },
@@ -323,4 +323,83 @@ test("a schedule booked at opening shows on the tabs loaded before it", async ({
   await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Compte" }).click()
   // Only a booked operation opens from its row: one still planned shows the same name and amount.
   await expect(page.getByRole("main").getByRole("button", { name: new RegExp(`^${payee}`) })).toBeVisible()
+})
+
+test("a new operation shows at once, and can be edited, while the server is slow", async ({ page }) => {
+  const payee = `Lent ${Date.now()}`
+  await open(page, "/accounts")
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Compte courant/ })
+    .click()
+  const add = page.getByRole("button", { name: "Nouvelle opération" })
+  const sheet = page.getByRole("dialog", { name: "Nouvelle opération" })
+  const row = page.getByRole("main").getByRole("button", { name: new RegExp(`^${payee}`) })
+  await add.click()
+  for (const key of ["1", ",", "2", "0"]) await sheet.getByRole("button", { name: key, exact: true }).click()
+  await pickInCommand(page, sheet.getByRole("button", { name: "Choisir" }).first(), payee, `Créer « ${payee} »`)
+  const release = await holdCommands(page, ["CreateTransaction", "UpdateTransaction"])
+  await sheet.getByRole("button", { name: "Ajouter", exact: true }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect(row).toBeVisible()
+
+  // The next one can be entered meanwhile, from an empty form.
+  await add.click()
+  await expect(sheet.locator('[aria-live="polite"]')).toContainText("0 €")
+  await sheet.getByRole("button", { name: "Annuler" }).click()
+  await expect(row).toBeVisible()
+
+  await row.click()
+  const editor = page.getByRole("dialog", { name: "Modifier l'opération" })
+  await editor.getByLabel("Montant").fill("-3,40")
+  await editor.getByRole("button", { name: "Enregistrer" }).click()
+  await release(2)
+  await expect(editor).toHaveCount(0)
+
+  await page.reload()
+  await expect(row).toHaveCount(1)
+  await expect(page.getByRole("main").getByRole("listitem").filter({ hasText: payee })).toContainText("−3,40 €")
+})
+
+test("an operation the server did not save comes back in its form", async ({ page }) => {
+  const payee = `Perdu ${Date.now()}`
+  await open(page, "/accounts")
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Compte courant/ })
+    .click()
+  const add = page.getByRole("button", { name: "Nouvelle opération" })
+  const sheet = page.getByRole("dialog", { name: "Nouvelle opération" })
+  const row = page.getByRole("main").getByRole("button", { name: new RegExp(`^${payee}`) })
+  let fail = () => {}
+  const held = new Promise<void>((resolve) => (fail = resolve))
+  await page.route(/\/rpc\/?$/, async (route) => {
+    if (!(route.request().postData() ?? "").includes('"CreateTransaction"')) return route.continue()
+    await held
+    await route.abort()
+  })
+  await add.click()
+  for (const key of ["5", ",", "6", "0"]) await sheet.getByRole("button", { name: key, exact: true }).click()
+  await pickInCommand(page, sheet.getByRole("button", { name: "Choisir" }).first(), payee, `Créer « ${payee} »`)
+  await sheet.getByLabel("Note").fill("À ne pas perdre")
+  await sheet.getByRole("button", { name: "Ajouter", exact: true }).click()
+  await expect(row).toBeVisible()
+
+  // Another one is being typed when the failure comes: it stays on screen, the failed one follows it.
+  await add.click()
+  await sheet.getByRole("button", { name: "9", exact: true }).click()
+  fail()
+  await waitForToast(page, "Connexion au serveur impossible")
+  await expect(sheet).toHaveCount(1)
+  await expect(sheet.locator('[aria-live="polite"]')).toContainText("9 €")
+  await sheet.getByRole("button", { name: "Annuler" }).click()
+
+  await expect(sheet.locator('[aria-live="polite"]')).toContainText("5,60 €")
+  await expect(sheet.getByRole("button", { name: payee })).toBeVisible()
+  await expect(sheet.getByLabel("Note")).toHaveValue("À ne pas perdre")
+  await page.unroute(/\/rpc\/?$/)
+  await sheet.getByRole("button", { name: "Ajouter", exact: true }).click()
+  await waitForToast(page, "Opération ajoutée")
+  await page.reload()
+  await expect(row).toHaveCount(1)
 })

@@ -13,7 +13,7 @@ import { ScheduleDialog } from "#components/schedule-dialog"
 import { openEntry, PageHeader } from "#components/shell"
 import { toast, undoToast } from "#components/toast"
 import { deletedMessage, RuleFromTransactionDialog, TransactionEditor } from "#components/transaction-editor"
-import { deletedRowIds, needsCategory, payeeInputOf, payeeValueOf, recordedMessage } from "#components/transactions"
+import { categoryNameOf, deletedRowIds, needsCategory, payeeInputOf, payeeValueOf, recordedMessage } from "#components/transactions"
 import { Button, EmptyState, ErrorState, IconButton, RemovableChip, SearchInput, SkeletonRows } from "#components/ui"
 import {
   act,
@@ -30,7 +30,7 @@ import {
   UpdateTransaction,
 } from "#data/commands"
 import { GetAccounts, GetAiStatus, GetCategories, GetForecast, GetScheduledRows, ListTransactions } from "#data/queries"
-import type { CategoryGroup, TxPage, TxRow } from "#data/types"
+import type { TxPage, TxRow } from "#data/types"
 import { formatMonthLong } from "#domain/dates"
 import { parseAmount } from "#domain/money"
 import { count } from "#domain/text"
@@ -95,9 +95,6 @@ const findRow = (result: TxResult, id: string) =>
   Object.values(childrenOf(result))
     .flat()
     .find((r) => r.id === id)
-
-const categoryNameOf = (groups: ReadonlyArray<CategoryGroup>, id: string | null) =>
-  id === null ? null : (groups.flatMap((g) => g.categories).find((c) => c.id === id)?.name ?? null)
 
 const visibleSelection = (result: TxResult, selected: ReadonlyArray<string>) => {
   const visible = new Set(rowsOf(result).map((r) => r.id))

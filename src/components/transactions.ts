@@ -1,5 +1,5 @@
 import { Html } from "effect/ui/html"
-import type { Recorded, TxRow } from "#data/types"
+import type { CategoryGroup, Recorded, TxRow } from "#data/types"
 import { formatDayShort } from "#domain/dates"
 import { Lock } from "./icons.ts"
 import type { PayeeValue } from "./pickers.ts"
@@ -10,7 +10,13 @@ export const payeeValueOf = (tx: Pick<TxRow, "payeeId" | "payeeName" | "transfer
     ? { kind: "transfer", accountId: tx.transferAccountId, name: tx.payeeName ?? "" }
     : tx.payeeId
       ? { kind: "id", id: tx.payeeId, name: tx.payeeName ?? "" }
-      : { kind: "none" }
+      : // An operation just entered with a new payee, which gets its id from the server.
+        tx.payeeName
+        ? { kind: "name", name: tx.payeeName }
+        : { kind: "none" }
+
+export const categoryNameOf = (groups: ReadonlyArray<CategoryGroup>, id: string | null) =>
+  id === null ? null : (groups.flatMap((g) => g.categories).find((c) => c.id === id)?.name ?? null)
 
 export const payeeInputOf = (value: PayeeValue) =>
   value.kind === "none"

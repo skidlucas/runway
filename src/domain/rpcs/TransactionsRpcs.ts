@@ -33,6 +33,7 @@ export const TransactionsRpcs = RpcGroup.make(
   Rpc.make("ListTransactions", { payload: TxFilterInput, success: returns<typeof Transactions, "list">(), error: AppFailure, defect: OpaqueDefect }),
   Rpc.make("CreateTransaction", {
     payload: {
+      id: Schema.optional(Id),
       accountId: Id,
       date: Day,
       amount: Cents,
