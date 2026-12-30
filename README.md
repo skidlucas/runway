@@ -28,7 +28,7 @@ On an empty budget, the Budget page offers to create starter categories, import 
 | --- | --- |
 | `APP_PASSWORD` | The app's single password, at least 12 characters (required) |
 | `SESSION_SECRET` | Encrypts the session cookie, at least 32 characters (required) |
-| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Written insight analysis, questions typed in Insights, reading an invoice or a screenshot into a new operation, and fallback for category suggestions. Only the key of the provider set in `AI_PROVIDER` is used |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Written insight analysis, questions typed in Insights, reading an invoice or a screenshot (a cart, the list of a bank app) into new operations, and fallback for category suggestions. Only the key of the provider set in `AI_PROVIDER` is used |
 | `TYPESAFE_API_KEY` | Category suggestions through Jev (TypeSafe AI) |
 | `AI_PROVIDER` / `AI_MODEL` | Provider of every AI feature except Jev, `openai` (default) or `anthropic`, and its model (default: `gpt-6-luna` / `claude-haiku-4-5`). With only an Anthropic key, set `AI_PROVIDER=anthropic`: otherwise these features stay off |
 | `DECISION_MODEL` | Jev model (default: `jev-latest`) |

@@ -1,15 +1,42 @@
 import { eq } from "drizzle-orm"
-import { Context, Effect, Layer } from "effect"
+import { Clock, Context, Effect, Layer, Result } from "effect"
 import { type Day, isDay } from "#domain/dates"
+import { orderStamps } from "#lib/import-bundle"
 import { Db, type DbError } from "../db/client"
 import { accounts, payees, transactions } from "../db/schema"
 import { Invalid, NotFound } from "../errors"
+import { Payees } from "./payees"
 import { type ScheduleInput, Schedules } from "./schedules"
 import { Settings } from "./settings"
-import { type TxInput, type TxPatch, type TxPayeeInput, Transactions } from "./transactions"
+import { type SplitInput, transactionInsertStatements, type TxInput, type TxPatch, type TxPayeeInput, Transactions } from "./transactions"
 
 /** Where an entry ended up: a transaction when dated today or before, a one-off schedule after. */
 export type Recorded = { kind: "transaction"; id: string } | { kind: "schedule"; id: string; date: Day }
+
+/** An operation of a capture, as reviewed: its category is final, no rule runs on it. */
+export type CaptureEntry = {
+  readonly id: string
+  readonly date: Day
+  readonly amount: number
+  readonly payee: TxPayeeInput
+  readonly categoryId: string | null
+  readonly cleared: boolean
+  /** The bank's own text. */
+  readonly importedPayee: string
+  readonly splits?: ReadonlyArray<SplitInput> | undefined
+}
+
+/** An operation to clear, with what the review showed of it. */
+export type CaptureClear = { readonly id: string; readonly date: Day; readonly amount: number }
+
+// An operation changed since the review is left alone. The lines of a split follow their parent.
+const CLEAR_SQL = `WITH picked AS MATERIALIZED (
+    SELECT t.id FROM json_each(?1) c JOIN transactions t ON t.id = c.value ->> 'id'
+    WHERE t.account_id = ?2 AND t.date = c.value ->> 'date' AND t.amount = c.value ->> 'amount'
+      AND t.parent_id IS NULL AND t.reconciled = 0 AND t.cleared = 0)
+  UPDATE transactions SET cleared = 1
+  WHERE id IN (SELECT id FROM picked) OR (parent_id IS NOT NULL AND parent_id IN (SELECT id FROM picked))
+  RETURNING parent_id AS parentId`
 
 const ONCE = { unit: "once", interval: 1 } as const
 
@@ -24,6 +51,16 @@ export class Entries extends Context.Service<
     record(input: TxInput): Effect.Effect<Recorded, DbError | Invalid | NotFound>
     /** Edits a transaction; moved after today, it is replaced by a one-off schedule. */
     amend(id: string, patch: TxPatch): Effect.Effect<Recorded, DbError | Invalid | NotFound>
+    /**
+     * Records the operations of a capture, in the order of the screen (newest first), and clears those already
+     * there: all of it or nothing. An entry already recorded under its id is left as it is, so sending again
+     * after a lost answer adds nothing twice.
+     */
+    recordMany(args: {
+      accountId: string
+      entries: ReadonlyArray<CaptureEntry>
+      clear: ReadonlyArray<CaptureClear>
+    }): Effect.Effect<{ added: number; cleared: number }, DbError | Invalid | NotFound>
   }
 >()("runway/server/services/Entries") {
   static readonly layer = Layer.effect(
@@ -33,6 +70,7 @@ export class Entries extends Context.Service<
       const settings = yield* Settings
       const transactionsService = yield* Transactions
       const schedulesService = yield* Schedules
+      const payeesService = yield* Payees
 
       const isFuture = (date: string | undefined) =>
         date === undefined || !isDay(date) ? Effect.succeed(false) : settings.today.pipe(Effect.map((today) => date > today))
@@ -95,6 +133,48 @@ export class Entries extends Context.Service<
         return { kind: "schedule", id: scheduleId, date: input.date } satisfies Recorded
       })
 
+      const recordMany = Effect.fn("Entries.recordMany")(function* (args: {
+        accountId: string
+        entries: ReadonlyArray<CaptureEntry>
+        clear: ReadonlyArray<CaptureClear>
+      }) {
+        const ids = args.entries.map((e) => e.id)
+        if (new Set(ids).size !== ids.length) return yield* new Invalid({ message: "Une opération est envoyée deux fois" })
+        const known = yield* db.use((_, d1) =>
+          d1.prepare("SELECT id FROM transactions WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(ids)).all<{ id: string }>(),
+        )
+        const recorded = new Set(known.results.map((r) => r.id))
+        const entries = args.entries.filter((e) => !recorded.has(e.id))
+
+        const payeeIds = yield* payeesService.resolveNames(entries.flatMap((e) => (e.payee.kind === "name" ? [e.payee.name] : [])))
+        const payeeOf = (payee: TxPayeeInput): TxPayeeInput => {
+          if (payee.kind !== "name") return payee
+          const id = payeeIds.get(payee.name)
+          return id === undefined ? { kind: "none" } : { kind: "id", id }
+        }
+        const prepared = yield* transactionsService.prepareMany(entries.map((e) => ({ ...e, accountId: args.accountId, payee: payeeOf(e.payee) })))
+        const stamps = orderStamps(
+          entries.map((_, i) => -i),
+          yield* Clock.currentTimeMillis,
+        )
+        const rows = []
+        for (const [i, result] of prepared.entries()) {
+          if (Result.isFailure(result)) {
+            const { failure } = result
+            return yield* failure._tag === "Invalid" ? new Invalid({ message: `${entries[i]!.importedPayee || "Opération"} : ${failure.message}` }) : failure
+          }
+          // The other side of a transfer and the lines of a split share the stamp of their operation.
+          rows.push(...result.success.rows.map((row) => ({ ...row, createdAt: stamps[i]! })))
+        }
+
+        const inserts = transactionInsertStatements(db.d1, rows)
+        const clears = args.clear.length > 0 ? [db.d1.prepare(CLEAR_SQL).bind(JSON.stringify(args.clear), args.accountId)] : []
+        if (inserts.length + clears.length === 0) return { added: 0, cleared: 0 }
+        const results = yield* db.use((_, d1) => d1.batch<{ parentId: string | null }>([...inserts, ...clears]))
+        const cleared = results.slice(inserts.length).flatMap((r) => r.results)
+        return { added: entries.length, cleared: cleared.filter((r) => r.parentId === null).length }
+      })
+
       /** True when `own` is off budget and `other` is not. */
       const sidesOffBudget = (own: string, other: string) =>
         db
@@ -117,7 +197,7 @@ export class Entries extends Context.Service<
                 ),
               )
 
-      return Entries.of({ record, amend })
+      return Entries.of({ record, amend, recordMany })
     }),
   )
 }

@@ -3,7 +3,8 @@ import { Rpc, RpcGroup } from "effect/rpc"
 import type { Entries } from "#server/services/entries"
 import type { Receipts } from "#server/services/receipts"
 import type { Transactions } from "#server/services/transactions"
-import { Cents, Day, Id, Ids, Month, Notes, PayeeInput, ReceiptFile, SearchText } from "../inputs.ts"
+import { Cents, Day, Id, Ids, Month, Name, Notes, PayeeInput, ReceiptFile, SearchText } from "../inputs.ts"
+import { MAX_CAPTURED_ROWS } from "../capture.ts"
 import { AppFailure, OpaqueDefect, returns } from "../rpc.ts"
 
 const NullableId = Schema.NullOr(Id)
@@ -47,7 +48,33 @@ export const TransactionsRpcs = RpcGroup.make(
     error: AppFailure,
     defect: OpaqueDefect,
   }),
-  Rpc.make("ReadReceipt", { payload: { file: ReceiptFile, today: Day }, success: returns<typeof Receipts, "read">(), error: AppFailure, defect: OpaqueDefect }),
+  Rpc.make("ReadReceipt", {
+    payload: { file: ReceiptFile, today: Day, lists: Schema.optional(Schema.Boolean) },
+    success: returns<typeof Receipts, "read">(),
+    error: AppFailure,
+    defect: OpaqueDefect,
+  }),
+  Rpc.make("RecordCapture", {
+    payload: {
+      accountId: Id,
+      entries: Schema.Array(
+        Schema.Struct({
+          id: Id,
+          date: Day,
+          amount: Cents,
+          payee: PayeeInput,
+          categoryId: NullableId,
+          cleared: Schema.Boolean,
+          importedPayee: Name,
+          splits: Schema.optional(Schema.Array(SplitInput)),
+        }),
+      ).check(Schema.isMaxLength(MAX_CAPTURED_ROWS, { message: `Plus de ${MAX_CAPTURED_ROWS} opérations : découpe la capture` })),
+      clear: Schema.Array(Schema.Struct({ id: Id, date: Day, amount: Cents })).check(Schema.isMaxLength(MAX_CAPTURED_ROWS)),
+    },
+    success: returns<typeof Entries, "recordMany">(),
+    error: AppFailure,
+    defect: OpaqueDefect,
+  }),
   Rpc.make("UpdateTransaction", {
     payload: {
       id: Id,

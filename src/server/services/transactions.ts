@@ -99,7 +99,7 @@ export const transactionInsertStatements = (
 
 export type PreparedTx = { readonly id: string; readonly rows: ReadonlyArray<NewTxRow> }
 
-type SplitInput = { readonly amount: number; readonly categoryId: string | null; readonly notes?: string | null | undefined }
+export type SplitInput = { readonly amount: number; readonly categoryId: string | null; readonly notes?: string | null | undefined }
 
 export type TxInput = {
   /** Chosen by a caller that shows the transaction before it is written; generated otherwise. */

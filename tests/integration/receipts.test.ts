@@ -9,17 +9,49 @@ import { aiProvidersFromEnv } from "#server/services/ai"
 import { Receipts } from "#server/services/receipts"
 import { createHarness, type Harness } from "./harness"
 
+type Operation = {
+  day: number | null
+  month: number | null
+  year: number | null
+  amount: number | null
+  currency: string
+  payee: string | null
+  label: string
+  pending: boolean
+}
+
 type Reply = {
-  readable: boolean
+  document: "none" | "payment" | "operations"
   kind: "expense" | "income"
   amount: number | null
   currency: string
   payee: string | null
   date: string | null
   notes: string | null
+  operations: Operation[]
 }
 
-const base: Reply = { readable: true, kind: "expense", amount: 42.18, currency: "EUR", payee: "Fnac", date: "2026-10-02", notes: "2 livres" }
+const base: Reply = {
+  document: "payment",
+  kind: "expense",
+  amount: 42.18,
+  currency: "EUR",
+  payee: "Fnac",
+  date: "2026-10-02",
+  notes: "2 livres",
+  operations: [],
+}
+const operation: Operation = {
+  day: 3,
+  month: 10,
+  year: null,
+  amount: -12.5,
+  currency: "EUR",
+  payee: "Carrefour",
+  label: "CB CARREFOUR LYON FR",
+  pending: false,
+}
+const list = (...operations: Operation[]): Reply => ({ ...base, document: "operations", amount: null, payee: null, date: null, notes: null, operations })
 
 // Answers with `reply` and keeps every prompt it receives, file parts included.
 const scriptedModel = () => {
@@ -38,8 +70,14 @@ const scriptedModel = () => {
 }
 
 const image = (seed: string) => ({ mediaType: "image/jpeg" as const, data: btoa(`jpeg-${seed}`) })
-const read = (h: Harness, file: { mediaType: "image/jpeg" | "application/pdf"; data: string }) =>
-  h.run(Receipts.use((r) => r.read({ file, today: "2026-10-04" })))
+type File = { mediaType: "image/jpeg" | "application/pdf"; data: string }
+const readAny = (h: Harness, file: File, options: { today?: string; lists?: boolean } = { lists: true }) =>
+  h.run(Receipts.use((r) => r.read({ file, today: "2026-10-04", ...options })))
+const read = async (h: Harness, file: File) => {
+  const reading = await readAny(h, file)
+  if (reading.kind === "operations") throw new Error("Expected one payment, got a list")
+  return reading
+}
 
 describe("Receipts.read", () => {
   const model = scriptedModel()
@@ -95,7 +133,7 @@ describe("Receipts.read", () => {
   })
 
   it("fails with a readable message when the document shows no payment", async () => {
-    model.state.reply = { ...base, readable: false }
+    model.state.reply = { ...base, document: "none" }
     await expect(read(h, image("cat"))).rejects.toThrow("Aucun paiement trouvé dans ce document")
   })
 
@@ -107,6 +145,33 @@ describe("Receipts.read", () => {
     const file = prompt.content.find((m) => m.role === "user")?.content.find((p) => p.type === "file")
     expect(file?.data).toBeInstanceOf(Uint8Array)
     expect(new TextDecoder().decode(file?.data as Uint8Array)).toBe("%PDF-1.7 facture")
+  })
+
+  it("turns a capture of a bank app into rows, in the order of the screen", async () => {
+    model.state.reply = list(operation, { ...operation, day: null, month: null, amount: 100, payee: null, label: "VIR M DURAND", pending: true })
+    expect(await readAny(h, image("bank"))).toEqual({
+      kind: "operations",
+      unreadable: 0,
+      rows: [
+        { date: "2026-10-03", amount: -1250, payee: "Carrefour", label: "CB CARREFOUR LYON FR", pending: false },
+        { date: null, amount: 10000, payee: null, label: "VIR M DURAND", pending: true },
+      ],
+    })
+  })
+
+  it("keeps a list for a capture with a single line", async () => {
+    model.state.reply = list(operation)
+    expect(await readAny(h, image("one-line"))).toMatchObject({ kind: "operations", rows: [{ amount: -1250 }] })
+  })
+
+  it("refuses a list to a tab that cannot show it, a statement in PDF, and one with nothing to record", async () => {
+    model.state.reply = list(operation)
+    await expect(readAny(h, image("old-tab"), {})).rejects.toThrow("Recharge la page")
+    await expect(readAny(h, { mediaType: "application/pdf", data: btoa("%PDF-1.7 releve") })).rejects.toThrow("CSV ou OFX")
+    model.state.reply = list({ ...operation, amount: null })
+    await expect(readAny(h, image("blurred"))).rejects.toThrow("Aucune opération lisible")
+    model.state.reply = list(...Array.from({ length: 61 }, () => operation))
+    await expect(readAny(h, image("too-long"))).rejects.toThrow("découpe la capture")
   })
 
   it("reads the same file only once", async () => {
@@ -151,5 +216,21 @@ describe.runIf(live)("live provider", () => {
     expect(draft).toMatchObject({ kind: "expense", amount: 2199, foreign: null })
     expect(draft.payee).toMatch(/free/i)
     expect(draft.notes).not.toContain("FM-2026")
+  }, 60_000)
+
+  it("reads every operation of a bank app capture", async () => {
+    const reading = await readAny(h, { mediaType: "image/jpeg", data: fixture("bank-capture.jpg") }, { today: "2026-12-30", lists: true })
+    console.log(reading)
+    if (reading.kind !== "operations") throw new Error("Expected a list, got one payment")
+    expect(reading.unreadable).toBe(0)
+    expect(reading.rows.map(({ date, amount, pending }) => ({ date, amount, pending }))).toEqual([
+      { date: null, amount: -1990, pending: true },
+      { date: "2026-12-30", amount: -640, pending: false },
+      { date: "2026-12-30", amount: 4500, pending: false },
+      { date: "2026-12-28", amount: -108327, pending: false },
+      { date: "2026-12-29", amount: -1205, pending: false },
+      { date: "2026-12-29", amount: -1205, pending: false },
+      { date: "2026-12-26", amount: -7430, pending: false },
+    ])
   }, 60_000)
 })
