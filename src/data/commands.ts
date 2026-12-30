@@ -247,6 +247,13 @@ export class UpdateTransaction extends UiRpc.CommandService<UpdateTransaction>()
   optimistic: ({ id, show }) => (show ? [patchTransactionRows([id], show)] : []),
 }) {}
 
+/** The operations of a capture, once reviewed. No register shows them before the server answers. */
+export class RecordCapture extends UiRpc.CommandService<RecordCapture>()("data/RecordCapture", {
+  ...rpc,
+  tag: "RecordCapture",
+  invalidates: () => writes("transactions", "schedules"),
+}) {}
+
 export class DeleteTransactions extends UiRpc.CommandService<DeleteTransactions>()("data/DeleteTransactions", {
   ...rpc,
   tag: "DeleteTransactions",
@@ -595,6 +602,7 @@ export const CommandsLive = Layer.mergeAll(
   SetTransactionsCleared.layer,
   SetTransactionsCategory.layer,
   ReadReceipt.layer,
+  RecordCapture.layer,
   RenamePayee.layer,
   MergePayees.layer,
   DeleteUnusedPayees.layer,

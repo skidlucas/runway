@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test"
 import { formatMoney } from "../src/domain/money"
-import { amountIn, cents, holdCommands, inDays, open, pickInCommand, visible, waitForToast } from "./helpers"
+import { amountIn, CAPTURE_IMAGE, capturedRow, cents, holdCommands, inDays, open, pickInCommand, readAsCapture, visible, waitForToast } from "./helpers"
 
 const tabs = [
   { name: "Accueil", url: /\/forecast/ },
@@ -137,6 +137,36 @@ test("enters an expense from the keypad", async ({ page }) => {
   await page.getByLabel("Rechercher une opération").fill("Pivoines")
   await expect(page.getByRole("main").getByRole("button", { name: /^Fleuriste/ })).toBeVisible()
   await expect(page.getByRole("main").getByText("−12,40 €", { exact: true })).toBeVisible()
+})
+
+test("records the operations read on a capture", async ({ page }) => {
+  await readAsCapture(page, [
+    capturedRow({ amount: -14_62, payee: "Crêperie du Phare", label: "CB CREPERIE" }),
+    capturedRow({ date: inDays(-1), amount: -5_38, payee: "Glacier du Phare", label: "CB GLACIER" }),
+  ])
+  await open(page, "/budget")
+  await page.getByRole("button", { name: "Nouvelle opération" }).click()
+  await page.getByRole("dialog", { name: "Nouvelle opération" }).locator("input[type=file]").setInputFiles(CAPTURE_IMAGE)
+  const review = page.getByRole("dialog", { name: "2 opérations lues" })
+  await expect(review.getByRole("button", { name: "Ajouter 2 opérations" })).toBeEnabled()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+
+  await review.getByRole("checkbox", { name: /^Glacier du Phare/ }).click()
+  await expect(review).toContainText("1 ligne décochée")
+  await review.getByRole("button", { name: "Annuler" }).click()
+  const confirm = page.getByRole("dialog", { name: "Abandonner la relecture ?" })
+  await confirm.getByRole("button", { name: "Annuler" }).click()
+  await expect(confirm).toHaveCount(0)
+
+  await review.getByRole("button", { name: /^Corriger Crêperie/ }).click()
+  await pickInCommand(page, review.getByRole("button", { name: "Catégorie" }), "Restaurants", /^Restaurants/)
+  await review.getByRole("button", { name: "Ajouter 1 opération" }).click()
+  await waitForToast(page, "1 opération ajoutée")
+  await expect(review).toHaveCount(0)
+  await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Compte" }).click()
+  await page.getByLabel("Rechercher une opération").fill("du Phare")
+  await expect(page.getByRole("main").getByRole("button", { name: /^Crêperie du Phare/ })).toBeVisible()
+  await expect(page.getByRole("main").getByRole("button", { name: /^Glacier du Phare/ })).toHaveCount(0)
 })
 
 test("the + button adds what the page shows: to the open account, or a schedule", async ({ page }) => {
@@ -548,5 +578,5 @@ test("splits an operation while entering it on a phone", async ({ page }) => {
 
   await page.getByLabel("Rechercher une opération").fill("Courses du samedi")
   await expect(page.getByRole("main").getByText("−30,00 €", { exact: true })).toBeVisible()
-  await expect(page.getByRole("main").getByText("Ventilée")).toBeVisible()
+  await expect(page.getByRole("main").getByRole("button", { name: /^Courses du samedi.*Ventilée/ })).toBeVisible()
 })

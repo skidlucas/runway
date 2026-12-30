@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect"
 import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { CreateTransaction, ReadReceipt } from "#data/commands"
+import { CreateTransaction, ReadReceipt, RefreshData } from "#data/commands"
 import { GetAccounts, GetAiStatus, GetBudgetMonth, GetCategories, GetPayeeNames } from "#data/queries"
 import type { AccountItem, TxRow } from "#data/types"
 import { formatDayRelative, monthOf } from "#domain/dates"
@@ -10,9 +10,11 @@ import { amountInput, formatMoney, parseAmount } from "#domain/money"
 import { matchPayee } from "#domain/payee-match"
 import { dto } from "#domain/rpc"
 import { prepareReceiptFile, RECEIPT_ACCEPT } from "#lib/receipt-file"
-import type { ReceiptDraft } from "#server/services/receipts"
+import type { CapturedList, ReceiptDraft } from "#server/services/receipts"
 import { AppContext } from "./app-context.ts"
 import { EntryDefaults } from "./app-ui.ts"
+import { CaptureReview } from "./capture-review.ts"
+import { ReviewRow, reviewRow } from "./capture-rows.ts"
 import { DateInput } from "./dates.ts"
 import { Camera, Delete, Split } from "./icons.ts"
 import { Dialog, Overlay, Sheet } from "./overlays.ts"
@@ -23,6 +25,9 @@ import { categoryNameOf, payeeInputOf, recordedMessage } from "./transactions.ts
 import { Button, DropZone, Field, Icon, Input, Segmented, Spinner, Switch, touchHitArea } from "./ui.ts"
 
 const Kind = Schema.Literals(["expense", "income"])
+
+/** The operations of a bank app read on a capture, reviewed in place of the form. */
+const Capture = Schema.Struct({ rows: Schema.Array(ReviewRow), unreadable: Schema.Number })
 
 const Message = UiSchema.TaggedEnum({
   PickedKind: { kind: Kind },
@@ -39,10 +44,12 @@ const Message = UiSchema.TaggedEnum({
   ChangedOverlay: { overlay: Overlay },
   DraggedOver: { over: Schema.Boolean },
   GotFile: { file: Schema.instanceOf(File) },
-  Prepared: { file: ReceiptFile },
+  Prepared: { file: ReceiptFile, narrow: Schema.Boolean },
   FailedReading: { message: Schema.NullOr(Schema.String) },
   FailedSaving: {},
   Read: { reading: dto<ReceiptDraft>() },
+  ReadList: { list: dto<CapturedList>() },
+  Captured: { captured: Capture },
   Submitted: {},
   Created: { message: Schema.String },
   Closing: {},
@@ -54,7 +61,7 @@ type Message = typeof Message.Type
 const PrepareReceipt = Command.make("PrepareReceipt", { args: { file: Schema.instanceOf(File) }, mode: "switch" }, ({ file }) =>
   Effect.tryPromise(() => prepareReceiptFile(file)).pipe(
     Effect.match({
-      onSuccess: (prepared) => Message.Prepared({ file: prepared }),
+      onSuccess: (prepared) => Message.Prepared(prepared),
       onFailure: ({ cause }) => Message.FailedReading({ message: cause instanceof Error ? cause.message : "Fichier illisible" }),
     }),
   ),
@@ -145,6 +152,7 @@ export const TransactionEntry = Html.component({
     over: Schema.Boolean,
     /** From a dropped file until the form is filled from it, or the reading fails. */
     reading: Schema.Boolean,
+    captured: Schema.NullOr(Capture),
     saving: Schema.Boolean,
     /** Tab opens the next picker: each count mounts a fresh picker that starts open. */
     payeeOpens: Schema.Number,
@@ -176,6 +184,7 @@ export const TransactionEntry = Html.component({
     overlay: null,
     over: false,
     reading: false,
+    captured: null,
     saving: false,
     payeeOpens: 0,
     categoryOpens: 0,
@@ -200,16 +209,30 @@ export const TransactionEntry = Html.component({
       return $.evolve({ over: false, reading: true }).run(PrepareReceipt.make({ file }))
     },
     // The server already reports its own failures.
-    Prepared: ($, { file }) =>
+    Prepared: ($, { file, narrow }) =>
       $.run(
-        ReadReceipt.make({ file, today: $.reads.app.today }).pipe(
-          Command.match({ onSuccess: (reading) => Message.Read({ reading }), onFailure: () => Message.FailedReading({ message: null }) }),
+        ReadReceipt.make({ file, today: $.reads.app.today, lists: true }).pipe(
+          Command.match({
+            onSuccess: (reading) =>
+              reading.kind !== "operations"
+                ? Message.Read({ reading })
+                : narrow
+                  ? Message.FailedReading({ message: "Capture trop longue pour être bien lue : découpe-la en plusieurs" })
+                  : Message.ReadList({ list: reading }),
+            onFailure: () => Message.FailedReading({ message: null }),
+          }),
         ),
       ),
     FailedReading: ($, { message }) => {
       const next = $.evolve({ reading: false })
       return message === null ? next : next.run(toast(message, "error"))
     },
+    // The rows are compared with what is recorded now, on another device included.
+    ReadList: ($, { list }) => {
+      const captured = { rows: list.rows.map((row) => reviewRow(row, crypto.randomUUID())), unreadable: list.unreadable }
+      return $.run(RefreshData.make({ kinds: ["transactions", "schedules", "rules"] }).pipe(Command.as(Message.Captured({ captured }))))
+    },
+    Captured: ($, { captured }) => $.evolve({ reading: false, captured }),
     // Fields the document did not show keep what the form already holds.
     Read: ($, { reading }) => {
       const payees = dataOf($.queries.payees) ?? []
@@ -273,6 +296,7 @@ export const TransactionEntry = Html.component({
     const { today, mobile } = h.reads.app
     const accounts = dataOf(h.queries.accounts) ?? []
     const accountId = m.accountId || defaultAccount(accounts)
+    if (m.captured) return CaptureReview(h, { key: "capture", props: { ...m.captured, accountId }, onEmit: () => Message.Cancelled() })
     const date = m.date ?? today
     const signed = signedOf(m.kind, m.amount)
     const available: Record<string, number> = {}

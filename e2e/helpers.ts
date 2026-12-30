@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test"
+import type { CapturedRow } from "../src/domain/capture"
 import { addDays, DEFAULT_TIME_ZONE, todayIn } from "../src/domain/dates"
 
 export const E2E_PASSWORD = "e2e-password"
@@ -81,3 +82,23 @@ export const holdCommands = async (page: Page, commands: ReadonlyArray<string>, 
     await page.unroute(/\/rpc\/?$/)
   }
 }
+
+type RpcRequest = { readonly id: number; readonly tag: string }
+
+/** Answers the calls to `tag` with `value` instead of the server: the e2e server has no AI key. */
+const answer = (page: Page, tag: string, value: unknown) =>
+  page.route(/\/rpc\/?$/, async (route) => {
+    const request = route.request().postDataJSON() as RpcRequest | null
+    if (request?.tag !== tag) return route.fallback()
+    await route.fulfill({ json: [{ _tag: "Exit", requestId: request.id, exit: { _tag: "Success", value } }] })
+  })
+
+export const capturedRow = (row: Partial<CapturedRow>): CapturedRow => ({ date: inDays(0), amount: -10_00, payee: null, label: "CB", pending: false, ...row })
+
+/** Makes any image dropped on the entry form read as a capture showing `rows`. */
+export const readAsCapture = async (page: Page, rows: ReadonlyArray<CapturedRow>, unreadable = 0) => {
+  await answer(page, "GetAiStatus", { provider: "openai", model: "test", analysis: true, classification: null })
+  await answer(page, "ReadReceipt", { kind: "operations", rows, unreadable })
+}
+
+export const CAPTURE_IMAGE = "tests/fixtures/receipt-cart.jpg"
