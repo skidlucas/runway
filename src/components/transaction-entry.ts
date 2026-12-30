@@ -14,9 +14,10 @@ import type { ReceiptDraft } from "#server/services/receipts"
 import { AppContext } from "./app-context.ts"
 import { EntryDefaults } from "./app-ui.ts"
 import { DateInput } from "./dates.ts"
-import { Camera, Delete } from "./icons.ts"
+import { Camera, Delete, Split } from "./icons.ts"
 import { Dialog, Overlay, Sheet } from "./overlays.ts"
 import { AccountSelect, CategoryPicker, dataOf, PayeePicker, PayeeValue } from "./pickers.ts"
+import { changeSplit, SplitChange, SplitFields, splitInputs, SplitLines, splitState } from "./split-lines.ts"
 import { toast, toastThen } from "./toast.ts"
 import { categoryNameOf, payeeInputOf, recordedMessage } from "./transactions.ts"
 import { Button, DropZone, Field, Icon, Input, Segmented, Spinner, Switch, touchHitArea } from "./ui.ts"
@@ -34,6 +35,7 @@ const Message = UiSchema.TaggedEnum({
   PickedDate: { date: Schema.String },
   TypedNotes: { notes: Schema.String },
   ToggledCleared: { cleared: Schema.Boolean },
+  ChangedSplit: { change: SplitChange },
   ChangedOverlay: { overlay: Overlay },
   DraggedOver: { over: Schema.Boolean },
   GotFile: { file: Schema.instanceOf(File) },
@@ -137,6 +139,8 @@ export const TransactionEntry = Html.component({
     date: Schema.NullOr(Schema.String),
     notes: Schema.String,
     cleared: Schema.Boolean,
+    /** Typed without a sign, like the amount: the kind gives it to all of them. */
+    ...SplitFields,
     overlay: Overlay,
     over: Schema.Boolean,
     /** From a dropped file until the form is filled from it, or the reading fails. */
@@ -167,6 +171,8 @@ export const TransactionEntry = Html.component({
     date: null,
     notes: "",
     cleared: false,
+    lines: [],
+    nextKey: 0,
     overlay: null,
     over: false,
     reading: false,
@@ -185,6 +191,7 @@ export const TransactionEntry = Html.component({
     PickedDate: ($, { date }) => $.evolve({ date }),
     TypedNotes: ($, { notes }) => $.evolve({ notes }),
     ToggledCleared: ($, { cleared }) => $.evolve({ cleared }),
+    ChangedSplit: ($, { change }) => $.evolve(changeSplit($.model, change, totalOf($.model.amount))),
     ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
     DraggedOver: ($, { over }) => $.evolve({ over }),
     GotFile: ($, { file }) => {
@@ -228,16 +235,25 @@ export const TransactionEntry = Html.component({
       const signed = signedOf(m.kind, m.amount)
       const date = m.date ?? $.reads.app.today
       if (signed === null || signed === 0 || accountId === "" || date === "" || m.saving) return $.model
+      const { splitting, valid } = splitState(m.lines, totalOf(m.amount))
+      if (!valid || (splitting && splitBlock(m.payee, date > $.reads.app.today) !== null)) return $.model
       const id = crypto.randomUUID()
-      const entered = { id, date, amount: signed, categoryId: m.categoryId, notes: m.notes.trim() || null, cleared: m.cleared }
+      const entered = { id, date, amount: signed, categoryId: splitting ? null : m.categoryId, notes: m.notes.trim() || null, cleared: m.cleared }
       const account = accounts.find((a) => a.id === accountId)
-      // Dated in the future it becomes a schedule, which no register shows at once: the form waits for the server.
+      // Dated in the future it becomes a schedule, and a split operation comes with its lines: no register
+      // shows them at once, so the form waits for the server.
       const show =
-        account && date <= $.reads.app.today
+        account && !splitting && date <= $.reads.app.today
           ? newRow({ ...entered, categoryName: categoryNameOf(dataOf($.queries.categories) ?? [], m.categoryId) }, account, m.payee, accounts)
           : undefined
       const saving = $.evolve({ saving: true }).run(
-        CreateTransaction.make({ ...entered, accountId, payee: payeeInputOf(m.payee), ...(show ? { show } : {}) }).pipe(
+        CreateTransaction.make({
+          ...entered,
+          accountId,
+          payee: payeeInputOf(m.payee),
+          ...(splitting ? { splits: splitInputs(m.lines, m.kind === "expense" ? -1 : 1) } : {}),
+          ...(show ? { show } : {}),
+        }).pipe(
           Command.match({
             onSuccess: (recorded) => Message.Created({ message: recordedMessage(recorded, "Opération ajoutée") }),
             onFailure: () => Message.FailedSaving(),
@@ -261,10 +277,14 @@ export const TransactionEntry = Html.component({
     const signed = signedOf(m.kind, m.amount)
     const available: Record<string, number> = {}
     for (const g of dataOf(h.queries.budget)?.groups ?? []) for (const c of g.categories) available[c.id] = c.available
-    const remaining = m.categoryId !== null && m.categoryId in available ? (available[m.categoryId] ?? 0) + (signed ?? 0) : null
     // Dated after today, the entry is saved as a one-off schedule.
     const future = date > today
-    const canSubmit = signed !== null && signed !== 0 && accountId !== "" && date !== ""
+    const total = totalOf(m.amount)
+    const { splitting, valid } = splitState(m.lines, total)
+    const remaining = !splitting && m.categoryId !== null && m.categoryId in available ? (available[m.categoryId] ?? 0) + (signed ?? 0) : null
+    const blocked = splitBlock(m.payee, future)
+    const canSplit = !splitting && blocked === null && !(accounts.find((a) => a.id === accountId)?.offBudget ?? false)
+    const canSubmit = signed !== null && signed !== 0 && accountId !== "" && date !== "" && valid && !(splitting && blocked !== null)
     const pending = m.saving
     const reading = m.reading
     const readable = dataOf(h.queries.ai)?.analysis === true
@@ -311,6 +331,12 @@ export const TransactionEntry = Html.component({
         },
         onEmit: ({ value }) => Message.PickedCategory({ categoryId: value }),
       })
+    const splitButton = (cls?: string) =>
+      Button(h, { size: "sm", variant: "ghost", icon: Split, class: cls })
+        .attr("title", "Répartir sur plusieurs catégories")
+        .on("click", Message.ChangedSplit({ change: SplitChange.Started({ categoryId: m.categoryId }) }))
+        .children("Ventiler")
+    const splitLines = () => SplitLines(h, { lines: m.lines, total, blocked, available, onChange: (change) => Message.ChangedSplit({ change }) })
     const remainingTone = remaining !== null && remaining < 0 ? "text-negative" : "text-positive"
 
     if (mobile) {
@@ -373,17 +399,19 @@ export const TransactionEntry = Html.component({
               ),
             h.div.class("mx-5 flex shrink-0 flex-col rounded-[10px] border border-line").children(
               h.div.class(row).children(h.span.class("text-muted").children("Bénéficiaire"), payeePicker(true)),
-              h.div
-                .class(row)
-                .children(
-                  h.span.class("text-muted").children("Catégorie"),
-                  h.span
-                    .class("flex min-w-0 flex-1 items-center justify-end gap-2")
+              splitting
+                ? null
+                : h.div
+                    .class(row)
                     .children(
-                      categoryPicker(true),
-                      remaining !== null ? h.span.class("num shrink-0 text-[12px]", remainingTone).children(`${formatMoney(remaining)} dispo`) : null,
+                      h.span.class("text-muted").children("Catégorie"),
+                      h.span
+                        .class("flex min-w-0 flex-1 items-center justify-end gap-2")
+                        .children(
+                          categoryPicker(true),
+                          remaining !== null ? h.span.class("num shrink-0 text-[12px]", remainingTone).children(`${formatMoney(remaining)} dispo`) : null,
+                        ),
                     ),
-                ),
               h.div.class(row).children(
                 h.span.class("text-muted").children("Compte"),
                 AccountSelect(h, {
@@ -424,6 +452,7 @@ export const TransactionEntry = Html.component({
                     ),
             ),
             future ? h.p.class("mx-5 mt-2 shrink-0 text-[12px] text-muted").children("Datée dans le futur : sera créée comme échéance.") : null,
+            splitting ? h.div.class("mx-5 mt-3 shrink-0").children(splitLines()) : canSplit ? splitButton("mx-5 mt-2 shrink-0 self-start") : null,
           ),
           h.div.class("hero flex shrink-0 flex-col gap-2.5 px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3").children(
             h.div.class("grid grid-cols-3 gap-1.5").children(
@@ -454,7 +483,7 @@ export const TransactionEntry = Html.component({
       open: true,
       onClose: Message.Cancelled(),
       title: "Nouvelle opération",
-      width: 480,
+      width: splitting ? 560 : 480,
       body: h.form
         .class("flex flex-col gap-4 px-5 py-4")
         .on("submit", Message.Submitted(), { preventDefault: true })
@@ -497,19 +526,29 @@ export const TransactionEntry = Html.component({
               group: true,
               // Only the closed trigger reaches this listener: the open picker's search field handles its own keys.
               children: h.div
-                .on("keydown", ({ key, shift }) => (key === "Tab" && !shift && m.categoryId === null ? Message.TabbedTo({ picker: "category" }) : undefined), {
-                  preventDefault: true,
-                })
+                .on(
+                  "keydown",
+                  ({ key, shift }) => (key === "Tab" && !shift && m.categoryId === null && !splitting ? Message.TabbedTo({ picker: "category" }) : undefined),
+                  {
+                    preventDefault: true,
+                  },
+                )
                 .children(payeePicker(false)),
             }),
-            h.div
-              .attrs({ role: "group", "aria-label": "Catégorie" })
-              .class("flex flex-col gap-1.5")
-              .children(
-                h.span.class("text-[12px] text-muted").children("Catégorie"),
-                categoryPicker(false),
-                remaining !== null ? h.span.class("num text-[12px]", remainingTone).children(`${formatMoney(remaining)} dispo après cette opération`) : null,
-              ),
+            splitting
+              ? null
+              : h.div
+                  .attrs({ role: "group", "aria-label": "Catégorie" })
+                  .class("relative flex flex-col gap-1.5")
+                  .children(
+                    h.span.class("text-[12px] text-muted").children("Catégorie"),
+                    categoryPicker(false),
+                    remaining !== null
+                      ? h.span.class("num text-[12px]", remainingTone).children(`${formatMoney(remaining)} dispo après cette opération`)
+                      : null,
+                    // Last, so that Tab goes from the payee to the category first.
+                    canSplit ? h.span.class("absolute -top-1.5 right-0").children(splitButton()) : null,
+                  ),
             Field(h, {
               label: "Compte",
               group: true,
@@ -532,6 +571,7 @@ export const TransactionEntry = Html.component({
               }),
             }),
           ),
+          splitting ? h.div.class("rounded-[10px] border border-line p-3").children(splitLines()) : null,
           Field(h, {
             label: "Note",
             children: Input(h)
@@ -564,3 +604,13 @@ const signedOf = (kind: "expense" | "income", amount: string) => {
   const cents = parseAmount(amount)
   return cents === null ? null : kind === "expense" ? -Math.abs(cents) : Math.abs(cents)
 }
+
+/** The amount without its sign, which the split lines add up to. */
+const totalOf = (amount: string) => {
+  const cents = parseAmount(amount)
+  return cents === null ? null : Math.abs(cents)
+}
+
+/** The server refuses to split these. */
+const splitBlock = (payee: PayeeValue, future: boolean) =>
+  payee.kind === "transfer" ? "Un virement ne peut pas être ventilé" : future ? "Pas de ventilation à une date future" : null

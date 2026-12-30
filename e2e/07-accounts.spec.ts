@@ -57,6 +57,42 @@ test("splits an operation across two categories", async ({ page }) => {
   await expect(row).toContainText("−50,00 €")
 })
 
+test("enters an operation already split across two categories", async ({ page }) => {
+  const balance = await accountBalance(page, "Compte courant")
+  await openAccount(page, "Compte courant")
+  await page.getByRole("button", { name: "Opération", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Nouvelle opération" })
+  const add = dialog.getByRole("button", { name: "Ajouter", exact: true })
+  await dialog.getByLabel("Montant").fill("60")
+  await pickInCommand(page, dialog.getByRole("button", { name: "Bénéficiaire" }), "Hypermarché", "Créer « Hypermarché »")
+  await pickInCommand(page, dialog.getByRole("button", { name: "Catégorie" }), "Courses", /^Courses/)
+  await dialog.getByRole("button", { name: "Ventiler" }).click()
+
+  await dialog.getByLabel("Montant ligne 1").fill("46,37")
+  await expect(dialog).toContainText("Reste 13,63 € à répartir")
+  await expect(add).toBeDisabled()
+  await dialog.getByLabel("Montant ligne 2").fill("13,63")
+  await pickInCommand(page, dialog.getByRole("button", { name: "Catégorie", exact: true }), "Restaurants", /^Restaurants/)
+  await expect(dialog).toContainText("Équilibrée")
+
+  // A transfer can't be split: the form says why instead of sending it.
+  await pickInCommand(page, dialog.getByRole("button", { name: "Hypermarché" }), "Livret", "Livret A")
+  await expect(dialog).toContainText("Un virement ne peut pas être ventilé")
+  await expect(add).toBeDisabled()
+  await pickInCommand(page, dialog.getByRole("button", { name: "Livret A" }), "Hypermarché", "Créer « Hypermarché »")
+  await add.click()
+  await waitForToast(page, "Opération ajoutée")
+  await expect(dialog).toHaveCount(0)
+
+  const row = page.getByTestId("tx-row").filter({ hasText: "Hypermarché" })
+  await expect(row).toContainText("−60,00 €")
+  await row.getByRole("button", { name: "Ventilée (2)" }).click()
+  const lines = page.getByRole("table", { name: "Opérations" }).getByRole("row")
+  await expect(lines.filter({ hasText: "−46,37 €" })).toContainText("Courses")
+  await expect(lines.filter({ hasText: "−13,63 €" })).toContainText("Restaurants")
+  expect(await accountBalance(page, "Compte courant")).toBe(balance - 60_00)
+})
+
 test("a double click on the cleared mark leaves the operation as it was, even when the first click reaches the server late", async ({ page }) => {
   await openAccount(page, "Compte courant")
   const rows = page.getByRole("table", { name: "Opérations" }).getByTestId("tx-row")

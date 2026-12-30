@@ -4,16 +4,17 @@ import { Html } from "effect/ui/html"
 import { act, CreateRule, UpdateTransaction } from "#data/commands"
 import { GetAccounts, GetCategories } from "#data/queries"
 import type { TxRow } from "#data/types"
-import { amountInput, formatMoney, parseAmount } from "#domain/money"
+import { amountInput, parseAmount } from "#domain/money"
 import { dto } from "#domain/rpc"
 import { count, plural } from "#domain/text"
 import { DateInput } from "./dates.ts"
-import { Plus, Trash2 } from "./icons.ts"
+import { Trash2 } from "./icons.ts"
 import { Dialog, Overlay, Select } from "./overlays.ts"
 import { AccountSelect, CategoryPicker, dataOf, PayeePicker, PayeeValue } from "./pickers.ts"
+import { changeSplit, SplitChange, SplitFields, splitInputs, SplitLines, splitState } from "./split-lines.ts"
 import { toastThen } from "./toast.ts"
 import { categoryNameOf, payeeInputOf, payeeValueOf, recordedMessage } from "./transactions.ts"
-import { Button, Checkbox, Field, IconButton, Input, Switch } from "./ui.ts"
+import { Button, Checkbox, Field, Input, Switch } from "./ui.ts"
 
 const Row = dto<TxRow>()
 
@@ -21,9 +22,6 @@ const Row = dto<TxRow>()
 export const deletedMessage = (n: number) => `${count(n, "opération")} ${plural(n, "supprimée")}`
 
 // --- Editor --------------------------------------------------------------------------
-
-const SplitLine = Schema.Struct({ key: Schema.Number, amount: Schema.String, categoryId: Schema.NullOr(Schema.String), notes: Schema.String })
-type SplitLine = typeof SplitLine.Type
 
 const EditorMessage = UiSchema.TaggedEnum({
   TypedAmount: { amount: Schema.String },
@@ -33,16 +31,7 @@ const EditorMessage = UiSchema.TaggedEnum({
   PickedCategory: { categoryId: Schema.NullOr(Schema.String) },
   TypedNotes: { notes: Schema.String },
   ToggledCleared: { cleared: Schema.Boolean },
-  StartedSplit: {},
-  ChangedLine: {
-    key: Schema.Number,
-    amount: Schema.optional(Schema.String),
-    categoryId: Schema.optional(Schema.NullOr(Schema.String)),
-    notes: Schema.optional(Schema.String),
-  },
-  RemovedLine: { key: Schema.Number },
-  AddedLine: {},
-  CancelledSplit: {},
+  ChangedSplit: { change: SplitChange },
   ChangedOverlay: { overlay: Overlay },
   Submitted: {},
   Saved: { message: Schema.String },
@@ -50,11 +39,6 @@ const EditorMessage = UiSchema.TaggedEnum({
   Closing: {},
   Cancelled: {},
 })
-
-const sumOf = (lines: ReadonlyArray<SplitLine>) => {
-  const parsed = lines.map((l) => parseAmount(l.amount))
-  return { parsed, sum: parsed.reduce<number>((a, b) => a + (b ?? 0), 0) }
-}
 
 /** What the editor holds, as typed. */
 export const EditorDraft = Schema.Struct({
@@ -65,8 +49,7 @@ export const EditorDraft = Schema.Struct({
   accountId: Schema.String,
   notes: Schema.String,
   cleared: Schema.Boolean,
-  lines: Schema.Array(SplitLine),
-  nextKey: Schema.Number,
+  ...SplitFields,
   overlay: Overlay,
 })
 
@@ -120,47 +103,14 @@ export const TransactionEditor = Html.component({
     PickedCategory: ($, { categoryId }) => $.evolve({ categoryId }),
     TypedNotes: ($, { notes }) => $.evolve({ notes }),
     ToggledCleared: ($, { cleared }) => $.evolve({ cleared }),
-    StartedSplit: ($) => {
-      const k = $.model.nextKey
-      return $.evolve({
-        lines: [
-          { key: k, amount: $.model.amount, categoryId: $.model.categoryId, notes: "" },
-          { key: k + 1, amount: "0", categoryId: null, notes: "" },
-        ],
-        nextKey: k + 2,
-      })
-    },
-    ChangedLine: ($, { key, ...change }) =>
-      $.evolve({
-        lines: $.model.lines.map((l) =>
-          l.key !== key
-            ? l
-            : {
-                ...l,
-                ...(change.amount !== undefined ? { amount: change.amount } : {}),
-                ...(change.categoryId !== undefined ? { categoryId: change.categoryId } : {}),
-                ...(change.notes !== undefined ? { notes: change.notes } : {}),
-              },
-        ),
-      }),
-    RemovedLine: ($, { key }) => $.evolve({ lines: $.model.lines.filter((l) => l.key !== key) }),
-    AddedLine: ($) => {
-      const remaining = (parseAmount($.model.amount) ?? 0) - sumOf($.model.lines).sum
-      return $.evolve({
-        lines: [...$.model.lines, { key: $.model.nextKey, amount: amountInput(remaining), categoryId: null, notes: "" }],
-        nextKey: $.model.nextKey + 1,
-      })
-    },
-    CancelledSplit: ($) => $.evolve({ lines: [] }),
+    ChangedSplit: ($, { change }) => $.evolve(changeSplit($.model, change, parseAmount($.model.amount))),
     ChangedOverlay: ($, { overlay }) => $.evolve({ overlay }),
     Submitted: ($) => {
       const { tx, splits, today } = $.props
       const m = $.model
       const total = parseAmount(m.amount)
-      const splitting = m.lines.length > 0
-      const { parsed, sum } = sumOf(m.lines)
-      const splitsValid = !splitting || (m.lines.length >= 2 && parsed.every((p) => p !== null) && total !== null && total - sum === 0)
-      if (total === null || !splitsValid) return $.model
+      const { splitting, valid } = splitState(m.lines, total)
+      if (total === null || !valid) return $.model
       const payee = payeeInputOf(m.payee)
       const payeeChanged = JSON.stringify(payee) !== JSON.stringify(payeeInputOf(payeeValueOf(tx)))
       // A split parent opened without its lines must keep them: only send splits the editor knows.
@@ -189,11 +139,7 @@ export const TransactionEditor = Html.component({
         ...(categoryId !== undefined ? { categoryId } : {}),
         notes,
         cleared: m.cleared,
-        ...(splitsChanged
-          ? {
-              splits: splitting ? m.lines.map((l, i) => ({ amount: parsed[i] ?? 0, categoryId: l.categoryId, notes: l.notes.trim() || null })) : null,
-            }
-          : {}),
+        ...(splitsChanged ? { splits: splitting ? splitInputs(m.lines) : null } : {}),
       }
       if (optimistic) return $.emit({ _tag: "Submitted", change: { ...change, show }, draft: { ...m, overlay: null } })
       return $.run(UpdateTransaction.make(change).pipe(act((recorded) => EditorMessage.Saved({ message: editedMessage(recorded) }), { awaitRefresh: false })))
@@ -208,10 +154,7 @@ export const TransactionEditor = Html.component({
     const accounts = dataOf(h.queries.accounts) ?? []
     const offBudget = accounts.find((a) => a.id === m.accountId)?.offBudget ?? tx.offBudget
     const total = parseAmount(m.amount)
-    const splitting = m.lines.length > 0
-    const { parsed, sum } = sumOf(m.lines)
-    const remaining = (total ?? 0) - sum
-    const splitsValid = !splitting || (m.lines.length >= 2 && parsed.every((p) => p !== null) && remaining === 0)
+    const { splitting, valid } = splitState(m.lines, total)
     const onOverlay = (overlay: Overlay) => EditorMessage.ChangedOverlay({ overlay })
     return Dialog(h, {
       open: true,
@@ -267,7 +210,10 @@ export const TransactionEditor = Html.component({
                     onEmit: ({ value }) => EditorMessage.PickedCategory({ categoryId: value }),
                   }),
                   m.payee.kind !== "transfer"
-                    ? Button(h).attr("title", "Répartir sur plusieurs catégories").on("click", EditorMessage.StartedSplit()).children("Ventiler")
+                    ? Button(h)
+                        .attr("title", "Répartir sur plusieurs catégories")
+                        .on("click", EditorMessage.ChangedSplit({ change: SplitChange.Started({ categoryId: m.categoryId }) }))
+                        .children("Ventiler")
                     : null,
                 ),
               })
@@ -285,52 +231,16 @@ export const TransactionEditor = Html.component({
             .children(Switch(h, { checked: m.cleared, onChange: (cleared) => EditorMessage.ToggledCleared({ cleared }), label: "Pointée" }), "Pointée"),
         ),
         splitting
-          ? h.div.class("border-t border-line px-5 py-4").children(
-              h.div
-                .class("mb-2 flex items-center justify-between")
-                .children(
-                  h.span.class("font-medium").children("Ventilation"),
-                  h.span
-                    .class("num text-[12px]", remaining === 0 ? "text-muted" : "text-warning")
-                    .children(remaining === 0 ? "Équilibrée" : `Reste ${formatMoney(remaining)} à répartir`),
-                ),
-              h.div.class("flex flex-col gap-2").children(
-                m.lines.map((line, i) =>
-                  h.div
-                    .key(String(line.key))
-                    .class("grid grid-cols-[110px_minmax(0,1fr)_minmax(0,1fr)_32px] items-center gap-2 max-md:grid-cols-[90px_minmax(0,1fr)_32px]")
-                    .children(
-                      Input(h, "num text-right")
-                        .attrs({ "aria-label": `Montant ligne ${i + 1}` })
-                        .value(line.amount)
-                        .on("input", ({ value }) => EditorMessage.ChangedLine({ key: line.key, amount: value })),
-                      CategoryPicker(h, {
-                        key: `line-${line.key}`,
-                        props: { value: line.categoryId },
-                        onEmit: ({ value }) => EditorMessage.ChangedLine({ key: line.key, categoryId: value }),
-                      }),
-                      Input(h, "max-md:hidden")
-                        .attrs({ placeholder: "Note" })
-                        .value(line.notes)
-                        .on("input", ({ value }) => EditorMessage.ChangedLine({ key: line.key, notes: value })),
-                      IconButton(h, { label: "Retirer la ligne", icon: Trash2, iconSize: 13 }).on("click", EditorMessage.RemovedLine({ key: line.key })),
-                    ),
-                ),
-              ),
-              h.div
-                .class("mt-2 flex gap-2")
-                .children(
-                  Button(h, { size: "sm", variant: "ghost", icon: Plus }).on("click", EditorMessage.AddedLine()).children("Ajouter une ligne"),
-                  Button(h, { size: "sm", variant: "ghost" }).on("click", EditorMessage.CancelledSplit()).children("Annuler la ventilation"),
-                ),
-            )
+          ? h.div
+              .class("border-t border-line px-5 py-4")
+              .children(SplitLines(h, { lines: m.lines, total, onChange: (change) => EditorMessage.ChangedSplit({ change }) }))
           : null,
       ],
       footer: [
         Button(h, { variant: "danger", icon: Trash2 }).on("click", EditorMessage.ClickedDelete()).children("Supprimer"),
         h.div.class("flex gap-2").children(
           Button(h).on("click", EditorMessage.Cancelled()).children("Annuler"),
-          Button(h, { variant: "primary", disabled: total === null || !splitsValid, loading: h.isRunning(UpdateTransaction) })
+          Button(h, { variant: "primary", disabled: total === null || !valid, loading: h.isRunning(UpdateTransaction) })
             .on("click", EditorMessage.Submitted())
             .children("Enregistrer"),
         ),
