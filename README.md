@@ -10,13 +10,15 @@ Stack: Effect 4 end to end on Cloudflare Workers: `effect/ui` pages rendered by 
 
 ## Run locally
 
+You need [Bun](https://bun.sh) 1.5 and [Node.js](https://nodejs.org) 26, the versions the CI uses: Bun installs and runs the scripts, Vitest and the model checks run on Node.
+
 ```sh
 bun install
 cp .env.example .env   # then set at least APP_PASSWORD and SESSION_SECRET
 bun run dev            # http://localhost:3000, the local D1 database is migrated on startup
 ```
 
-`alchemy dev` emulates D1 locally in `.alchemy/local` (stage `dev_$USER`). Deleting that folder starts over from an empty database. New migrations are applied when the dev server starts: restart it after pulling a migration.
+`alchemy dev` emulates D1 locally in `.alchemy/local` (stage `dev_$USER`). Deleting that folder starts over from an empty database. New migrations are applied when the dev server starts: restart it after pulling a migration. After a change to `src/server/db/schema.ts`, `bun run db:generate` writes the migration.
 
 On an empty budget, the Budget page offers to create starter categories, import an Actual export or load demo data.
 
@@ -26,9 +28,9 @@ On an empty budget, the Budget page offers to create starter categories, import 
 | --- | --- |
 | `APP_PASSWORD` | The app's single password, at least 12 characters (required) |
 | `SESSION_SECRET` | Encrypts the session cookie, at least 32 characters (required) |
-| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Written insight analysis, questions typed in Insights, reading an invoice or a screenshot into a new operation, and fallback for category suggestions |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Written insight analysis, questions typed in Insights, reading an invoice or a screenshot into a new operation, and fallback for category suggestions. Only the key of the provider set in `AI_PROVIDER` is used |
 | `TYPESAFE_API_KEY` | Category suggestions through Jev (TypeSafe AI) |
-| `AI_PROVIDER` / `AI_MODEL` | Provider of the written analysis, `openai` (default) or `anthropic`, and its model (default: `gpt-6-luna` / `claude-haiku-4-5`) |
+| `AI_PROVIDER` / `AI_MODEL` | Provider of every AI feature except Jev, `openai` (default) or `anthropic`, and its model (default: `gpt-6-luna` / `claude-haiku-4-5`). With only an Anthropic key, set `AI_PROVIDER=anthropic`: otherwise these features stay off |
 | `DECISION_MODEL` | Jev model (default: `jev-latest`) |
 | `COINGECKO_API_KEY` | Free CoinGecko "Demo" key for crypto prices. Recommended in production: without it, CoinGecko limits requests per IP address, which Workers share, and often answers 429 |
 | `RUNWAY_DOMAIN` | Production only: custom domain, in a zone of the same Cloudflare account. Without it, the app is served on its `*.workers.dev` address |
@@ -68,6 +70,10 @@ The files in `tla/` are [TLA-ts](https://tla-ts.com) models: TypeScript that the
 - The models are typechecked and linted with the rest, so a model importing code that changed shape fails `typecheck`. A transcribed model does not follow the code it copies on its own: change it in the same commit as that code (the header of each model names the code it copies).
 - `-noTE` keeps the checker from writing trace files next to the models.
 
+### Benchmark (`scripts/bench/`)
+
+`build.mjs`, `serve.mjs`, `measure.mjs` and `report.mjs` compare the build size, server time and page loads of two versions of the app. The header of each script gives its usage; the last results are in `scripts/bench/results/`.
+
 ## Deploy to Cloudflare
 
 Each person deploys their own instance on their own Cloudflare account (stage `prod`), with a D1 database in the `eu` jurisdiction. It is served on `RUNWAY_DOMAIN` when set, on its `*.workers.dev` address otherwise. The first deploy creates everything: database, Worker, domain. Later deploys apply new migrations from `drizzle/` before publishing the Worker.
@@ -83,7 +89,10 @@ bun run logs                                 # live Worker logs
 - Alchemy's state is stored on the Cloudflare account, in an `alchemy-state-store` Worker. Any machine with access can deploy, but not two deploys at the same time.
 - Every deploy replaces all bindings: a secret missing from `.env.prod` is removed from the Worker, and so is the custom domain when `RUNWAY_DOMAIN` is missing. Deploys (and `bun run dev`) fail if `APP_PASSWORD` or `SESSION_SECRET` is missing or too short.
 - The production database is kept even by `alchemy destroy`.
-- GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, lint, the formatting check, Vitest and the model checks on every push, then deploys `master` of this repository, with the values of its `production` environment. To deploy a fork on push, change the repository name in the `deploy` job, or let Cloudflare Workers Builds run `bun run deploy:ci` with the variables set on the build.
+- GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, lint, the formatting check, Vitest and the model checks on pull requests and on pushes to `master`, not the e2e suite: run it locally. A push to `master` of this repository is then deployed.
+- To deploy a fork on push, either:
+  - change the repository name in the `deploy` job and create a `production` environment in the GitHub settings. Its secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `APP_PASSWORD`, `SESSION_SECRET`, `RUNWAY_DOMAIN` and the optional API keys. Its variables: `AI_PROVIDER`, `AI_MODEL` and `DECISION_MODEL`, all optional. The job refuses to deploy without `RUNWAY_DOMAIN`, so that a missing value never removes the domain: to use the `*.workers.dev` address, take it out of the job's first check;
+  - or let Cloudflare Workers Builds run `bun run deploy:ci` with the variables set on the build.
 - The free Workers plan allows 10 ms of CPU per request. Errors 1102 in `bun run logs` mean it is time to move to the paid plan.
 
 ## Import / export
@@ -102,7 +111,8 @@ From **Settings → Data** (*Réglages → Données*).
 - **Actual format**: the same `.zip` as an Actual export. Import it in Actual with *Import file → Actual*. The tests load it with Actual's official API and check that balances and the budget match. It contains everything Actual can represent: accounts, categories, payees, transactions, budget, rules and schedules. What only exists in Runway is left out:
   - net worth (assets, loans, valuations, owned share);
   - saved views and dashboards;
-  - account settings Actual doesn't have: account type, inclusion in the forecast, reconciliation date;
+  - account settings Actual doesn't have: account type, inclusion in the forecast and in the net worth, reconciliation date;
+  - notes on schedules;
   - rules on amounts. Runway compares absolute amounts and Actual compares signed ones, so there is no faithful translation. The export reports how many rules it skipped.
 
 Imports are split into batches of 4,000 transactions and deduplicated. A 100,000-row import stays within the Workers and D1 limits of the paid plan. The free plan caps D1 at 100,000 rows written per day, indexes included.
@@ -130,4 +140,4 @@ Automatic estimates are refreshed when the Net worth page opens, at most once a 
 
 ## License
 
-[MIT](LICENSE). Runway reads and writes Actual Budget's formats and ships an empty Actual database template: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). Runway reads and writes Actual Budget's formats, ships an empty Actual database template, and includes Lucide icons and the anti-slop lint rules: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
