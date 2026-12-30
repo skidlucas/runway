@@ -525,3 +525,28 @@ test("a schedule's dialog closes without waiting for the page to reload its data
   await release(1)
   await expect(page.getByTestId("schedule-row").filter({ hasText: name })).toBeVisible()
 })
+
+test("splits an operation while entering it on a phone", async ({ page }) => {
+  await open(page, "/accounts")
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Compte courant/ })
+    .click()
+  await page.getByRole("button", { name: "Nouvelle opération" }).click()
+  const sheet = page.getByRole("dialog", { name: "Nouvelle opération" })
+  for (const key of ["3", "0"]) await sheet.getByRole("button", { name: key, exact: true }).click()
+  await sheet.getByLabel("Note").fill("Courses du samedi")
+  await sheet.getByRole("button", { name: "Ventiler" }).click()
+  await sheet.getByLabel("Montant ligne 1").fill("20")
+  await expect(sheet).toContainText("Reste 10,00 € à répartir")
+  await expect(sheet.getByRole("button", { name: "Ajouter", exact: true })).toBeDisabled()
+  await sheet.getByLabel("Montant ligne 2").fill("10")
+  await expect(sheet).toContainText("Équilibrée")
+  await sheet.getByRole("button", { name: "Ajouter", exact: true }).click()
+  await waitForToast(page, "Opération ajoutée")
+  await expect(sheet).toHaveCount(0)
+
+  await page.getByLabel("Rechercher une opération").fill("Courses du samedi")
+  await expect(page.getByRole("main").getByText("−30,00 €", { exact: true })).toBeVisible()
+  await expect(page.getByRole("main").getByText("Ventilée")).toBeVisible()
+})
